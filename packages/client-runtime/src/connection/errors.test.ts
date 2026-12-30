@@ -1,5 +1,8 @@
 import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
-import { RelayEnvironmentConnectNotAuthorizedError } from "@t3tools/contracts/relay";
+import {
+  RelayEnvironmentConnectNotAuthorizedError,
+  RelayEnvironmentLinkUnavailableError,
+} from "@t3tools/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
@@ -11,6 +14,27 @@ import {
 import { ManagedRelayRequestFailedError } from "../relay/managedRelay.ts";
 
 describe("mapManagedRelayError", () => {
+  it("blocks an unconfigured managed tunnel and explains which relay settings to check", () => {
+    const relayError = new RelayEnvironmentLinkUnavailableError({
+      code: "environment_link_unavailable",
+      reason: "managed_endpoint_not_configured",
+      traceId: "trace-config",
+    });
+    const error = mapManagedRelayError(
+      new ManagedRelayRequestFailedError({
+        action: "connect relay environment",
+        cause: relayError,
+        relayError,
+      }),
+    );
+    expect(error).toMatchObject({
+      _tag: "ConnectionBlockedError",
+      reason: "configuration",
+      traceId: "trace-config",
+      detail: expect.stringContaining("RELAY_TUNNEL_ZONE_NAME"),
+    });
+  });
+
   it("retries a tunnel that is still being set up, and blocks other refusals", () => {
     const mapConnectRefusal = (reason: RelayEnvironmentConnectNotAuthorizedError["reason"]) => {
       const relayError = new RelayEnvironmentConnectNotAuthorizedError({
@@ -30,13 +54,13 @@ describe("mapManagedRelayError", () => {
     expect(mapConnectRefusal("managed_endpoint_allocation_not_ready")).toMatchObject({
       _tag: "ConnectionTransientError",
       reason: "endpoint-unavailable",
-      detail: "The environment's T3 Connect tunnel is still being set up.",
+      detail: "The environment's T4 Connect tunnel is still being set up.",
       traceId: "trace-connect-refused",
     });
     expect(mapConnectRefusal("endpoint_provider_not_managed")).toMatchObject({
       _tag: "ConnectionBlockedError",
       reason: "permission",
-      detail: expect.stringContaining("turn T3 Connect on"),
+      detail: expect.stringContaining("turn T4 Connect on"),
     });
     expect(mapConnectRefusal(undefined)).toMatchObject({
       _tag: "ConnectionBlockedError",

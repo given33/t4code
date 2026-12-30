@@ -19,6 +19,7 @@ import {
   type T4RelayAuthUser,
 } from "@t3tools/shared/t4RelayAuth";
 import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -101,6 +102,25 @@ export class T4RelayAuthError extends Schema.TaggedError<T4RelayAuthError>()("T4
   override get message(): string {
     return `${this.code}: ${this.description}`;
   }
+}
+
+function googleExchangeError(description: string) {
+  return new T4RelayAuthError({ code: "upstream_error", description, httpStatus: 502 });
+}
+
+function googleRejectionHint(status: number, body: unknown) {
+  const code =
+    typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
+  if (code === "invalid_client" || status === 401) {
+    return "Check T4_AUTH_GOOGLE_CLIENT_ID and T4_AUTH_GOOGLE_CLIENT_SECRET for the same Google Web application. If using a proxy, check T4_AUTH_GOOGLE_PROXY_SECRET.";
+  }
+  if (code === "invalid_grant" || code === "redirect_uri_mismatch" || status === 400) {
+    return "Start a new sign-in. If it fails again, check that the Google Web client allows exactly RELAY_PUBLIC_ORIGIN/v1/t4/auth/google/callback.";
+  }
+  if (status === 429 || status >= 500) {
+    return "Try signing in later. If this persists, check the token endpoint or proxy from the relay container.";
+  }
+  return "Check Google OAuth access and any proxy configured via T4_AUTH_GOOGLE_TOKEN_URL.";
 }
 
 export type CallbackOutcome =
@@ -980,35 +1000,35 @@ const make = Effect.gen(function* () {
       tokenProxySecret.length > 0
         ? HttpClientRequest.setHeader(baseTokenRequest, "x-t4-proxy-secret", tokenProxySecret)
         : baseTokenRequest;
-    const tokenHttpResponse = yield* httpClient.execute(tokenRequest).pipe(
-      Effect.mapError(
-        (cause) =>
-          new T4RelayAuthError({
-            cause,
-            code: "upstream_error",
-            description: "Failed to contact Google token endpoint.",
-            httpStatus: 502,
-          }),
+    const endpoint = authConfig.googleTokenEndpoint
+      ? "T4_AUTH_GOOGLE_TOKEN_URL"
+      : "oauth2.googleapis.com:443";
+    const tokenJson = yield* httpClient.execute(tokenRequest).pipe(
+      Effect.flatMap((response) =>
+        Effect.gen(function* () {
+          const body = yield* response.json.pipe(Effect.orElseSucceed(() => null));
+          if (response.status < 200 || response.status >= 300) {
+            return yield* googleExchangeError(
+              `Google token exchange failed with HTTP ${response.status}. ${googleRejectionHint(response.status, body)}`,
+            );
+          }
+          return yield* decodeGoogleTokenResponse(body).pipe(
+            Effect.mapError(() =>
+              googleExchangeError(
+                `Google did not return a valid id_token. Check the response from ${endpoint} and any proxy on the relay.`,
+              ),
+            ),
+          );
+        }),
       ),
-    );
-    if (tokenHttpResponse.status < 200 || tokenHttpResponse.status >= 300) {
-      return yield* new T4RelayAuthError({
-        code: "upstream_error",
-        description: `Google token exchange failed with HTTP ${tokenHttpResponse.status}.`,
-        httpStatus: 502,
-      });
-    }
-    const tokenJson = yield* tokenHttpResponse.json.pipe(
-      Effect.flatMap(decodeGoogleTokenResponse),
-      Effect.mapError(
-        (cause) =>
-          new T4RelayAuthError({
-            cause,
-            code: "upstream_error",
-            description: "Google token response did not include a valid id_token.",
-            httpStatus: 502,
-          }),
-      ),
+      Effect.timeout("15 seconds"),
+      Effect.mapError((error) => {
+        if (error._tag === "T4RelayAuthError") return error;
+        const problem = Cause.isTimeoutError(error) ? "timed out contacting" : "could not reach";
+        return googleExchangeError(
+          `The relay ${problem} ${endpoint}. Check DNS and outbound HTTPS from inside the relay container, then sign in again.`,
+        );
+      }),
     );
 
     // Per OIDC Core §3.1.3.7, id_token received directly from the token endpoint over TLS

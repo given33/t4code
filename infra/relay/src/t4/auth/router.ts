@@ -363,6 +363,12 @@ const routeGoogleCallback = HttpRouter.add(
         }),
       );
     }).pipe(
+      // A reverse proxy may replace the 502 page. Never log the request or its credentials.
+      Effect.tapError((error) =>
+        error.code === "upstream_error"
+          ? Effect.logWarning(`Google sign-in failed. ${error.description}`)
+          : Effect.void,
+      ),
       Effect.catch((error) =>
         Effect.succeed(
           error.code === "disabled"

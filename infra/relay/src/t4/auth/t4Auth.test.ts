@@ -37,6 +37,7 @@ import * as DpopProofs from "../../auth/DpopProofs.ts";
 import * as IdentityProvider from "../../auth/IdentityProvider.ts";
 import * as RelayTokens from "../../auth/RelayTokens.ts";
 import * as RelayConfiguration from "../../Config.ts";
+import * as ConnectorTokens from "../../environments/ManagedEndpointConnectorTokens.ts";
 import * as RelayHttpApi from "../../http/Api.ts";
 import { parseAllowedOriginsSet, parseLowercaseCsvSet, parseT4IdentityMap } from "./config.ts";
 import { layerMemoryT4AuthRateLimiter, layerT4AuthRoutes, redactT4AuthUrl } from "./router.ts";
@@ -94,6 +95,33 @@ describe("T4 Relay Auth config parsers and URL redaction", () => {
     expect(redactT4AuthUrl("/v1/t4/auth/token")).toBe("/v1/t4/auth/token");
   });
 });
+
+it.effect("treats a missing or rotated connector key as a cache miss", () =>
+  Effect.gen(function* () {
+    const service = (secret: string) =>
+      Effect.service(ConnectorTokens.ManagedEndpointConnectorTokens).pipe(
+        Effect.provide(
+          ConnectorTokens.layer.pipe(
+            Layer.provide([
+              RelayConfiguration.layer({
+                ...googleOnlyRelayConfig,
+                managedEndpointConnectorTokenKey: Redacted.make(secret),
+              }),
+              NodeCryptoLayer.layer,
+            ]),
+          ),
+        ),
+      );
+    const disabled = yield* service(" ");
+    expect((yield* disabled.seal("tunnel", "test-token"))._tag).toBe("None");
+    const cache = yield* service(NodeCrypto.randomBytes(32).toString("hex"));
+    const sealed = yield* cache.seal("tunnel", "test-token");
+    if (sealed._tag === "None") throw new Error("Expected a sealed cache entry");
+    expect(yield* cache.open("tunnel", sealed.value)).toMatchObject({ value: "test-token" });
+    const rotated = yield* service(NodeCrypto.randomBytes(32).toString("hex"));
+    expect((yield* rotated.open("tunnel", sealed.value))._tag).toBe("None");
+  }),
+);
 
 describe("T4RelayAuthTokens", () => {
   const tokenLayer = T4RelayAuthTokens.layer.pipe(

@@ -167,6 +167,15 @@ function relayProtectedError(error: RelayProtectedError): ConnectionAttemptError
       });
     }
     case "RelayEnvironmentLinkUnavailableError":
+      if (error.reason === "managed_endpoint_not_configured") {
+        return new ConnectionBlockedError({
+          reason: "configuration",
+          detail,
+          i18nMessage,
+          traceId,
+          hop: "relay",
+        });
+      }
       return new ConnectionTransientError({
         reason: "endpoint-unavailable",
         detail,

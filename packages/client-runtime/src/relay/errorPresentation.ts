@@ -81,6 +81,13 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
     case "RelayEnvironmentLinkFailedError":
       return [msg`Relay could not link the environment (${{ reason: error.reason }}).`];
     case "RelayEnvironmentLinkUnavailableError":
+      if (error.reason === "managed_endpoint_not_configured") {
+        return [
+          msg(
+            "Managed tunnels are off on this relay. Ask the administrator to set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and RELAY_TUNNEL_ZONE_NAME, or publish agent activity only.",
+          ),
+        ];
+      }
       return error.provisioningStage
         ? [
             msg`Relay cannot provision the managed endpoint (${{ reason: error.reason }}). Failed stage: ${{ stage: error.provisioningStage }}.`,

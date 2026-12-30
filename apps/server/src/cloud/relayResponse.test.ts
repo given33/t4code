@@ -90,6 +90,23 @@ it.effect("retries an expired link proof but not a revoked bearer, both 401", ()
   }),
 );
 
+it.effect("reports missing tunnel settings without retrying a permanent configuration error", () =>
+  Effect.gen(function* () {
+    const error = yield* filterRelayResponse(
+      response(503, {
+        _tag: "RelayEnvironmentLinkUnavailableError",
+        code: "environment_link_unavailable",
+        reason: "managed_endpoint_not_configured",
+        traceId: "trace-config",
+      }),
+    ).pipe(Effect.flip);
+    expect(shouldRetryRelayRequest(error)).toBe(false);
+    expect(error.message).toContain("RELAY_TUNNEL_ZONE_NAME");
+    expect(error.message).toContain("connect link --publish-only");
+    expect(error.message).toContain("trace-config");
+  }),
+);
+
 it.effect.each([
   { status: 403, attempts: 1 },
   { status: 429, attempts: 2 },

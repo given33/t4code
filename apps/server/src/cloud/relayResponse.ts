@@ -101,6 +101,16 @@ export const filterRelayResponse = Effect.fn("cloud.filter_relay_response")(func
   const decoded = yield* HttpClientResponse.schemaBodyJson(RelayProtectedError)(response).pipe(
     Effect.option,
   );
+  if (
+    Option.isSome(decoded) &&
+    decoded.value._tag === "RelayEnvironmentLinkUnavailableError" &&
+    decoded.value.reason === "managed_endpoint_not_configured"
+  ) {
+    return yield* new RelayRequestError({
+      rejection: "rejected",
+      description: `T4 Connect managed tunnels are disabled on this relay. Set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and RELAY_TUNNEL_ZONE_NAME on the relay and restart it. For activity only, run \`t3 connect link --publish-only\`. Trace ID: ${decoded.value.traceId}.`,
+    });
+  }
   const ray = response.headers["cf-ray"];
   const requestId = ray && /^[a-zA-Z0-9-]{1,128}$/.test(ray) ? ` Cloudflare Ray ID: ${ray}.` : "";
   const description = Option.isSome(decoded)
