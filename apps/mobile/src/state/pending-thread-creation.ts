@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@t3tools/client-runtime/state/thread-outbox";
 import type { LocalThreadMessage } from "@t3tools/client-runtime/work-log/thread-feed";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { visibleThreadRefs } from "@t3tools/client-runtime/state/threads";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -139,8 +139,8 @@ export function withLaunchingThreads(input: {
 }): ReadonlyArray<EnvironmentThreadShell> {
   if (input.launches.length === 0) return input.threads;
   const launchByKey = new Map<string, QueuedThreadMessage>();
-  for (const message of input.launches) {
-    if (!message.creation || input.hiddenThreadKeys.has(threadKey(message))) continue;
+  for (const message of visibleThreadRefs(input.launches, input.hiddenThreadKeys)) {
+    if (!message.creation) continue;
     launchByKey.set(scopedThreadKey(message.environmentId, message.threadId), message);
   }
   if (launchByKey.size === 0) return input.threads;
