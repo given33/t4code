@@ -55,9 +55,11 @@ Prebuilt desktop installers (signed & notarized macOS Apple Silicon `.dmg`, Wind
 
 ## Accounts & Self-Hosted Relay (T4 Connect)
 
+[Docker Compose setup](./docs/t4-relay-and-auth.md#docker-compose-on-a-small-vps) / [中文自建指南](./docs/t4-relay-and-auth.zh.md)
+
 - **Local / LAN / Tailscale direct**: No account or Relay server is required. Pair remote machines directly in **Settings → Environments**.
 - **[Google devices](./docs/t4-relay-and-auth.md#google-devices)** lets you find computers you added to your Google account, without a Relay. Builds with this option still require a reachable address and normal pairing.
-- **T4 Connect** provides cloud linking and managed tunnel fallback. Some prebuilt binaries use an allowlisted private Relay. To use T4 Connect with your own account, deploy your own Relay and set its URL at runtime in **Settings → Environments** (Desktop/Web), **Settings → T4 Connect** (Mobile), or via `T3CODE_RELAY_URL` (CLI) — no rebuild needed.
+- **T4 Connect** provides cloud linking and managed tunnel fallback. Some prebuilt binaries use an allowlisted private Relay. To use T4 Connect with your own account, deploy your own Relay and set its URL at runtime in **Settings → Environments** (Desktop/Web), **Settings → T4 Account → Relay server URL** (Mobile), or via `T3CODE_RELAY_URL` (CLI) — no rebuild needed.
 
 For the complete setup guide — including Google OAuth configuration, PostgreSQL environment variables, multi-email / Clerk migration via `T4_AUTH_IDENTITY_MAP`, and headless CLI login (`t3 connect login`) — see **[docs/t4-relay-and-auth.md](./docs/t4-relay-and-auth.md)**.
 

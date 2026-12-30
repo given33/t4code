@@ -36,6 +36,8 @@ Enable the Drive API in one Google Cloud project shared by all clients. Configur
 
 Both mobile platforms require a new [native build](https://react-native-google-signin.github.io/docs/setting-up/expo) with Google Sign-In. An over-the-air JavaScript update alone cannot add the native SDK. Before distribution, verify publication and pairing with two devices on the same account and check that a second account sees its own list.
 
+Share links use the T4 app by default. To open links on a self-hosted web app, set `VITE_HOSTED_APP_URL` for Web and Desktop and `EXPO_PUBLIC_HOSTED_APP_URL` for mobile to its HTTPS origin at build time. Pairing still uses the direct address when the web app cannot reach the host.
+
 ### About prebuilt GitHub Releases
 
 Prebuilt desktop/CLI binaries published under [imetn/t4code Releases](https://github.com/imetn/t4code/releases) may include a private Relay restricted to allowlisted accounts. Availability of Google devices depends on the build configuration.
@@ -54,7 +56,8 @@ If you download a prebuilt binary:
 When you configure a Relay URL, T4 Code probes `GET https://<your-relay>/.well-known/t4-relay-auth`:
 
 - If the endpoint returns `mode: "relay-google"`, Desktop, Web, Mobile, and CLI automatically switch to **native Relay Google OAuth** (OAuth 2.0 + PKCE + rotating long-lived refresh sessions stored in your own PostgreSQL database). No Clerk account or publishable key is needed.
-- Otherwise, clients fall back to Clerk mode when a Clerk publishable key is configured.
+- A 404 can mean an older Clerk deployment. Desktop and Web require its publishable key. The CLI also needs the matching OAuth client ID. The mobile custom Relay field accepts Google-enabled Relays only.
+- If the response is an HTML page, a server error or a different issuer, check the public URL and proxy routing. Leave the working address in place until the discovery endpoint returns the correct configuration.
 
 ### Control plane vs. data plane
 
@@ -68,6 +71,8 @@ The Relay is **not** on the hot path for normal chat, file, or terminal traffic:
 ## 3. Deploying Your Own Standalone T4 Relay
 
 The standalone Node.js Relay server lives in [`infra/relay/src/standalone.ts`](../infra/relay/src/standalone.ts) and runs on any VPS or container host with Node.js 24+ and PostgreSQL 15+ behind an HTTPS reverse proxy (Caddy, Nginx, Cloudflare, etc.).
+
+[中文自建指南](./t4-relay-and-auth.zh.md)
 
 ### Step 1: Create a Google OAuth 2.0 Web Client
 
@@ -87,7 +92,48 @@ Client callback URIs are validated by your Relay server itself (not Google):
 | Mobile (iOS / Android) | `t4-mobile`             | `t4code://auth/callback` (native deep link)                                                                                              |
 | Headless CLI           | `t4-cli`                | OAuth Device Authorization Flow (`/v1/t4/auth/device` & `/v1/t4/auth/device/verify`)                                                     |
 
-### Step 2: Configure Relay Environment Variables
+### Docker Compose on a small VPS
+
+The [Compose file](../infra/relay/t4/compose.yaml) runs PostgreSQL 17 and the pre-bundled Node Relay. Only the Relay is exposed on the host, on loopback. The database and Relay keys use separate named volumes. Use one Relay replica per installation.
+
+1. Copy `compose.yaml` and [`.env.example`](../infra/relay/t4/.env.example) into a private directory on the VPS. Run `umask 077` and `cp -n .env.example .env` there. Keep that directory name stable so Compose reuses the same volumes.
+2. Put a fresh `openssl rand -hex 32` value in `POSTGRES_PASSWORD`. This value is embedded in a database URL. Set `RELAY_PUBLIC_ORIGIN=https://relay.example.com` using your HTTPS origin with no path. Fill in `T4_AUTH_GOOGLE_CLIENT_ID` and `T4_AUTH_GOOGLE_CLIENT_SECRET` from the [Google Web client](https://developers.google.com/identity/protocols/oauth2/web-server) above. Set `T4_AUTH_ALLOWED_EMAILS` to a comma-separated list of invited Google accounts. The template keeps public sign-up off.
+3. Set `T4_RELAY_IMAGE` to an available `ghcr.io/imetn/t4code-relay` tag or digest. **Until the first public image is available**, use the local build below. The [standalone workflow](../.github/workflows/t4-relay.yml) tests the image on PostgreSQL. Only an explicit publish run on the project's main branch pushes `latest` and the commit tag for Linux amd64 and arm64.
+4. Choose an HTTPS entry point and decide whether you need managed tunnels. After editing `.env`, run the following in the deployment directory.
+
+```bash
+docker compose config --quiet
+docker compose up -d --wait
+curl -fsS http://127.0.0.1:8787/health
+curl -fsS https://relay.example.com/.well-known/t4-relay-auth
+```
+
+Keep `.env` private. Avoid posting full Compose configuration, authorization URLs, credentials or request logs. A successful discovery request should report `"mode":"relay-google"` and the exact public `issuer`. Finish with the cross-network check in Section 4.
+
+#### Import a pre-built archive
+
+If you received `t4code-relay.tar.gz`, run `docker load -i t4code-relay.tar.gz`, set `T4_RELAY_IMAGE=t4code-relay:local` and skip the build step.
+
+#### Build away from the VPS
+
+On a build machine with [Vite+](https://viteplus.dev/guide/) and Docker, run from the repository root. Choose `linux/arm64` for an ARM server. Cross-building needs a builder that supports the target platform.
+
+```bash
+vp install --frozen-lockfile --filter=t3code-relay... --filter=@t3tools/scripts...
+vp run build:t4-relay
+docker buildx build --platform linux/amd64 --load -t t4code-relay:local -f infra/relay/t4/Dockerfile .
+docker save t4code-relay:local | gzip > t4code-relay.tar.gz
+```
+
+Transfer the archive to the VPS, run `docker load -i t4code-relay.tar.gz` and set `T4_RELAY_IMAGE=t4code-relay:local`. The VPS still pulls PostgreSQL and, if enabled, `cloudflared`. It needs no Node toolchain or source checkout.
+
+#### Two independent uses of Cloudflare
+
+- **HTTPS access to the Relay**. Point an existing reverse proxy at `http://127.0.0.1:8787`, or create a separate remotely managed Cloudflare Tunnel for `relay.example.com`. For the bundled connector, route that hostname to `http://relay:8787` on the Compose network, set `COMPOSE_PROFILES=tunnel` and put this tunnel's connector token in `RELAY_INGRESS_TOKEN`. Use only one ingress for this hostname. Keep the URL reachable by clients without an extra interactive sign-in.
+- **Managed access to published computers**. To enable **Publish this environment**, issue a dedicated [Cloudflare API token](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/) with **Cloudflare Tunnel Write** on the target account and **DNS Write** on the target zone. Set `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `RELAY_TUNNEL_ZONE_NAME` (for example `example.com`). Set `RELAY_TUNNEL_ZONE_ID` if you want to skip [zone lookup](https://developers.cloudflare.com/api/resources/zones/methods/list/). Use a distinct `RELAY_TUNNEL_NAMESPACE` for each Relay sharing the zone. These credentials let the Relay manage tunnel and DNS records. Keep them off clients.
+- With no managed tunnel, leave **Publish this environment** off. **Publish agent activity** alone cannot carry a remote session. Pair directly over LAN, Tailscale or a reachable HTTPS address.
+
+### Alternative: run Node directly
 
 Create an `.env` file for the standalone Relay process:
 
@@ -131,9 +177,13 @@ T4_AUTH_ACCESS_TOKEN_SECONDS=900
 # RELAY_TUNNEL_NAMESPACE=t4
 ```
 
-### Step 3: Start & Verify
+Start the server from the repository root after installing dependencies with the pinned Node version. Give the service account a writable state directory and pass the absolute path to your private environment file.
 
-On startup, `infra/relay/src/standalone.ts` automatically applies PostgreSQL migrations (from `infra/relay/migrations/postgres` and `0001_t4_relay_auth_initial`).
+```bash
+node --env-file=/path/to/relay.env infra/relay/src/standalone.ts
+```
+
+The standalone process applies the bundled PostgreSQL and T4 migrations at startup.
 
 Verify discovery over HTTPS:
 
@@ -141,7 +191,7 @@ Verify discovery over HTTPS:
 curl -fsS https://relay.example.com/.well-known/t4-relay-auth
 ```
 
-A healthy `relay-google` Relay returns JSON with `"mode": "relay-google"`, `"provider": "google"`, and the `/v1/t4/auth/*` endpoints.
+A healthy `relay-google` Relay returns JSON with `"mode": "relay-google"`, `"providers": ["google"]`, and the `/v1/t4/auth/*` endpoints.
 
 ### Unifying multiple emails or migrating from Clerk (`T4_AUTH_IDENTITY_MAP`)
 
@@ -166,17 +216,17 @@ You can switch any client to your self-hosted Relay **at runtime** (without rebu
 
 ### Desktop & Web
 
-1. Open **Settings → Environments** (or click the **T4 Connect** account row in the sidebar).
+1. In Settings, search for **Relay URL** under connections.
 2. Enter your Relay server URL (`https://relay.example.com`) and save. T4 Code automatically probes `/.well-known/t4-relay-auth` and switches to **Google** sign-in.
 3. Click **Continue with Google** to sign in.
-4. Click **Publish** to register this machine, then connect to any other machines published under the same account.
+4. On the host, open **Sharing & access → T4 Connect** and enable **Publish this environment** for managed access. Enable **Publish agent activity** separately if desired. Leave the host running.
 
 ### Mobile (iOS / Android)
 
-1. Open **Settings → T4 Connect**.
+1. Open **Settings → T4 Account → Relay server URL**.
 2. Enter your Relay server URL (`https://relay.example.com`) and tap **Save Relay URL**.
 3. Tap **Continue with Google** (opens native ASWebAuthenticationSession / system browser and returns via `t4code://auth/callback`).
-4. Published environments appear automatically in the **Environments** list.
+4. Select the computer in **Environments**. Approve the new device on the host if prompted. On cellular data, open a session on that computer to verify access beyond the LAN.
 
 ### Headless Linux / Remote Server CLI
 
@@ -184,14 +234,16 @@ Point the server or CLI at your Relay via `T3CODE_RELAY_URL` and complete the OA
 
 ```bash
 export T3CODE_RELAY_URL="https://relay.example.com"
-t3 connect login      # Prints a verification URL and one-time code
-t3 connect publish    # Publishes this machine to your Relay account
-t3 connect status     # Verifies linked account, relay URL, and endpoints
+t3 connect login --headless  # Authorize the CLI with a verification URL and code
+t3 connect link              # Request managed access on the next server start
+# Start or restart the T4 server with the same T3CODE_RELAY_URL
+t3 connect status
 ```
 
 Other useful CLI commands:
 
-- `t3 connect link` — link the current environment without publishing a managed tunnel
+- `t3 connect link --publish-only` — link for activity only, with no managed tunnel
+- `t3 connect publish` / `t3 connect publish --disable` — enable or disable agent activity publication
 - `t3 connect unlink` — unlink this environment from T4 Connect
 - `t3 connect logout` — sign out locally
 
@@ -209,9 +261,36 @@ vp run dist:desktop:win:x64     # Windows x64 (.exe)
 
 ---
 
+The standalone Relay delivers webhooks only while the environment is online. It does not queue offline requests or send mobile push notifications or Live Activity updates. Publishing activity still works. An upgraded Relay reports these limits under `capabilities` in `/health`. Older clients may still show the switches.
+
+For device discovery without a Relay, use **Settings → Environments → Google devices**. Sign in with the same Google account on both devices. The host still needs a reachable network address.
+
 ## 5. Session Management & Troubleshooting
 
-- **Viewing or revoking active sessions**: Open the **T4 Connect** account modal on Desktop/Web (or **Settings → T4 Connect** on Mobile) to inspect active sessions and sign out individual devices remotely (`/v1/t4/auth/sessions`).
+### Standalone deployment checks
+
+| Symptom                                      | What to check                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migration stopped at `host_request_approver` | Upgrade the image and rerun `docker compose up -d --wait` against the same volumes. Completed migrations are skipped. Leave the database and migration ledger intact.                                                                                                                                                  |
+| Google callback shows 502                    | Look for `Google sign-in failed` in `docker compose logs --tail 100 relay`. Check DNS and outbound HTTPS from **inside** the container. HTTP 400 may indicate a stale authorization code or redirect mismatch. For an invalid client, check the Web client ID and secret together. Start a fresh login after a change. |
+| `managed_endpoint_not_configured`            | Configure the three managed-access variables above and recreate the Relay with `docker compose up -d --wait`, or choose activity only. The ingress token cannot create managed tunnels.                                                                                                                                |
+| Ingress fails before login                   | Verify the public hostname route, the `tunnel` profile and `RELAY_INGRESS_TOKEN`. Check `docker compose logs --tail 50 ingress` privately. A successful local `/health` response tests only the Relay process.                                                                                                         |
+
+This check sends no credentials. An HTTP response, including 404 or 405, confirms basic reachability, not successful authentication. If you use a custom token forwarder, test that endpoint separately. Only a trusted HTTPS forwarder should ever receive your OAuth data.
+
+```bash
+docker compose exec -T relay node -e 'fetch("https://oauth2.googleapis.com/token", {signal:AbortSignal.timeout(10000)}).then(r=>console.log(r.status))'
+```
+
+### Upgrades and backups
+
+Back up PostgreSQL, `.env` and the Relay state volume securely before upgrading. Keep the database and `RELAY_STATE_DIR` together, including `relay-keys.json`. For a registry image, select the new tag, run `docker compose pull relay` and then `docker compose up -d --wait`. For a local image, load the new archive first. Do not use `down -v` on a deployment.
+
+Standalone upgrades discard the old connector cache once. Relay fetches new cache entries from Cloudflare when needed. Existing login keys and links are preserved. Clearing the cache does not revoke a Cloudflare token. If an old database or backup may have been exposed, follow [Cloudflare's token rotation steps](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/remote-tunnel-permissions/) for affected tunnels, replace old connector credentials and disconnect unauthorized connections. To invalidate stale local entries after a rotation, stop the Relay, move only `connector-token.key` out of the state directory, restart and reconnect the affected hosts. Never remove `relay-keys.json` for this purpose.
+
+### Accounts and direct connections
+
+- **Viewing or revoking active sessions**: Open the **T4 Connect** account modal on Desktop/Web (or **Settings → T4 Account** on Mobile) to inspect active sessions and sign out individual devices remotely (`/v1/t4/auth/sessions`).
 - **`401 Unauthorized` when connecting to another published machine**: Both devices must resolve to the same canonical Relay user ID. Verify you signed in with the same email (or mapped both emails to the same ID via `T4_AUTH_IDENTITY_MAP`), then sign out and back in if you recently changed the mapping.
 - **`redirect_uri is not allowed` on Web**: Loopback origins (`http://127.0.0.1:*`, `http://localhost:*`) are always allowed. If you serve the web UI from a custom HTTPS domain, add that exact origin to `T4_AUTH_ALLOWED_WEB_ORIGINS` on the Relay.
 - **Direct connection vs. Tunnel fallback**: If you have Tailscale or a public HTTPS reverse proxy configured on a machine, T4 Code prefers the direct route automatically and only uses the Relay's managed tunnel when direct routes do not respond within the head-start window.

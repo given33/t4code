@@ -1,0 +1,4 @@
+**
+!LICENSE
+!infra/relay/dist/standalone.mjs
+!infra/relay/migrations/postgres/*/migration.sql

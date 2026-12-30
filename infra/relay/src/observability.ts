@@ -28,7 +28,7 @@ const relayRecentSpansQuery = (dataset: string) =>
     `| limit 200`,
   ].join("\n");
 
-export const RelayObservability = Effect.gen(function* () {
+export const RelayObservability = /* @__PURE__ */ Effect.gen(function* () {
   const { stage } = yield* Alchemy.Stack;
   const traces = yield* Axiom.Dataset("RelayTracesDataset", {
     name: relayResourceNameForStage("t3-code-relay-traces", stage),
@@ -136,7 +136,7 @@ const mobileSourceMapsBucketName = (stage: string) =>
  * Write-only S3 credentials for the source maps bucket: the `MOBILE_SOURCEMAPS_R2` secret.
  * R2's S3 access key id is the API token's id and the secret the SHA-256 of its value.
  */
-export const MobileSourceMapsUploadCredentials = Effect.gen(function* () {
+export const MobileSourceMapsUploadCredentials = /* @__PURE__ */ Effect.gen(function* () {
   const { stage } = yield* Alchemy.Stack;
   const { accountId } = yield* yield* Cloudflare.CloudflareEnvironment;
   const bucketName = mobileSourceMapsBucketName(stage);

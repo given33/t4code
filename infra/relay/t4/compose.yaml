@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_DB: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate a random hexadecimal password}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "relay", "-d", "relay"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  relay:
+    image: ${T4_RELAY_IMAGE:-ghcr.io/imetn/t4code-relay:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${RELAY_PORT:-8787}:8787"
+    volumes:
+      - state:/var/lib/t4-relay
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DATABASE_URL: postgresql://relay:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/relay
+      RELAY_PUBLIC_ORIGIN: ${RELAY_PUBLIC_ORIGIN:?Set the public HTTPS origin}
+      T4_AUTH_DISABLE_CLERK: "true"
+      T4_AUTH_GOOGLE_CLIENT_ID: ${T4_AUTH_GOOGLE_CLIENT_ID:?Set the Google Web client ID}
+      T4_AUTH_GOOGLE_CLIENT_SECRET: ${T4_AUTH_GOOGLE_CLIENT_SECRET:?Set the Google Web client secret}
+      T4_AUTH_ALLOWED_EMAILS: ${T4_AUTH_ALLOWED_EMAILS:?Allow at least one Google account}
+      T4_AUTH_IDENTITY_MAP: ${T4_AUTH_IDENTITY_MAP:-}
+      T4_AUTH_ALLOWED_WEB_ORIGINS: ${T4_AUTH_ALLOWED_WEB_ORIGINS:-}
+      T4_AUTH_GOOGLE_TOKEN_URL: ${T4_AUTH_GOOGLE_TOKEN_URL:-}
+      T4_AUTH_GOOGLE_PROXY_SECRET: ${T4_AUTH_GOOGLE_PROXY_SECRET:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      RELAY_TUNNEL_ZONE_NAME: ${RELAY_TUNNEL_ZONE_NAME:-}
+      RELAY_TUNNEL_ZONE_ID: ${RELAY_TUNNEL_ZONE_ID:-}
+      RELAY_TUNNEL_NAMESPACE: ${RELAY_TUNNEL_NAMESPACE:-t4}
+      RELAY_MAX_MANAGED_TUNNELS: ${RELAY_MAX_MANAGED_TUNNELS:-100}
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8787/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+      retries: 4
+
+  ingress:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    restart: unless-stopped
+    depends_on:
+      relay:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${RELAY_INGRESS_TOKEN:-}
+
+volumes:
+  postgres:
+  state:
