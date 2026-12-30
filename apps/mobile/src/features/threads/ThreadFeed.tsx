@@ -1,3 +1,4 @@
+import { mobileHostedAppUrl, mobileHostedOrigins } from "../../lib/appLinking";
 import { AssistantForkButton } from "./AssistantForkButton";
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
@@ -113,7 +114,7 @@ import {
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
-import { hasThreadLinks, hostedThreadLink, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+import { hasThreadLinks, shareThreadLink, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import {
   parseComposerContextHref,
@@ -3799,7 +3800,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
     return parseThreadLinkHref(
       href,
-      Option.isSome(connection) ? [connection.value.httpBaseUrl] : [],
+      Option.isSome(connection)
+        ? [connection.value.httpBaseUrl, ...mobileHostedOrigins]
+        : mobileHostedOrigins,
     );
   };
   const resolveLinkedThread = (href: string) => {
@@ -4215,7 +4218,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         if (actionId === "open-thread") onMarkdownLinkPress(href);
         else if (actionId === "copy-thread-link") {
           cancelPendingWorkRowCopy();
-          copyTextWithHaptic(hostedThreadLink(thread));
+          copyTextWithHaptic(shareThreadLink(thread, mobileHostedAppUrl));
         }
         return;
       }

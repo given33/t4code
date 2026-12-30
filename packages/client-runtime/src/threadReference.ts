@@ -2,7 +2,7 @@ import type { ComposerContextClipboardFragment } from "@t3tools/contracts/compos
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
-import { hostedThreadLink } from "@t3tools/shared/threadLinks";
+import { shareThreadLink } from "@t3tools/shared/threadLinks";
 
 import { resolveThreadCurrentPullRequestLink } from "./threadPullRequests.ts";
 import { mSource, msg } from "gt-i18n";
@@ -10,7 +10,7 @@ import type { M } from "gt-i18n";
 
 export interface ThreadReferenceCopyTarget {
   readonly kind: "pull-request" | "thread";
-  /** The plain text: a PR URL, or a link that opens the thread from anywhere. */
+  /** Plain text for pasting outside a composer. */
   readonly value: string;
   /** What a toast or palette row shows for the copy. */
   readonly description: string;
@@ -22,8 +22,8 @@ export interface ThreadReferenceCopyTarget {
 }
 
 /**
- * A link that opens the thread from anywhere, through `hostedAppUrl`, this build's hosted app. It
- * pastes back as a chip into any composer whose agent reads that thread's machine.
+ * Share through the configured web host or the native app. The clipboard fragment pastes
+ * as a chip in any composer whose agent can read that machine.
  */
 export function threadChipCopyTarget(
   threadRef: ScopedThreadRef,
@@ -34,7 +34,7 @@ export function threadChipCopyTarget(
   const record = threadContextRecord(threadRef, title);
   return {
     kind: "thread",
-    value: hostedThreadLink(threadRef, hostedAppUrl),
+    value: shareThreadLink(threadRef, hostedAppUrl),
     description: record.title,
     fragment: { version: 1, source: { environmentId: threadRef.environmentId }, records: [record] },
     clipboardTarget: "thread",

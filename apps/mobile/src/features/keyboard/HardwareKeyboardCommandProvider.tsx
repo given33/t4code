@@ -1,3 +1,4 @@
+import { mobileHostedAppUrl } from "../../lib/appLinking";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
 import { Platform } from "react-native";
@@ -70,6 +71,7 @@ export function HardwareKeyboardCommandProvider({
         : resolveThreadReferenceCopyTarget(
             {
               threadRef: activeThreadRef,
+              hostedAppUrl: mobileHostedAppUrl,
               title: activeThread?.title ?? "",
               pullRequests: activeThread?.pullRequests,
               linkedPullRequestUrl:

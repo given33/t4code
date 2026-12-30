@@ -1,3 +1,4 @@
+import { shareSiteOrigin } from "@t3tools/shared/t4/product";
 import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
@@ -468,10 +469,11 @@ export function resolveHostedPairingUrl(
   credential: string,
   hostedAppUrl: string,
 ): string | null {
-  if (new URL(endpointUrl).protocol !== "https:") {
+  const origin = shareSiteOrigin(hostedAppUrl);
+  if (new URL(endpointUrl).protocol !== "https:" || !origin) {
     return null;
   }
-  const url = new URL("/pair", hostedAppUrl);
+  const url = new URL("/pair", origin);
   url.searchParams.set("host", endpointUrl);
   return setPairingTokenOnUrl(url, credential).toString();
 }

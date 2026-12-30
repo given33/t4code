@@ -242,7 +242,10 @@ describe("DesktopLinuxUrlHandler", () => {
           "/home/alice/.local/share/applications/com.t3tools.T3Code.desktop",
         );
         assert.include(recorded.files[0]?.content, `Exec=${HANDLER_PATH} %U`);
-        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/t3code;");
+        assert.include(
+          recorded.files[0]?.content,
+          "MimeType=x-scheme-handler/t3code;x-scheme-handler/t4code;",
+        );
         assert.deepEqual(recorded.commands, [
           {
             command: "update-desktop-database",
@@ -250,7 +253,12 @@ describe("DesktopLinuxUrlHandler", () => {
           },
           {
             command: "xdg-mime",
-            args: ["default", "com.t3tools.T3Code.desktop", "x-scheme-handler/t3code"],
+            args: [
+              "default",
+              "com.t3tools.T3Code.desktop",
+              "x-scheme-handler/t3code",
+              "x-scheme-handler/t4code",
+            ],
           },
         ]);
       });

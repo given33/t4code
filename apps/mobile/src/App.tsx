@@ -76,6 +76,7 @@ import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import {
   consumeInitialAppURL,
+  mobileHostedOrigins,
   normalizeAppLinkPath,
   restoreDraftLinkState,
   shouldHandleAppLink,
@@ -177,6 +178,7 @@ const appLinking = {
     "t3code-dev://",
     "t3code-preview://",
     DEFAULT_HOSTED_APP_URL,
+    ...mobileHostedOrigins,
   ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),

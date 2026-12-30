@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   projects: [] as EnvironmentProject[],
   routeParams: {} as Record<string, string>,
   preview: vi.fn(),
+  push: vi.fn(),
   openLink: vi.fn(async () => undefined),
   navigate: vi.fn(async (): Promise<void> => undefined),
   openScratchProject: vi.fn(async () => null),
@@ -26,9 +27,14 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
   useNavigate: (() => state.navigate) as never,
   useRouter: (() => ({
     navigate: state.navigate,
+    history: { push: state.push },
     subscribe: () => () => undefined,
     state: { matches: [{ params: state.routeParams }] },
   })) as never,
+}));
+vi.mock(import("../../hostedPairing"), async (original) => ({
+  ...(await original()),
+  configuredHostedAppUrl: () => "https://web.example.test",
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
@@ -276,4 +282,18 @@ it("does not spend the pairing token when the user declines", async () => {
   await vi.waitFor(() => expect(state.connectPairing).toHaveBeenCalled());
   expect(state.confirm).toHaveBeenCalledTimes(2);
   expect(state.connectPairing).toHaveBeenCalledExactlyOnceWith({ pairingUrl: otherPairingUrl });
+});
+
+it("routes a custom hosted thread, a legacy link and a native prompt back into chat", async () => {
+  setup();
+  appAtomRegistry.set(discoverySettled, true);
+  await using _coordinator = await mount(
+    "https://web.example.test/threads/env/one",
+    "https://app.t3.codes/threads/env/two",
+    "t4code://new?prompt=hello%20world",
+  );
+  await expect
+    .poll(() => state.push.mock.calls)
+    .toEqual([["/env/one"], ["/env/two"], ["/new?prompt=hello%20world"]]);
+  expect(state.openLink).not.toHaveBeenCalled();
 });

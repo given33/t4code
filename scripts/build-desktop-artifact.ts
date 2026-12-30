@@ -3165,7 +3165,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "T4 Code",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["t3code", "t3code-dev", "t4code", "t4code-dev"],
         },
         {
           name: "Web site URL",
@@ -3220,7 +3220,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "T4 Code",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["t3code", "t3code-dev", "t4code", "t4code-dev"],
         },
       ],
       desktop: {
@@ -3262,6 +3262,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
 
   if (platform === "win") {
     buildConfig.npmRebuild = false;
+    buildConfig.protocols = [{ name: "T4 Code", schemes: ["t4code", "t4code-dev"] }];
     buildConfig.nsis = {
       differentialPackage: true,
       include: "apps/desktop/resources/installer.nsh",

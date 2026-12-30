@@ -1,3 +1,4 @@
+import { mobileHostedAppUrl } from "../../lib/appLinking";
 import { isBotRootThread } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   threadGroupRowLayout,
@@ -2261,7 +2262,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         const target = threadChipCopyTarget(
           { environmentId: thread.environmentId, threadId: thread.id },
           thread.title,
-          undefined,
+          mobileHostedAppUrl,
           m,
         );
         void copyThreadReference(target).then((didCopy) => {

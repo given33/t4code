@@ -16,7 +16,7 @@ import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
+import { formatThreadLink, shareThreadLink } from "@t3tools/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
   "preview",
@@ -203,7 +203,7 @@ export const callerThread = (
 
 /**
  * T3 Code renders `t3-thread://` links as thread chips. Other MCP clients cannot open them, so
- * they get the hosted link Copy thread copies, which opens the thread in either app or a browser.
+ * they get the same app or web link as Copy thread.
  * A known `title` labels the chip for clients that cannot load this environment's threads.
  */
 export const threadLinkFor = (
@@ -215,7 +215,7 @@ export const threadLinkFor = (
   const ref = { environmentId: scope.environmentId, threadId };
   return hostedAppUrl === undefined
     ? formatThreadLink(ref, title)
-    : hostedThreadLink(ref, hostedAppUrl);
+    : shareThreadLink(ref, hostedAppUrl);
 };
 
 export class McpInvocationContext extends Context.Service<

@@ -1,4 +1,4 @@
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { buildPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
@@ -72,4 +72,15 @@ describe("parsePairingUrl", () => {
       code: "pairing-token",
     });
   });
+});
+
+it("pastes and scans new and legacy app links with the same target and code", () => {
+  const direct = "https://host.example.test/#token=abcd";
+  const wrapped = buildPairingAppLink(direct);
+  expect(wrapped).toMatch(/^t4code:/);
+  for (const url of [direct, wrapped, wrapped.replace("t4code:", "t3code:")]) {
+    expect(parsePairingUrl(url)).toEqual({ host: "https://host.example.test", code: "abcd" });
+    expect(extractPairingUrlFromQrPayload(url)).toEqual(direct);
+  }
+  expect(() => extractPairingUrlFromQrPayload("ordinary text")).toThrow();
 });

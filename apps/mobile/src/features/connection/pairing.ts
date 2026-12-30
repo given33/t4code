@@ -1,17 +1,13 @@
-import { readHostedPairingRequest } from "@t3tools/shared/remote";
+import { readHostedPairingRequest, readPairingAppLink } from "@t3tools/shared/remote";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
 
 import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
 
-const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
-const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
-  "t3code:",
-  "t3code-dev:",
-  "t3code-preview:",
-  "t3nitro:",
-  "t3nitro-dev:",
-]);
+function unwrapPairingUrl(value: string): string {
+  const legacy = value.replace(/^t3nitro(-dev)?:\/\//, "t3code$1://");
+  return readPairingAppLink(legacy) ?? value;
+}
 
 function isIpLiteral(host: string): boolean {
   try {
@@ -59,7 +55,7 @@ export function buildPairingUrl(host: string, code: string): string {
 }
 
 export function parsePairingUrl(url: string): { host: string; code: string } {
-  const trimmed = url.trim();
+  const trimmed = unwrapPairingUrl(url.trim());
   if (!trimmed) return { host: "", code: "" };
 
   try {
@@ -90,20 +86,17 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
 }
 
 export function extractPairingUrlFromQrPayload(payload: string): string {
-  const trimmed = payload.trim();
-  if (!trimmed) {
-    throw new PairingQrPayloadEmptyError({});
-  }
-
+  const trimmed = unwrapPairingUrl(payload.trim());
   try {
-    const url = new URL(trimmed);
-    if (MOBILE_PAIRING_DEEP_LINK_PROTOCOLS.has(url.protocol)) {
-      const pairingUrl = url.searchParams.get(MOBILE_PAIRING_URL_PARAM)?.trim() ?? "";
-      if (pairingUrl.length > 0) {
-        return pairingUrl;
-      }
-    }
+    const parsed = new URL(trimmed);
+    if (
+      ["http:", "https:", "ws:", "wss:"].includes(parsed.protocol) &&
+      parsed.hostname &&
+      !parsed.username &&
+      !parsed.password &&
+      (parsed.pathname === "/" || parsed.pathname === "/pair" || parsed.pathname === "/pair/")
+    )
+      return trimmed;
   } catch {}
-
-  return trimmed;
+  throw new PairingQrPayloadEmptyError({});
 }

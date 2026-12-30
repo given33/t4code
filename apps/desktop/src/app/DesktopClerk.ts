@@ -77,7 +77,6 @@ export class DesktopClerk extends Context.Service<
       | ElectronWindow.ElectronWindow
       | DesktopState.DesktopState
       | DesktopWebLinks.DesktopWebLinks
-      | DesktopState.DesktopState
       | Scope.Scope
     >;
   }
@@ -215,8 +214,7 @@ export const make = Effect.gen(function* () {
       const electronDialog = yield* ElectronDialog.ElectronDialog;
       const electronWindow = yield* ElectronWindow.ElectronWindow;
       const webLinks = yield* DesktopWebLinks.DesktopWebLinks;
-      const desktopState = yield* DesktopState.DesktopState;
-      const { quitClosedWindows } = desktopState;
+      const { quitClosedWindows } = yield* DesktopState.DesktopState;
       const context = yield* Effect.context<ElectronWindow.ElectronWindow>();
       const runPromise = Effect.runPromiseWith(context);
       let channelSwitchPromptOpen = false;
@@ -392,8 +390,6 @@ export const make = Effect.gen(function* () {
         if (!hasAppSchemeUrl && promptChannelSwitch(additionalData)) return;
         void runPromise(
           Effect.gen(function* () {
-            // A relaunch must not reshow a window that quit is closing.
-            if (yield* Ref.get(desktopState.quitting)) return;
             const mainWindow = yield* electronWindow.currentMainOrFirst;
             if (Option.isSome(mainWindow)) yield* electronWindow.reveal(mainWindow.value);
           }),

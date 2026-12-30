@@ -16,11 +16,13 @@ import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { decodeMarkdownString, UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";
 import { scanRawHtmlAnchors } from "./markdownRawHtmlAnchors.ts";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
+import { shareSiteOrigin } from "./t4/product.ts";
 import { parseUrl } from "./url.ts";
 
 export const THREAD_LINK_PROTOCOL = "t3-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
+const APP_THREAD_PREFIX = "t4code://threads/";
 const HOSTED_PREFIX = `${DEFAULT_HOSTED_APP_URL}/threads/`;
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\.+[A-Za-z0-9_%-]+)*";
 const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
@@ -35,11 +37,15 @@ const CUSTOM_SEGMENT = "[A-Za-z0-9_%-]+(?:[.:]+[A-Za-z0-9_%-]+)*";
 const CUSTOM_LINK = String.raw`${THREAD_LINK_PROTOCOL}://(?:v1/|v2/${CUSTOM_SEGMENT}/)${CUSTOM_SEGMENT}(?:/${CUSTOM_SEGMENT})*`;
 const WHOLE_CUSTOM_LINK = new RegExp(`^${CUSTOM_LINK}$`);
 const HOSTED_AUTOLINK = new RegExp(`^${HOSTED_LINK}${BARE_END}`);
+const NATIVE_LINK = `${APP_THREAD_PREFIX}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
 const BARE_LINK = new RegExp(
-  `${BARE_START.source}(?:${HOSTED_LINK}|${CUSTOM_LINK})${BARE_END}`,
+  `${BARE_START.source}(?:${HOSTED_LINK}|${CUSTOM_LINK}|${NATIVE_LINK})${BARE_END}`,
   "g",
 );
-const BARE_CUSTOM_LINK = new RegExp(`${BARE_START.source}${CUSTOM_LINK}${BARE_END}`, "g");
+const BARE_CUSTOM_LINK = new RegExp(
+  `${BARE_START.source}(?:${CUSTOM_LINK}|${NATIVE_LINK})${BARE_END}`,
+  "g",
+);
 
 /** Plain text nodes only. Markdown source goes through replaceThreadLinks to skip code and links. */
 export function bareThreadLinkMatches(text: string) {
@@ -78,6 +84,12 @@ const hostedSegment = (id: string) =>
 export function hostedThreadLink(ref: ScopedThreadRef, origin = DEFAULT_HOSTED_APP_URL): string {
   const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
   return new URL(path, origin).toString();
+}
+
+export function shareThreadLink(ref: ScopedThreadRef, origin?: string): string {
+  const hosted = shareSiteOrigin(origin);
+  if (hosted) return hostedThreadLink(ref, hosted);
+  return `${APP_THREAD_PREFIX}${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
 }
 
 const HOSTED_PATH = new RegExp(`^(${HOSTED_SEGMENT})/(${HOSTED_SEGMENT})$`);
@@ -131,6 +143,8 @@ export function parseThreadLinkHref(
   href: string,
   appOrigins: ReadonlyArray<string> = [],
 ): ThreadLink | null {
+  if (href.startsWith(APP_THREAD_PREFIX))
+    return parseHostedThreadLinkPath(href.slice(APP_THREAD_PREFIX.length));
   if (href.startsWith(HOSTED_PREFIX)) {
     return parseHostedThreadLinkPath(href.slice(HOSTED_PREFIX.length));
   }
@@ -204,7 +218,7 @@ function threadLinkHref({ environmentId, threadId }: ThreadLink): string {
 
 /** A bare link has no Markdown delimiters to disambiguate punctuation in an ID. */
 export function bareThreadLinkHref(ref: ScopedThreadRef, hostedAppUrl?: string): string {
-  if (hostedAppUrl !== undefined) return hostedThreadLink(ref, hostedAppUrl);
+  if (hostedAppUrl !== undefined) return shareThreadLink(ref, hostedAppUrl);
   const href = threadLinkHref(ref);
   return href.startsWith(V2_PREFIX) && !WHOLE_CUSTOM_LINK.test(href) ? hostedThreadLink(ref) : href;
 }
@@ -263,13 +277,17 @@ export function formatHostedThreadLink(
   label: string,
   origin?: string,
 ): string {
-  const href = hostedThreadLink(ref, origin);
+  const href = shareThreadLink(ref, origin);
   const cleaned = linkLabel(label);
   return cleaned ? `[${cleaned}](${href})` : href;
 }
 
 export function hasThreadLinks(markdown: string): boolean {
-  return markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) || markdown.includes(HOSTED_PREFIX);
+  return (
+    markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) ||
+    markdown.includes(HOSTED_PREFIX) ||
+    markdown.includes(APP_THREAD_PREFIX)
+  );
 }
 
 /** Every thread the markdown's links can name, so their titles are keyed reads. */

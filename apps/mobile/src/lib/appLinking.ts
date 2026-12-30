@@ -1,4 +1,8 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
+import { shareSiteOrigin } from "@t3tools/shared/t4/product";
+
+export const mobileHostedAppUrl = shareSiteOrigin(process.env.EXPO_PUBLIC_HOSTED_APP_URL) ?? "";
+export const mobileHostedOrigins = mobileHostedAppUrl ? [mobileHostedAppUrl] : [];
 
 /**
  * The Expo dev client launches the app via
@@ -65,7 +69,7 @@ export function takeCachedAndroidNotificationPath(
 ): string | undefined {
   const url = linking.getLinkingURL();
   if (!url || (receivedURL !== undefined && receivedURL !== url)) return undefined;
-  const path = /^t3code(?:-dev|-preview)?:\/\/(threads\/[^/?#]+\/[^/?#]+)$/.exec(url)?.[1];
+  const path = /^t[34]code(?:-dev|-preview)?:\/\/(threads\/[^/?#]+\/[^/?#]+)$/.exec(url)?.[1];
   if (!path) return undefined;
   linking.clearInitialURL();
   try {

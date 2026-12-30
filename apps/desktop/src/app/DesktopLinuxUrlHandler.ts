@@ -76,6 +76,9 @@ const escapeUrlHandlerExecTarget = (value: string): string =>
     ? escapeDesktopEntryExecArgument(value)
     : escapeDesktopEntryString(value.replaceAll("%", "%%"));
 
+const appSchemeHandlers = (scheme: string) =>
+  [scheme, scheme.replace(/^t3code/, "t4code")].map((value) => `x-scheme-handler/${value}`);
+
 // The AppImage integration entry owns the window identity. This
 // hidden URL-only entry must not compete with it for StartupWMClass matching.
 export function renderUrlHandlerDesktopEntry(input: {
@@ -94,7 +97,7 @@ export function renderUrlHandlerDesktopEntry(input: {
     "NoDisplay=true",
     // Firefox needs startup notification to pass a Wayland activation token.
     "StartupNotify=true",
-    `MimeType=x-scheme-handler/${input.scheme};`,
+    `MimeType=${appSchemeHandlers(input.scheme).join(";")};`,
     "",
   ].join("\n");
 }
@@ -393,7 +396,7 @@ export const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const command = ChildProcess.make(
         "xdg-mime",
-        ["default", environment.linuxDesktopEntryName, `x-scheme-handler/${scheme}`],
+        ["default", environment.linuxDesktopEntryName, ...appSchemeHandlers(scheme)],
         {
           stdin: "ignore",
           stdout: "ignore",

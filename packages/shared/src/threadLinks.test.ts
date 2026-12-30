@@ -12,6 +12,7 @@ import {
   formatThreadLink,
   guessThreadLinkRef,
   hostedThreadLink,
+  shareThreadLink,
   parseThreadLinkHref,
   replaceThreadLinks,
   threadLinkCandidates,
@@ -492,4 +493,18 @@ describe("hosted thread links", () => {
       [],
     );
   });
+});
+
+it("shares a native T4 link by default and still resolves hosted links", () => {
+  const target = ref("office", "chat/one%2Ftwo");
+  const native = shareThreadLink(target);
+  expect(bareThreadLinkHref(target, "https://app.t3.codes")).toBe(native);
+  expect(native).toMatch(/^t4code:\/\/threads\//);
+  expect(parseThreadLinkHref(native)).toMatchObject(target);
+  for (const text of [native, `[link](${native})`, `<${native}>`]) {
+    expect(threadLinkRefs(text, local)).toEqual([target]);
+  }
+  expect(parseThreadLinkHref(hostedThreadLink(target))).toMatchObject(target);
+  const site = "https://web.example.test";
+  expect(parseThreadLinkHref(shareThreadLink(target, site), [site])).toMatchObject(target);
 });

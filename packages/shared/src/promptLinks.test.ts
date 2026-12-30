@@ -134,7 +134,13 @@ describe("link round trips", () => {
       model: "opus",
     });
     const path = promptLinkAppPath(link);
-    expect(path).toBe(new URL(link).pathname + new URL(link).search);
+    expect(link).toMatch(/^t4code:\/\/new\?/);
+    expect(path).toBe("/new" + new URL(link).search);
+    const origin = "https://web.example.test";
+    const hosted = buildNewThreadLink({ origin, prompt: "hello" });
+    expect(hosted).toBe(origin + "/new?prompt=hello");
+    expect(promptLinkAppPath(hosted, origin)).toBe("/new?prompt=hello");
+    expect(promptLinkDeepLink("/new?prompt=hello")).toBe("t4code://new?prompt=hello");
     expect(new URL(link).searchParams.get("repo")).toBe("https://bitbucket.org/pingdotgg/t3code");
     const parsed = parseNewThreadLink(new URL(link).search, {
       ...noSourceControl,
@@ -153,7 +159,7 @@ describe("link round trips", () => {
     const path = promptLinkAppPath(link);
     expect(path).toBe("/env-1/mcp%3A1");
     const deepLink = promptLinkDeepLink(path!);
-    expect(deepLink).toBe("t3code://threads/env-1/mcp%3A1");
+    expect(deepLink).toBe("t4code://threads/env-1/mcp%3A1");
     expect(promptLinkAppPath(deepLink)).toBe(path);
   });
 
