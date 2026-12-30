@@ -9,7 +9,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { probeRelayAuthConfig } from "@t3tools/client-runtime/t4/auth";
+import { probeRelayAuthConfig, relaySessions } from "@t3tools/client-runtime/t4/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord, RelayHostRequest } from "@t3tools/contracts/relay";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
@@ -19,7 +19,15 @@ import { useNavigation } from "@react-navigation/native";
 import * as Option from "effect/Option";
 import * as Updates from "expo-updates";
 import { msg, T, useGT, useMessages } from "gt-react-native";
-import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Alert, Image, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -328,8 +336,17 @@ export function T4MobileGoogleAuthScreen() {
   const [signingIn, setSigningIn] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<ReadonlyArray<T4RelayAuthSessionRecord>>([]);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const account = snapshot?.status === "signed-in" ? snapshot.user?.id : null;
+  const sessionStore = useMemo(
+    () => relaySessions(runtime && account ? runtime.authClient : null),
+    [runtime, account],
+  );
+  const {
+    items: sessions,
+    error: sessionError,
+    loading: loadingSessions,
+    revokingId,
+  } = useSyncExternalStore(sessionStore.subscribe, sessionStore.snapshot);
 
   const [relayDraft, setRelayDraft] = useState(
     () => readMobileCustomRelayUrlOverride() ?? activeRelayUrl ?? "",
@@ -339,7 +356,7 @@ export function T4MobileGoogleAuthScreen() {
   const [relayMessage, setRelayMessage] = useState<string | null>(null);
 
   const environmentsState = useManagedRelayEnvironments();
-  const { environments: savedEnvironments } = useEnvironments();
+  const { environments: savedEnvironments, presentationById } = useEnvironments();
   const discovery = useAtomValue(relayEnvironmentDiscovery.stateValueAtom);
   const hostRequests = useManagedRelayHostRequests();
   const deregisterEnvironment = useAtomCommand(deregisterManagedRelayEnvironmentCommand, {
@@ -356,37 +373,10 @@ export function T4MobileGoogleAuthScreen() {
     readonly linkedAtById: ReadonlyMap<EnvironmentId, string>;
   }>({ accountId: null, linkedAtById: new Map() });
 
-  const loadSessions = useCallback(async () => {
-    if (!runtime || snapshot?.status !== "signed-in") {
-      setSessions([]);
-      return;
-    }
-    try {
-      const list = await runtime.authClient.listSessions();
-      setSessions(list);
-    } catch {
-      setSessions([]);
-    }
-  }, [runtime, snapshot?.status]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches active device sessions when signed in
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh relay sessions on account changes.
   useEffect(() => {
-    if (!runtime || snapshot?.status !== "signed-in") {
-      return;
-    }
-    let cancelled = false;
-    void runtime.authClient
-      .listSessions()
-      .then((list) => {
-        if (!cancelled) setSessions(list);
-      })
-      .catch(() => {
-        if (!cancelled) setSessions([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [runtime, snapshot?.status]);
+    void sessionStore.refresh();
+  }, [sessionStore]);
 
   const handleSignIn = async () => {
     if (!runtime) return;
@@ -409,17 +399,6 @@ export function T4MobileGoogleAuthScreen() {
     setSigningOut(true);
     await runtime.relayClerk.signOut().finally(() => setSigningOut(false));
     navigation.goBack();
-  };
-
-  const handleRevokeSession = async (sessionId: string) => {
-    if (!runtime) return;
-    setRevokingId(sessionId);
-    const ok = await runtime.authClient.revokeSession(sessionId).finally(() => {
-      setRevokingId((current) => (current === sessionId ? null : current));
-    });
-    if (ok) {
-      setSessions((current) => current.filter((item) => item.id !== sessionId));
-    }
   };
 
   const handleDeregister = async (environment: RelayClientEnvironmentRecord) => {
@@ -485,6 +464,12 @@ Trace ID: ${{ traceId }}`
       const probe = await probeRelayAuthConfig(normalized);
       if (!probe.ok) {
         setRelayMessage(gt`Could not reach relay auth config at ${{ url: normalized }}.`);
+        return;
+      }
+      if (probe.mode !== "relay-google") {
+        setRelayMessage(
+          gt`This address does not offer Google sign-in. Check the Relay URL or reset it to the default.`,
+        );
         return;
       }
       await writeMobileCachedRelayAuthMode(normalized, probe.mode);
@@ -556,7 +541,7 @@ Trace ID: ${{ traceId }}`
                 onPress: () => {
                   environmentsState.refresh();
                   hostRequests.refresh();
-                  void loadSessions();
+                  void sessionStore.refresh();
                 },
               }
             : undefined
@@ -577,7 +562,7 @@ Trace ID: ${{ traceId }}`
                   onRefresh={() => {
                     environmentsState.refresh();
                     hostRequests.refresh();
-                    void loadSessions();
+                    void sessionStore.refresh();
                   }}
                 />
               ) : undefined
@@ -672,7 +657,9 @@ Trace ID: ${{ traceId }}`
                   ) : environments.length > 0 ? (
                     environments.map((environment, index) => {
                       const displayLabel = resolveDisplayLabel(environment);
-                      const isOnline = savedLabelById.has(environment.environmentId);
+                      const isOnline =
+                        presentationById.get(environment.environmentId)?.connection.phase ===
+                        "connected";
                       return (
                         <Fragment key={environment.environmentId}>
                           {index > 0 ? (
@@ -742,7 +729,7 @@ Trace ID: ${{ traceId }}`
                   )}
                 </ListSection>
 
-                {visibleSessions.length > 0 ? (
+                {visibleSessions.length > 0 || sessionError ? (
                   <ListSection
                     title={gt`Active sessions`}
                     trailing={
@@ -750,10 +737,26 @@ Trace ID: ${{ traceId }}`
                         textRole="footnote"
                         className="pr-2 font-t3-medium text-foreground-tertiary"
                       >
-                        {String(visibleSessions.length)}
+                        {sessionError ? null : String(visibleSessions.length)}
                       </Text>
                     }
                   >
+                    {sessionError ? (
+                      <View className="flex-row items-center gap-3 px-4 py-3">
+                        <Text className="min-w-0 flex-1 text-sm text-danger-foreground">
+                          {sessionError === "revoke"
+                            ? gt`Could not confirm revocation. Refresh the session list.`
+                            : gt`Could not refresh sessions. Try again.`}
+                        </Text>
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={loadingSessions}
+                          onPress={() => void sessionStore.refresh()}
+                        >
+                          <Text className="font-t3-medium text-sm text-primary-text">{gt`Retry`}</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
                     {visibleSessions.map((item, index) => (
                       <Fragment key={item.id}>
                         {index > 0 ? <ListDivider inset="none" className="mr-4 ml-[66px]" /> : null}
@@ -779,16 +782,18 @@ Trace ID: ${{ traceId }}`
                               {formatSessionTimestamp(item.lastUsedAt, locale)}
                             </Text>
                           </View>
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={revokingId === item.id}
-                            onPress={() => void handleRevokeSession(item.id)}
-                            className="min-h-[34px] shrink-0 items-center justify-center rounded-lg px-2.5 active:opacity-60 disabled:opacity-50"
-                          >
-                            <Text className="font-t3-medium text-sm text-danger-foreground">
-                              {revokingId === item.id ? gt`Revoking…` : gt`Revoke`}
-                            </Text>
-                          </Pressable>
+                          {!item.current ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={loadingSessions}
+                              onPress={() => void sessionStore.refresh(item.id)}
+                              className="min-h-[34px] shrink-0 items-center justify-center rounded-lg px-2.5 active:opacity-60 disabled:opacity-50"
+                            >
+                              <Text className="font-t3-medium text-sm text-danger-foreground">
+                                {revokingId === item.id ? gt`Revoking…` : gt`Revoke`}
+                              </Text>
+                            </Pressable>
+                          ) : null}
                         </View>
                       </Fragment>
                     ))}

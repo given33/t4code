@@ -39,7 +39,10 @@ function DirectoryRows({
   useEffect(() => {
     void store.dispatch("refresh");
     const refreshOnReturn = () => {
-      if (document.visibilityState === "visible" && store.snapshot().email)
+      if (
+        document.visibilityState === "visible" &&
+        (store.snapshot().email || store.snapshot().error === "sync")
+      )
         void store.dispatch("refresh");
     };
     document.addEventListener("visibilitychange", refreshOnReturn);
@@ -99,10 +102,14 @@ function DirectoryRows({
                 variant="outline"
                 size="sm"
                 disabled={busy}
-                onClick={() => void store.dispatch("signIn")}
+                onClick={() => void store.dispatch(error === "sync" ? "refresh" : "signIn")}
               >
-                <GoogleIcon className="size-4" />
-                {gt`Sign in with Google`}
+                {error === "sync" ? (
+                  <RefreshCwIcon className="size-4" />
+                ) : (
+                  <GoogleIcon className="size-4" />
+                )}
+                {error === "sync" ? gt`Retry` : gt`Sign in with Google`}
               </Button>
             )}
           </div>

@@ -38,7 +38,7 @@ function createTestAuthClient(sessions: ReadonlyArray<T4RelayAuthSessionRecord>)
     if (url.includes("/auth/sessions/") && init?.method === "DELETE") {
       const revokedId = url.split("/auth/sessions/")[1] ?? "";
       activeSessions = activeSessions.filter((item) => item.id !== revokedId);
-      return new Response(JSON.stringify({ ok: true }), {
+      return new Response(JSON.stringify({ ok: true, revoked: true }), {
         status: 200,
         headers: { "content-type": "application/json" },
       });
@@ -150,7 +150,7 @@ describe("T4RelayAccountModal and T4UserButtonBadge layout", () => {
     const revokeButtons = Array.from(document.querySelectorAll("button")).filter(
       (el) => el.textContent?.trim() === "Revoke",
     );
-    expect(revokeButtons.length).toBe(2);
+    expect(revokeButtons.length).toBe(1);
 
     const refreshRect = refreshButton.getBoundingClientRect();
     const firstRevokeRect = revokeButtons[0]!.getBoundingClientRect();
@@ -175,8 +175,12 @@ describe("T4RelayAccountModal and T4UserButtonBadge layout", () => {
     expect(overlaps).toBe(false);
     expect(signOutRect.right).toBeLessThan(closeRect.left);
 
-    await page.getByRole("button", { name: "Revoke" }).nth(1).click();
+    await page.getByRole("button", { name: "Revoke" }).click();
     await expect.element(page.getByText("iPhone (iOS)")).not.toBeInTheDocument();
     await expect.element(page.getByText("MacBook Pro (Work)")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect.poll(() => onSignOut.mock.calls.length).toBe(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

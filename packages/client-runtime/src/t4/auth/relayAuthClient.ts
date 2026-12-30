@@ -16,6 +16,9 @@ import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 
 const decodeTokenResponse = Schema.decodeUnknownOption(T4RelayAuthTokenResponse);
+const isConfirmedRevocation = Schema.is(
+  Schema.Struct({ ok: Schema.Literal(true), revoked: Schema.Literal(true) }),
+);
 const decodeSessionsResponse = Schema.decodeUnknownOption(T4RelayAuthSessionsResponse);
 const decodeUser = Schema.decodeUnknownOption(T4RelayAuthUser);
 
@@ -607,7 +610,12 @@ export class T4RelayAuthClient {
 
   async listSessions(): Promise<ReadonlyArray<T4RelayAuthSessionRecord>> {
     const accessToken = await this.getAccessToken();
-    if (!accessToken) return [];
+    if (!accessToken)
+      throw new T4RelayAuthClientError({
+        code: "sessions_error",
+        detail: "No active session",
+        isPermanentGrantFailure: false,
+      });
     const response = await this.fetchImpl(`${this.relayOrigin}${T4_RELAY_AUTH_SESSIONS_PATH}`, {
       method: "GET",
       headers: {
@@ -625,7 +633,14 @@ export class T4RelayAuthClient {
     }
     const raw: unknown = await response.json().catch(() => null);
     const decoded = decodeSessionsResponse(raw);
-    return decoded._tag === "Some" ? decoded.value.sessions : [];
+    if (decoded._tag === "None") {
+      throw new T4RelayAuthClientError({
+        code: "sessions_error",
+        detail: "Invalid session list",
+        isPermanentGrantFailure: false,
+      });
+    }
+    return decoded.value.sessions;
   }
 
   async revokeSession(sessionId: string): Promise<boolean> {
@@ -642,7 +657,8 @@ export class T4RelayAuthClient {
         credentials: "omit",
       },
     );
-    if (!response.ok) return false;
+    if (!response.ok || !isConfirmedRevocation(await response.json().catch(() => null)))
+      return false;
     if (sessionId === this.currentSession?.sessionId) {
       await this.clearLocalSession({ confirmedByRelay: true, broadcast: true });
     }

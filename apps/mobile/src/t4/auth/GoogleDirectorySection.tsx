@@ -29,7 +29,8 @@ function DirectoryRows({
     useCallback(() => {
       void store.dispatch("refresh");
       const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active" && store.snapshot().email) void store.dispatch("refresh");
+        if (state === "active" && (store.snapshot().email || store.snapshot().error === "sync"))
+          void store.dispatch("refresh");
       });
       return () => subscription.remove();
     }, [store]),
@@ -125,11 +126,11 @@ function DirectoryRows({
           </>
         ) : (
           <ListActionRow
-            label={gt`Sign in with Google`}
+            label={error === "sync" ? gt`Retry` : gt`Sign in with Google`}
             tone="primary"
             loading={busy}
             problem={problem}
-            onPress={() => void store.dispatch("signIn")}
+            onPress={() => void store.dispatch(error === "sync" ? "refresh" : "signIn")}
           />
         )}
       </SettingsSection>

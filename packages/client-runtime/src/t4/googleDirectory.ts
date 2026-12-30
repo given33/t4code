@@ -121,6 +121,7 @@ async function readDirectory(request: Request) {
 
 export function googleDirectoryClient(auth: DirectoryAuth, transport: typeof fetch = fetch) {
   let owner: string | null = null;
+  let last: DirectoryResult = empty;
   let pending = false;
   return async (command: DirectoryCommand): Promise<DirectoryResult> => {
     if (pending) throw new Error("Directory busy");
@@ -128,14 +129,18 @@ export function googleDirectoryClient(auth: DirectoryAuth, transport: typeof fet
     let authenticated = false;
     let email: string | null = null;
     try {
-      if (command === "signOut") {
+      if (command === "signIn" || command === "signOut") {
+        last = empty;
         owner = null;
+      }
+      if (command === "signOut") {
         await auth.signOut();
         return empty;
       }
       const token = await auth.token(command === "signIn");
       if (!token) {
         const expired = owner !== null;
+        last = empty;
         owner = null;
         return { ...empty, error: expired ? "expired" : null };
       }
@@ -161,6 +166,7 @@ export function googleDirectoryClient(auth: DirectoryAuth, transport: typeof fet
         await request("about?fields=user(permissionId,emailAddress)"),
       );
       const sameOwner = owner === user.permissionId;
+      if (!sameOwner || last.email !== user.emailAddress) last = empty;
       owner = user.permissionId;
       email = user.emailAddress;
       let entries = await readDirectory(request);
@@ -184,17 +190,20 @@ export function googleDirectoryClient(auth: DirectoryAuth, transport: typeof fet
         }
         entries = await readDirectory(request);
       }
-      return {
+      last = {
         email,
         machines: Array.from(entries.values(), (entry) => entry.machine),
         error: null,
       };
+      return last;
     } catch (error) {
       if (isExpired(error) || !authenticated) {
+        last = empty;
         owner = null;
         return { ...empty, error: authenticated ? "expired" : "auth" };
       }
-      return { ...empty, email, error: "sync" };
+      // Only the Drive account lookup proves this window is still looking at the same owner.
+      return { email, machines: email && last.email === email ? last.machines : [], error: "sync" };
     } finally {
       pending = false;
     }

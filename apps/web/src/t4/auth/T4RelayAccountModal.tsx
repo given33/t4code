@@ -1,8 +1,8 @@
-import type { T4RelayAuthClient } from "@t3tools/client-runtime/t4/auth";
-import type { T4RelayAuthSessionRecord, T4RelayAuthUser } from "@t3tools/shared/t4RelayAuth";
+import { relaySessions, type T4RelayAuthClient } from "@t3tools/client-runtime/t4/auth";
+import type { T4RelayAuthUser } from "@t3tools/shared/t4RelayAuth";
 import { useGT } from "gt-react";
 import { LogOutIcon, MonitorSmartphoneIcon, ServerIcon, SmartphoneIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import {
   ClerkUserProfilePage,
@@ -51,17 +51,23 @@ export function T4RelayAccountModal(props: {
 }) {
   const gt = useGT();
   const [selectedTab, setSelectedTab] = useState<T4AccountModalTab | null>(null);
-  const [sessionsState, setSessionsState] = useState<{
-    readonly loaded: boolean;
-    readonly items: ReadonlyArray<T4RelayAuthSessionRecord>;
-  }>({ loaded: false, items: [] });
-  const [refreshingSessions, setRefreshingSessions] = useState(false);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const activeTab = selectedTab ?? props.initialTab;
-  const sessions = sessionsState.items;
-  const loadingSessions = refreshingSessions || (activeTab === "sessions" && !sessionsState.loaded);
+  const activeClient =
+    props.open && activeTab === "sessions" && props.user ? props.authClient : null;
+  const account = props.user?.id;
+  // oxlint-disable-next-line t3code/no-manual-memo -- the external store owns subscriptions and must be replaced on an account change even if the client is reused
+  const store = useMemo(
+    () => relaySessions(account ? activeClient : null),
+    [account, activeClient],
+  );
+  const {
+    items: sessions,
+    loading: loadingSessions,
+    revokingId,
+    error: sessionError,
+  } = useSyncExternalStore(store.subscribe, store.snapshot);
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -70,52 +76,10 @@ export function T4RelayAccountModal(props: {
     props.onOpenChange(nextOpen);
   };
 
-  const loadSessions = async () => {
-    setRefreshingSessions(true);
-    try {
-      const list = await props.authClient.listSessions();
-      setSessionsState({ loaded: true, items: list });
-    } catch {
-      setSessionsState({ loaded: true, items: [] });
-    }
-    setRefreshingSessions(false);
-  };
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads active relay sessions when the Sessions tab is shown
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Opening the tab pulls the current account's sessions from the relay.
   useEffect(() => {
-    if (!props.open || activeTab !== "sessions") return;
-    let cancelled = false;
-    void props.authClient
-      .listSessions()
-      .then((list) => {
-        if (!cancelled) {
-          setSessionsState({ loaded: true, items: list });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSessionsState({ loaded: true, items: [] });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [props.open, activeTab, props.authClient]);
-
-  const handleRevokeSession = async (sessionId: string) => {
-    setRevokingId(sessionId);
-    await props.authClient
-      .revokeSession(sessionId)
-      .then((ok) => {
-        if (ok) {
-          setSessionsState((current) => ({
-            loaded: true,
-            items: current.items.filter((item) => item.id !== sessionId),
-          }));
-        }
-      })
-      .finally(() => setRevokingId(null));
-  };
+    void store.refresh();
+  }, [store]);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -255,11 +219,19 @@ export function T4RelayAccountModal(props: {
                     action={
                       <ClerkUserProfileRefreshButton
                         isPending={loadingSessions}
-                        onClick={() => void loadSessions()}
+                        onClick={() => void store.refresh()}
                       />
                     }
                   >
-                    {loadingSessions && sessions.length === 0 ? (
+                    {sessionError ? (
+                      <p role="alert" className="border-t px-4 py-3 text-sm text-destructive">
+                        {sessionError === "revoke"
+                          ? gt`Could not confirm revocation. Refresh the session list.`
+                          : gt`Could not refresh sessions. Try again.`}
+                      </p>
+                    ) : null}
+                    {sessionError && sessions.length === 0 ? null : loadingSessions &&
+                      sessions.length === 0 ? (
                       <div className="flex items-center justify-center border-t py-10">
                         <Spinner size="sm" />
                       </div>
@@ -298,16 +270,18 @@ export function T4RelayAccountModal(props: {
                                   {gt`Last active ${{ date: new Date(item.lastUsedAt).toLocaleString() }}`}
                                 </p>
                               </div>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="destructive-outline"
-                                disabled={revokingId === item.id}
-                                onClick={() => void handleRevokeSession(item.id)}
-                              >
-                                {revokingId === item.id ? <Spinner size="xs" /> : null}
-                                {gt`Revoke`}
-                              </Button>
+                              {!item.current ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive-outline"
+                                  disabled={loadingSessions}
+                                  onClick={() => void store.refresh(item.id)}
+                                >
+                                  {revokingId === item.id ? <Spinner size="xs" /> : null}
+                                  {gt`Revoke`}
+                                </Button>
+                              ) : null}
                             </div>
                           </ClerkUserProfileRow>
                         ))}

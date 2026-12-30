@@ -7,12 +7,13 @@ const flushQueue = async () => {
 };
 
 import { createCloudAccountService } from "../../relay/cloudAccountService.ts";
-import { probeRelayAuthConfig, resolveRelayAuthMode } from "./discovery.ts";
+import { probeRelayAuthConfig, readRelayPushSupport, resolveRelayAuthMode } from "./discovery.ts";
 import {
   type PersistedT4RelaySession,
   T4RelayAuthClient,
   type T4RelayAuthStorage,
 } from "./relayAuthClient.ts";
+import { relaySessions } from "./sessions.ts";
 import { createRelayClerk } from "./relayClerk.ts";
 
 function createMemoryStorage(initial?: PersistedT4RelaySession | null): {
@@ -349,4 +350,69 @@ describe("T4RelayAuthClient + RelayClerk + cloudAccountService", () => {
 
     relayClerk.dispose();
   });
+});
+
+it("keeps devices on proxy failures and only removes a session after a confirmed revoke and re-read", async () => {
+  const relayOrigin = "https://relay.test";
+  const { storage } = createMemoryStorage({
+    relayOrigin,
+    refreshToken: "test-refresh",
+    accessToken: "test-access",
+    accessTokenExpiresAtMs: Date.UTC(2099, 0, 1),
+    sessionId: "current",
+    user: { id: "account", email: "user@example.test", name: "User", picture: null },
+  });
+  const date = "2026-01-01T00:00:00.000Z";
+  const sessions = [
+    {
+      id: "other",
+      clientId: "t4-mobile",
+      deviceLabel: null,
+      createdAt: date,
+      lastUsedAt: date,
+      idleExpiresAt: date,
+      absoluteExpiresAt: date,
+      current: false,
+    },
+  ];
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ sessions }))
+    .mockResolvedValueOnce(new Response("<html/>"))
+    .mockResolvedValueOnce(Response.json({ ok: true, revoked: false }))
+    .mockResolvedValueOnce(new Response("<html/>"))
+    .mockResolvedValueOnce(Response.json({ ok: true, revoked: true }))
+    .mockResolvedValueOnce(Response.json({ sessions: [] }));
+  const client = new T4RelayAuthClient({
+    relayUrl: relayOrigin,
+    clientId: "t4-desktop",
+    storage,
+    fetchImpl,
+  });
+  await client.bootstrap();
+  const store = relaySessions(client);
+  await store.refresh("current");
+  expect(fetchImpl).not.toHaveBeenCalled();
+  await store.refresh();
+  expect(store.snapshot()).toMatchObject({ items: sessions, error: null });
+  await store.refresh();
+  expect(store.snapshot()).toMatchObject({ items: sessions, error: "load" });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await store.refresh("other");
+    expect(store.snapshot()).toMatchObject({ items: sessions, error: "revoke" });
+  }
+  await store.refresh("other");
+  expect(store.snapshot()).toMatchObject({ items: [], error: null });
+});
+
+it("distinguishes an explicit lack of remote push from a legacy health check", async () => {
+  const probe = (body: unknown) =>
+    readRelayPushSupport("https://relay.example.test", new AbortController().signal, async () =>
+      Response.json(body),
+    );
+  const health = { ok: true, service: "relay" };
+  expect(await probe(health)).toBeUndefined();
+  expect(
+    await probe({ ...health, capabilities: { offlineWebhooks: false, remotePush: false } }),
+  ).toBe(false);
 });

@@ -149,6 +149,26 @@ describe("Google device directory", () => {
     expect(JSON.parse(files[1]!.description)).toEqual(machine);
   });
 
+  it("retains devices after a failed list only when Drive confirms the same account", async () => {
+    const { client, transport, select } = fixture();
+    const run = client();
+    select("a");
+    await run("signIn");
+    await run({ email, publish: machine });
+    for (const user of ["a", "b"]) {
+      select(user);
+      transport
+        .mockResolvedValueOnce(
+          Response.json({ user: { permissionId: user, emailAddress: user + "@example.test" } }),
+        )
+        .mockResolvedValueOnce(new Response(null, { status: 503 }));
+      expect(await run("refresh")).toMatchObject({
+        error: "sync",
+        machines: user === "a" ? [machine] : [],
+      });
+    }
+  });
+
   it("does not show the previous directory when refreshing fails", async () => {
     const { client, transport, select } = fixture();
     select("a");
