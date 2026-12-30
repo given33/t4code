@@ -71,7 +71,6 @@ import {
   installIdleThreadPages,
   threadEnvironment,
 } from "./state/threads";
-import { mobileRosterAtom } from "./state/proactiveBots";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import {
@@ -321,7 +320,6 @@ const SPLASH_WAIT_MS = 1_500;
 function LaunchSplashOverlay() {
   const { isReady, themeAppearance } = useAppearancePreferences();
   const shellCachesRead = useAtomValue(shellCachesReadAtom);
-  const rosterCacheRead = useAtomValue(mobileRosterAtom, (roster) => roster.ready);
   const homeRowsPending = useLaunchSplashHomeRowsPending();
   const [waitEnded, setWaitEnded] = useState(false);
   const [nativeOverlayReady, setNativeOverlayReady] = useState(false);
@@ -331,7 +329,7 @@ function LaunchSplashOverlay() {
 
   const readyToDismiss = splashCanHide({
     preferencesReady: isReady,
-    shellCachesRead: shellCachesRead && rosterCacheRead,
+    shellCachesRead,
     // Home holds the splash in a layout effect of the commit that gives it rows. That can be
     // this commit, after this render read the store.
     homeRowsPending: homeRowsPending || launchSplashHomeRowsPending(),

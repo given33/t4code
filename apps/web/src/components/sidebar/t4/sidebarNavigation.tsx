@@ -1,4 +1,3 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { AnyRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -8,7 +7,6 @@ import { useClientSettings, useClientSettingsHydrated } from "../../../hooks/use
 import { isModelPickerOpen } from "../../../modelPickerVisibility";
 import { registerCommands, registerMenuAction } from "../../../shortcuts/dispatcher";
 import { HistorySwipeNavigation } from "../../HistorySwipeNavigation";
-import { useBotSheetStore } from "../../t4/bots/botSheetStore";
 import { closeAppModalWithRouter, getMainAppHref, isSidebarUtilityPage } from "../mainAppLocation";
 
 function isUtilityEscapeBlockedTarget(target: EventTarget | null): boolean {
@@ -99,39 +97,6 @@ export function registerSidebarNavigationCommands(router: AnyRouter) {
         ]
       : []),
   ];
-}
-
-export function handleSidebarBotShortcut(
-  event: KeyboardEvent,
-  isSidebarVisible: boolean,
-  toggleSidebar: () => void,
-) {
-  if (
-    (event.metaKey || event.ctrlKey) &&
-    event.shiftKey &&
-    !event.altKey &&
-    event.key.toLowerCase() === "b"
-  ) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.repeat) return true;
-    if (!isSidebarVisible) toggleSidebar();
-    window.requestAnimationFrame(() => {
-      const dock = document.querySelector<HTMLElement>("[data-bot-dock]");
-      const target =
-        dock?.querySelector<HTMLElement>("[aria-current=true]") ??
-        dock?.querySelector<HTMLElement>("button:not(:disabled)");
-      if (target) {
-        target.focus();
-        return;
-      }
-      const host = document.querySelector<HTMLElement>("[data-bot-hire-environment]")?.dataset
-        .botHireEnvironment;
-      if (host) useBotSheetStore.getState().openHireDialog(EnvironmentId.make(host));
-    });
-    return true;
-  }
-  return false;
 }
 
 function BrowserWheelZoomGuard() {

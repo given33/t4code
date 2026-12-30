@@ -10,7 +10,6 @@ import type { ProjectEntry } from "@t3tools/contracts/project";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { PullRequestContextMetadata } from "@t3tools/contracts/composerContext";
 import type { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts/server";
-import type { T4BotAvatar, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
 import {
   BlocksIcon,
   FolderIcon,
@@ -40,7 +39,6 @@ import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { BotAvatarBadge } from "../t4/bots/BotAvatarBadge";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { useComposerMentionSections } from "./t4/composerMentionSections";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -93,12 +91,6 @@ export type ComposerCommandItem =
       thread: ScopedThreadRef;
       label: string;
       description: string;
-      isBot?: boolean;
-      botSlug?: string;
-      botAvatar?: T4BotAvatar | null;
-      botAvatarText?: string | null;
-      botAvatarColor?: T4BotAvatarColor;
-      botRole?: string;
     }
   | {
       id: string;
@@ -454,19 +446,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       {props.item.type === "thread" ? (
-        props.item.isBot ? (
-          <BotAvatarBadge
-            name={props.item.label}
-            seed={props.item.thread.threadId}
-            environmentId={props.item.thread.environmentId}
-            avatar={props.item.botAvatar}
-            avatarText={props.item.botAvatarText}
-            avatarColor={props.item.botAvatarColor}
-            size="xs"
-          />
-        ) : (
-          <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
-        )
+        <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
       ) : null}
       {props.item.type === "environment" ? (
         <EnvironmentMachineIcon

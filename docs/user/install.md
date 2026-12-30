@@ -1,14 +1,26 @@
-# Install T4 Code
+# Install T3 Code
 
-T4 Code runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install T4 Code on the machine where your agents will run first.
+T3 Code runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install T3 Code on the machine where your agents will run first.
 
 ## Requirements
 
-You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch T4 Code first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch T3 Code first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 
 ## Command line
 
-On macOS or Windows, install [T4 Code](https://github.com/imetn/t4code/releases/latest) and use the bundled `t3` command. On Linux, download the matching `t3-<version>-linux-x64.tar.gz` or `t3-<version>-linux-arm64.tar.gz` archive from the same release. Extract the executable to `~/.local/bin/t3` and add that directory to your PATH. Check `t3 --version` before starting the server.
+Install the `t3` command to `~/.local/bin`:
+
+```bash
+# macOS / Linux
+curl -fsSL https://t3.codes/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://t3.codes/install.ps1 | iex
+```
+
+Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. On macOS and Linux, if the desktop app already set up a newer `t3`, the script keeps it unless you set one of these. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).
 
 | Task                          | Command                                                                 |
 | ----------------------------- | ----------------------------------------------------------------------- |
@@ -24,17 +36,32 @@ If `t3` reports a server is already running, connect with `t3 pair` or pass a se
 
 ### Intel Macs
 
-There is no standalone `t3` binary for Intel Macs—build a server from source with `vp` ([development runbook](https://github.com/imetn/t4code/blob/main/docs/operations/00_development.md#first-checkout)):
+There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout)):
 
 ```bash
-git clone https://github.com/imetn/t4code
-cd t4code && vp i && vp run build:desktop
+git clone https://github.com/pingdotgg/t3code
+cd t3code && vp i && vp run build:desktop
 node apps/server/dist/bin.mjs
 ```
 
 ## Desktop app
 
-Get the macOS Apple Silicon disk image or the Windows x64 installer from [T4 Code releases](https://github.com/imetn/t4code/releases/latest).
+Choose your installer on the [download page](https://t3.codes/download) or install via a package manager:
+
+| Platform                | Command                                                          |
+| ----------------------- | ---------------------------------------------------------------- |
+| macOS                   | `brew install --cask t3-code`                                    |
+| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |
+| Debian / Ubuntu         | `sudo apt install ./T3-Code-*.deb`                               |
+| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
+| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
+
+If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+
+- **Ubuntu and Debian**: Install the `.deb` package. T3 Code asks for your password when it installs an update.
+- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
+- **Arch Linux**: Update AUR packages with your AUR helper (`yay -Syu`).
+- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
 
 ### The `t3` command
 
@@ -44,15 +71,18 @@ The desktop app bundles `t3` and sets it up on first launch (manage anytime unde
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T4 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Mobile app
 
-Use the [T4 Code mobile download page](https://t4code.yizhe.me/) for current distribution options, including TestFlight for iOS. Connect to your computer using [remote access](./remote-access.md).
+Install from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code) (QR codes are also in **Settings → About → Mobile app**). The mobile app connects to a server on another machine via [remote access](./remote-access.md).
+
+- Store builds work with both Stable and Nightly servers. Optional Android beta APKs are under [Android beta releases](https://github.com/pingdotgg/t3code/releases?q=android-beta-).
+- If the mobile app crashes on launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.
 
 ## Providers
 
-Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the environments you choose. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when T4 Code can't update that installation.
+Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the environments you choose. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when T3 Code can't update that installation.
 
 | Provider           | Install and authenticate                                                                                                                | Guide                                     |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -74,7 +104,7 @@ Open **Settings → Providers**, select the environment, and enable the provider
 
 ### Provider check timeouts
 
-If a working CLI times out during T4 Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out during T3 Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
 T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
@@ -96,8 +126,8 @@ T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serv
 
 ## Next steps
 
-- [User guide index](./README.md): overview of how T4 Code works.
+- [User guide index](./README.md): overview of how T3 Code works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
-- [Updating T4 Code](./updating.md): keep apps, servers, and providers up to date.
+- [Updating T3 Code](./updating.md): keep apps, servers, and providers up to date.

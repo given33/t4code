@@ -1,6 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
-import type { ReactNode } from "react";
 import { useWindowDimensions } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -21,7 +20,6 @@ import { buildT4ThreadHeaderControls, resolveT4ThreadHeaderTitle } from "./t4/t4
 
 export function ThreadHeader(props: {
   readonly title: string;
-  readonly botTitle?: ReactNode;
   readonly subtitle: string;
   readonly hostResourcesTarget?: {
     readonly environmentId: EnvironmentId;
@@ -53,7 +51,7 @@ export function ThreadHeader(props: {
   const compactToolsMenu = deviceType !== "pad";
   const renameAction: AppBarAction | null = props.onRenameThread
     ? {
-        accessibilityLabel: props.botTitle ? gt`Bot name` : gt`Rename thread`,
+        accessibilityLabel: gt`Rename thread`,
         icon: "pencil",
         disabled: props.canRenameThread === false,
         separateBackground: false,
@@ -88,7 +86,6 @@ export function ThreadHeader(props: {
   const headerTitle = resolveT4ThreadHeaderTitle({
     title: props.title,
     subtitle: props.subtitle,
-    ...(props.botTitle === undefined ? {} : { botTitle: props.botTitle }),
     columnWidth,
     ...(hostResourcesTarget === undefined ? {} : { hostResourcesTarget }),
   });
@@ -98,12 +95,10 @@ export function ThreadHeader(props: {
       title={props.title}
       subtitle={props.subtitle}
       headerTitle={headerTitle}
-      titleContent={props.botTitle}
       optionsVersion={
         headerTitle
           ? [
               props.title,
-              props.botTitle,
               props.subtitle,
               columnWidth,
               hostResourcesTarget?.environmentId,

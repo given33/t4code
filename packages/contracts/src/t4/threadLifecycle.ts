@@ -1,7 +1,6 @@
 import * as Schema from "effect/Schema";
 
 import { NonNegativeInt, ThreadId } from "../baseSchemas.ts";
-import { T4ThreadTaskId } from "./threadTask.ts";
 
 export const T4LifecycleKillMode = Schema.Literals(["archive_and_clean", "delete_and_clean"]);
 export type T4LifecycleKillMode = typeof T4LifecycleKillMode.Type;
@@ -16,7 +15,6 @@ export const T4KillWarningKind = Schema.Literals([
   "open_terminal",
   "live_session",
   "active_waits",
-  "dispatched_targets",
   "inspection_failed",
 ]);
 export type T4KillWarningKind = typeof T4KillWarningKind.Type;
@@ -26,13 +24,6 @@ export const T4KillWarning = Schema.Struct({
   summary: Schema.String,
 });
 export type T4KillWarning = typeof T4KillWarning.Type;
-
-export const T4KillDispatchedTarget = Schema.Struct({
-  taskId: T4ThreadTaskId,
-  targetThreadId: ThreadId,
-  targetTitle: Schema.NullOr(Schema.String),
-});
-export type T4KillDispatchedTarget = typeof T4KillDispatchedTarget.Type;
 
 export const T4InspectKillInput = Schema.Struct({
   threadId: ThreadId,
@@ -50,7 +41,6 @@ export const T4InspectKillResult = Schema.Struct({
   dirtyFileCount: NonNegativeInt,
   hasUnmergedCommits: Schema.Boolean,
   activeWaitCount: NonNegativeInt,
-  activeDispatchedTargets: Schema.Array(T4KillDispatchedTarget),
   warnings: Schema.Array(T4KillWarning),
   requiresConfirmation: Schema.Boolean,
 });
@@ -61,7 +51,6 @@ export const T4SafeKillInput = Schema.Struct({
   mode: T4LifecycleKillMode,
   removeWorktree: Schema.optional(Schema.Boolean),
   forceConfirmed: Schema.optional(Schema.Boolean),
-  interruptDispatchedTargets: Schema.optional(Schema.Boolean),
 });
 export type T4SafeKillInput = typeof T4SafeKillInput.Type;
 
@@ -73,7 +62,6 @@ export const T4SafeKillResult = Schema.Struct({
   worktreeRemoved: Schema.Boolean,
   worktreeKeptReason: Schema.NullOr(Schema.String),
   cancelledWaits: NonNegativeInt,
-  interruptedTargets: NonNegativeInt,
 });
 export type T4SafeKillResult = typeof T4SafeKillResult.Type;
 

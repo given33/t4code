@@ -19,8 +19,15 @@ import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import { callerLinkOrigin } from "../../mcp/linkOrigin.ts";
 import { assertLiveCaller, readCaller } from "../../mcp/threadAccess.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as ExternalWatchService from "../externalWatches/ExternalWatchService.ts";
-import { localPeer } from "../threadTasks/ThreadTaskService.ts";
+
+const localPeer = (
+  thread: Pick<OrchestrationV2ThreadShell, "deletedAt" | "archivedAt" | "lineage">,
+) =>
+  thread.deletedAt === null &&
+  thread.archivedAt === null &&
+  thread.lineage.relationshipToParent !== "subagent";
 
 const shared = {
   failure: OrchestratorMcpFailure,

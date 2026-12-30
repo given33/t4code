@@ -437,9 +437,10 @@ function normalizeToolCallStatus(
   }
 }
 
-function normalizeCommandValue(value: unknown): string | undefined {
+// `verbatim` keeps each string as the agent sent it. An approval shows that text, edges included.
+function normalizeCommandValue(value: unknown, verbatim = false): string | undefined {
   if (typeof value === "string" && value.trim().length > 0) {
-    return value.trim();
+    return verbatim ? value : value.trim();
   }
   if (!Array.isArray(value)) {
     return undefined;
@@ -449,33 +450,35 @@ function normalizeCommandValue(value: unknown): string | undefined {
     if (typeof entry === "string") {
       const part = entry.trim();
       if (part.length > 0) {
-        parts.push(part);
+        parts.push(verbatim ? entry : part);
       }
     }
   }
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
-function extractCommandFromTitle(title: string | undefined): string | undefined {
+function extractCommandFromTitle(title: string | undefined, verbatim = false): string | undefined {
   if (!title) {
     return undefined;
   }
-  const match = /`([^`]+)`/.exec(title);
-  return match?.[1]?.trim() || undefined;
+  const command = /`([^`]+)`/.exec(title)?.[1];
+  if (!command?.trim()) return undefined;
+  return verbatim ? command : command.trim();
 }
 
 function extractToolCallCommand(
   rawInput: unknown,
   title: string | undefined,
   kind: string | undefined,
+  verbatim = false,
 ): string | undefined {
   if (isRecord(rawInput)) {
-    const directCommand = normalizeCommandValue(rawInput.command);
+    const directCommand = normalizeCommandValue(rawInput.command, verbatim);
     if (directCommand) {
       return directCommand;
     }
     const executable = typeof rawInput.executable === "string" ? rawInput.executable.trim() : "";
-    const args = normalizeCommandValue(rawInput.args);
+    const args = normalizeCommandValue(rawInput.args, verbatim);
     if (executable && args) {
       return `${executable} ${args}`;
     }
@@ -487,7 +490,7 @@ function extractToolCallCommand(
   if (kind !== "execute") {
     return undefined;
   }
-  return extractCommandFromTitle(title);
+  return extractCommandFromTitle(title, verbatim);
 }
 
 function filePathFromToolValue(value: unknown): string | undefined {
@@ -1360,20 +1363,6 @@ export function withUnknownChangedPaths(
   return { ...(tracked ?? { toolCallId, data: {} }), changedPaths: "unknown" };
 }
 
-const GENERIC_PERMISSION_DETAILS = new Set([
-  "Ran command",
-  "Run command",
-  "Command",
-  "Read file",
-  "Changed files",
-  "Tool",
-]);
-
-function nonGenericPermissionDetail(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed && !GENERIC_PERMISSION_DETAILS.has(trimmed) ? trimmed : undefined;
-}
-
 const PERMISSION_RAW_INPUT_PATH_KEYS = [
   "path",
   "filePath",
@@ -1501,11 +1490,8 @@ export function extractPermissionFilePaths(
 
 export function parsePermissionRequest(
   params: EffectAcpSchema.RequestPermissionRequest,
-  options?: {
-    readonly normalizeToolCall?: ((toolCall: AcpToolCallState) => AcpToolCallState) | undefined;
-  },
 ): AcpPermissionRequest {
-  const rawToolCall = makeToolCallState(
+  const toolCall = makeToolCallState(
     {
       toolCallId: params.toolCall.toolCallId,
       name: params.toolCall.name,
@@ -1520,9 +1506,6 @@ export function parsePermissionRequest(
     },
     { fallbackStatus: "pending" },
   );
-  const toolCall = rawToolCall
-    ? (options?.normalizeToolCall?.(rawToolCall) ?? rawToolCall)
-    : undefined;
   const kind =
     params.subject?.type === "command"
       ? "execute"
@@ -1561,14 +1544,15 @@ export function parsePermissionRequest(
     subjectCommand ??
     (toolCall?.command === undefined
       ? undefined
-      : (extractToolCallCommand(params.toolCall.rawInput, sentTitle, toolCall.kind) ??
+      : (extractToolCallCommand(params.toolCall.rawInput, sentTitle, toolCall.kind, true) ??
         toolCall.command)) ??
     (fileChangePaths.length > 0 ? fileChangePaths.join("\n") : undefined) ??
     readDetail ??
     specificPresentationTitle ??
-    nonGenericPermissionDetail(sentTitle) ??
-    nonGenericPermissionDetail(toolCall?.detail) ??
-    nonGenericPermissionDetail(toolCall?.title);
+    sentTitle ??
+    toolCall?.detail ??
+    toolCall?.title ??
+    (typeof params.sessionId === "string" ? `Session ${params.sessionId}` : undefined);
   return {
     kind,
     ...(detail ? { detail } : {}),

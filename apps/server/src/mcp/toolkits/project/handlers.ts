@@ -35,7 +35,6 @@ import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import { mutateProjectWithClone } from "../../../project/ProjectMutation.ts";
-import { UntrustedIngressGuard } from "../../../t4/bots/UntrustedIngressGuard.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as Repositories from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
@@ -289,11 +288,6 @@ const launchesThread = McpToolAccess.startsThreads(
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const context = yield* readCaller();
       const { caller } = context;
-      yield* (yield* UntrustedIngressGuard).assertTrustedWrite({
-        threadId: caller?.id ?? scope.thread?.threadId,
-        activeRunId: caller?.activeRunId ?? null,
-        action: "thread_launch",
-      });
       if (input.reviewPullRequest !== undefined && !scope.capabilities.has("pull-requests")) {
         return yield* new OrchestratorMcpFailure({
           code: "capability_denied",
@@ -775,12 +769,6 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       Effect.gen(function* () {
         // The receiving half of a move, which only arrives over a link.
         const scope = yield* McpInvocationContext.McpInvocationContext;
-        const { caller } = yield* readCaller();
-        yield* (yield* UntrustedIngressGuard).assertTrustedWrite({
-          threadId: caller?.id ?? scope.thread?.threadId,
-          activeRunId: caller?.activeRunId ?? null,
-          action: "thread_import",
-        });
         if (scope.client?.linked !== true)
           return yield* new OrchestratorMcpFailure({
             code: "capability_denied",
@@ -867,10 +855,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             ...(worktreePath === undefined ? {} : { worktreePath }),
             runtimeMode: offeredMode,
             interactionMode,
-            linkOrigin:
-              linkOrigin === undefined
-                ? undefined
-                : { ...linkOrigin, environmentId: input.source.environmentId },
+            linkOrigin,
             ...(workspace === undefined ? {} : { workspace }),
           })
           .pipe(
@@ -899,14 +884,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const page = yield* projects
           .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20 })
           .pipe(Effect.mapError(unavailable));
-        const allowedProjects = yield* McpToolAccess.filterNonCompanyProjects(
-          scope,
-          page.projects,
-          (project) => project.id,
-        );
         if (scope.thread !== undefined)
-          return { ...page, projects: allowedProjects.map(agentProjectRow) };
-        return { ...page, projects: allowedProjects.map(yield* withSavedProjectSettings) };
+          return { ...page, projects: page.projects.map(agentProjectRow) };
+        return { ...page, projects: page.projects.map(yield* withSavedProjectSettings) };
       }),
     ),
     (_input, _environmentId, listed) =>
@@ -935,10 +915,10 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         if (workspaceRoot === undefined) {
           // Only updates record model defaults; reject defaults that creation would silently drop.
           if (
-            input.scripts !== undefined ||
-            input.trackedFolders !== undefined ||
+            (input.scripts?.length ?? 0) > 0 ||
+            (input.trackedFolders?.length ?? 0) > 0 ||
             input.createWorkspaceRootIfMissing !== undefined ||
-            input.defaultModelSelection !== undefined
+            (input.defaultModelSelection !== undefined && input.defaultModelSelection !== null)
           )
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
@@ -946,15 +926,20 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                 "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with t3_project_update.",
             });
           const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-          const created = yield* folders.createNamedProject({ name: input.title }).pipe(
-            Effect.mapError(
-              (error) =>
-                new OrchestratorMcpFailure({
-                  code: "orchestration_error",
-                  message: error.message,
-                }),
-            ),
-          );
+          const created = yield* folders
+            .createNamedProject({
+              name: input.title,
+              ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
+            })
+            .pipe(
+              Effect.mapError(
+                (error) =>
+                  new OrchestratorMcpFailure({
+                    code: "orchestration_error",
+                    message: error.message,
+                  }),
+              ),
+            );
           const project = yield* projects
             .getById(created.projectId)
             .pipe(

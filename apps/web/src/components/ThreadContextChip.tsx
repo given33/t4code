@@ -16,12 +16,10 @@ import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { readThreadShell, useProject } from "~/state/entities";
 import { orchestrationEnvironment } from "~/state/orchestration";
-import { useThreadBot } from "~/state/proactiveBots";
 import { useEnvironmentQuery } from "~/state/query";
 import { environmentThreadShells } from "~/state/threads";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { ProjectFavicon } from "./ProjectFavicon";
-import { BotAvatarBadge } from "./t4/bots/BotAvatarBadge";
 import { ThreadChipHoverCard } from "./ThreadChipHoverCard";
 import { ThreadHoverCardPopup } from "./ThreadHoverCard";
 import { Tooltip, TooltipTrigger } from "./ui/tooltip";
@@ -32,20 +30,19 @@ const selectShellProjectId = (shell: EnvironmentThreadShell | null) =>
   shell === null ? null : shell.projectId;
 
 export function ThreadContextChip(props: {
-  record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title" | "isBot">;
+  record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title">;
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
-  const bot = useThreadBot(environmentId, threadId);
   const threadRef = { environmentId, threadId };
   const shellAtom = environmentThreadShells.quietThreadShellAtom(threadRef);
   const shellTitle = useAtomValue(shellAtom, selectShellTitle);
   const shellProjectId = useAtomValue(shellAtom, selectShellProjectId);
   const lookup = useEnvironmentQuery(
-    !bot && shellTitle === null && props.projectId === undefined
+    shellTitle === null && props.projectId === undefined
       ? orchestrationEnvironment.threadLinkMetadata({
           environmentId,
           input: { threadIds: [threadId] },
@@ -53,11 +50,11 @@ export function ThreadContextChip(props: {
       : null,
   );
   const metadata = lookup.data?.[threadId];
-  const projectId = shellProjectId ?? props.projectId ?? bot?.projectId ?? metadata?.projectId;
+  const projectId = shellProjectId ?? props.projectId ?? metadata?.projectId;
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
-  const title = bot?.name || shellTitle || metadata?.title.trim() || props.record.title;
+  const title = shellTitle || metadata?.title.trim() || props.record.title;
   const navigate = useNavigate();
   const view = useOwnerWindow();
   return (
@@ -91,17 +88,7 @@ export function ThreadContextChip(props: {
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
           >
-            {bot ? (
-              <BotAvatarBadge
-                name={bot.name}
-                seed={threadId}
-                environmentId={threadRef.environmentId}
-                avatar={bot.avatar}
-                avatarText={bot.avatarText}
-                avatarColor={bot.avatarColor}
-                size="inline"
-              />
-            ) : project && !props.record.isBot ? (
+            {project ? (
               <ProjectFavicon
                 project={project}
                 fallbackProjects={iconFallbacks}

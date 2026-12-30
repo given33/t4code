@@ -4,7 +4,6 @@
   "type": "module",
   "exports": {
     "./t4/product": "./src/t4/product.ts",
-    "./t4/botMentions": "./src/t4/botMentions.ts",
     "./directoryEntries": "./src/directoryEntries.ts",
     "./formatBytes": "./src/formatBytes.ts",
     "./markdownFileIcon": "./src/markdownFileIcon.ts",

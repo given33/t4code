@@ -27,7 +27,6 @@ import {
   useNativeLayoutMetrics,
 } from "../../../native/native-layout-metrics";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
-import { BotsScreen } from "../../bots/BotsScreen";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { useWorkspaceSidebarHeaderItem } from "../useWorkspaceSidebarHeaderItem";
@@ -184,8 +183,6 @@ function WorkspaceRootContent() {
             <WorkspaceNoTabs />
           ) : state.selectedTab === "threads" ? (
             <HomeRouteScreen />
-          ) : state.selectedTab === "bots" ? (
-            <BotsScreen />
           ) : state.selectedTab === "pullRequests" ? (
             <PullRequestsScreen />
           ) : state.selectedTab === "issues" ? (

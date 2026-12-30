@@ -13,12 +13,10 @@ import * as ThreadInspector from "../../mcpApps/ThreadInspector.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as UsageLimitSources from "../../usage/UsageLimitSources.ts";
 import * as ActiveWaitService from "../activeWaits/ActiveWaitService.ts";
-import * as BotService from "../bots/BotService.ts";
 import * as SyncedDraftService from "../drafts/SyncedDraftService.ts";
 import * as ExternalWatchService from "../externalWatches/ExternalWatchService.ts";
 import * as ThreadLifecycleService from "../lifecycle/ThreadLifecycleService.ts";
 import * as T4PluginService from "../plugins/T4PluginService.ts";
-import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import * as ProjectTodoService from "../todo/ProjectTodoService.ts";
 import type { ServerWsRpc } from "../../ws.ts";
 
@@ -41,17 +39,6 @@ type T4WsMethod =
   | typeof WS_METHODS.pluginsSubscribe
   | typeof WS_METHODS.pluginsResolveLinks
   | typeof WS_METHODS.pluginsCommand
-  | typeof WS_METHODS.botsSubscribe
-  | typeof WS_METHODS.botsSubscribeReceivedTasks
-  | typeof WS_METHODS.botsUpsert
-  | typeof WS_METHODS.botsDemote
-  | typeof WS_METHODS.botsUndoPinboard
-  | typeof WS_METHODS.botsSchedule
-  | typeof WS_METHODS.botsTestCheck
-  | typeof WS_METHODS.botsUpsertSentinel
-  | typeof WS_METHODS.botsRemoveSentinel
-  | typeof WS_METHODS.botsRespondInbox
-  | typeof WS_METHODS.botsAckInboxDelivery
   | typeof WS_METHODS.providerThreadInspect
   | typeof WS_METHODS.providerMcpReconnect
   | typeof WS_METHODS.providerMcpToggle
@@ -74,7 +61,6 @@ export const makeHandlers = Effect.fn("T4WsRpc.makeHandlers")(function* (
   const activeWaits = yield* ActiveWaitService.ActiveWaitService;
   const threadLifecycle = yield* ThreadLifecycleService.ThreadLifecycleService;
   const t4Plugins = yield* T4PluginService.T4PluginService;
-  const bots = yield* BotService.BotService;
   const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
   const threadInspector = yield* ThreadInspector.ThreadInspector;
   const tailnetSignIn = yield* TailnetSignIn.TailnetSignIn;
@@ -104,18 +90,6 @@ export const makeHandlers = Effect.fn("T4WsRpc.makeHandlers")(function* (
     [WS_METHODS.pluginsSubscribe]: () => t4Plugins.subscribe(),
     [WS_METHODS.pluginsResolveLinks]: (input) => t4Plugins.resolveLinks(input),
     [WS_METHODS.pluginsCommand]: (input) => t4Plugins.runCommand(input),
-    [WS_METHODS.botsSubscribe]: () => bots.subscribe(),
-    [WS_METHODS.botsSubscribeReceivedTasks]: ({ threadId }) =>
-      bots.subscribeReceivedTasks(threadId),
-    [WS_METHODS.botsUpsert]: (input) => bots.upsertBot(input),
-    [WS_METHODS.botsDemote]: (input) => bots.demoteBot(input),
-    [WS_METHODS.botsUndoPinboard]: (input) => bots.undoPinboard(input),
-    [WS_METHODS.botsSchedule]: (input) => bots.schedule(input),
-    [WS_METHODS.botsTestCheck]: (input) => bots.testCheck(input),
-    [WS_METHODS.botsUpsertSentinel]: (input) => bots.upsertSentinel(input),
-    [WS_METHODS.botsRemoveSentinel]: (input) => bots.removeSentinel(input),
-    [WS_METHODS.botsRespondInbox]: (input) => bots.respondInbox(input),
-    [WS_METHODS.botsAckInboxDelivery]: (input) => bots.ackInboxDelivery(input),
     [WS_METHODS.providerThreadInspect]: (input) => threadInspector.inspect(input),
     [WS_METHODS.providerMcpReconnect]: (input) => threadInspector.reconnectMcpServer(input),
     [WS_METHODS.providerMcpToggle]: (input) => threadInspector.toggleMcpServer(input),
@@ -154,7 +128,6 @@ export const makeHandlers = Effect.fn("T4WsRpc.makeHandlers")(function* (
 /** Server-lifetime T4 services, re-provided to every WS connection's RPC layer. */
 export const captureServices = Effect.gen(function* () {
   return Layer.mergeAll(
-    Layer.succeed(ThreadTaskService.ThreadTaskService, yield* ThreadTaskService.ThreadTaskService),
     Layer.succeed(
       ExternalWatchService.ExternalWatchService,
       yield* ExternalWatchService.ExternalWatchService,
@@ -173,7 +146,6 @@ export const captureServices = Effect.gen(function* () {
       yield* ThreadLifecycleService.ThreadLifecycleService,
     ),
     Layer.succeed(T4PluginService.T4PluginService, yield* T4PluginService.T4PluginService),
-    Layer.succeed(BotService.BotService, yield* BotService.BotService),
     // Shared across connections, so the peer probe cache is too.
     Layer.succeed(TailnetSignIn.TailnetSignIn, yield* TailnetSignIn.TailnetSignIn),
     Layer.succeed(TailnetPeers.TailnetPeers, yield* TailnetPeers.TailnetPeers),

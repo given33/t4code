@@ -116,18 +116,12 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   projectTodos: Schema.optionalKey(Schema.Boolean),
   /** T4 Code Telegram-style cross-device composer draft sync. */
   syncedDrafts: Schema.optionalKey(Schema.Boolean),
-  /** T4 Code live peer-thread and CI waits with one-click unwatch. */
+  /** T4 Code live CI waits with one-click unwatch. */
   activeWaits: Schema.optionalKey(Schema.Boolean),
   /** T4 Code server-atomic thread kill inspection and worktree cleanup. */
   threadSafeKill: Schema.optionalKey(Schema.Boolean),
   /** T4 Code plugin center and declarative link resolvers. */
   plugins: Schema.optionalKey(Schema.Boolean),
-  /** T4 Code zero-hook proactive bots, 0-token sentinels, and snapshot-bound inbox cards. */
-  proactiveBots: Schema.optionalKey(Schema.Boolean),
-  botShortNames: Schema.optionalKey(Schema.Boolean),
-  botReceivedTasks: Schema.optionalKey(Schema.Boolean),
-  /** Supports project-linked and ProjectIconOverride Bot avatars (`project` / `icon`). */
-  botRichAvatars: Schema.optionalKey(Schema.Boolean),
   /** Side chats: hidden `lineage.sideChat` forks. Older servers ignore the fork flag. */
   sideChats: Schema.optionalKey(Schema.Boolean),
   vcsBranchStatus: Schema.optionalKey(Schema.Boolean),

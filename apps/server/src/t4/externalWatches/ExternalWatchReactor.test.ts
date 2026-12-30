@@ -10,7 +10,7 @@ import { vi } from "vite-plus/test";
 import * as Receipts from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
-import { updateRun } from "../threadTasks/ThreadTask.testkit.ts";
+import { updateRun } from "./ExternalWatch.testkit.ts";
 import * as ExternalWatchReactor from "./ExternalWatchReactor.ts";
 import * as ExternalWatchService from "./ExternalWatchService.ts";
 import {

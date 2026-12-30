@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { createThreadLinksAtom } from "@t3tools/client-runtime/state/thread-links";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -13,7 +13,6 @@ import { useMemo } from "react";
 
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedEnvironments } from "../../state/peerLinks";
-import { threadBotAtom } from "../../state/proactiveBots";
 import { environmentThreadShells } from "../../state/threads";
 
 /** Stands for the localized fallback title, resolved where the link renders. */
@@ -31,8 +30,6 @@ const threadKey = (ref: ScopedThreadRef) => JSON.stringify([ref.environmentId, r
 const threadTitleAtom = Atom.family((key: string) => {
   const ref = scopeThreadRef(...decodeThreadKey(JSON.parse(key)));
   return Atom.make((get): ThreadLinkTitle | null => {
-    const bot = get(threadBotAtom(scopedThreadKey(ref)));
-    if (bot !== null) return bot.name;
     const shell = get(environmentThreadShells.threadShellAtom(ref));
     if (shell !== null) return shell.title;
     const titles = get(

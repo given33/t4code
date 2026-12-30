@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { mergeToolCallState, parsePermissionRequest, type AcpToolCallState } from "./runtimeModel.ts";
+import { mergeToolCallState, type AcpToolCallState } from "./runtimeModel.ts";
+import { parsePermissionRequest } from "./t4/permission.ts";
 
 describe("AcpRuntimeModel (T4)", () => {
   it("extracts CommandLine from rawInput and avoids falling back to past-tense Ran command", () => {
@@ -51,6 +52,20 @@ describe("AcpRuntimeModel (T4)", () => {
       },
     );
     expect(withNormalizedToolCall.detail).toBe("browser.configureCacheRule");
+  });
+
+  it("preserves verbatim approval text even when the flavor rewrites the tool command", () => {
+    const command = "  echo hello\r";
+    const approval = parsePermissionRequest(
+      {
+        sessionId: "session-1",
+        options: [{ optionId: "allow-once", name: "Allow once", kind: "allow_once" }],
+        toolCall: { toolCallId: "tool-1", kind: "execute", rawInput: { command } },
+      },
+      { normalizeToolCall: (tool) => ({ ...tool, command: "echo hello" }) },
+    );
+    expect(approval.detail).toBe(command);
+    expect(approval.toolCall?.command).toBe("echo hello");
   });
 
   it("retains the latest replacement detail when equal-length updates merge before completion", () => {

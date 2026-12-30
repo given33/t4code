@@ -1,4 +1,3 @@
-import { useChatThreads } from "../home/useChatThreads";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -198,7 +197,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     fontScale,
   });
   const loadedThreads = useAtomValue(steadyNavigationThreadShellsAtom);
-  const threads = useChatThreads(loadedThreads);
+  const threads = loadedThreads;
   const configs = useAtomValue(environmentServerConfigsAtom);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const queuedThreadKeys = useAtomValue(queuedThreadKeysAtom);

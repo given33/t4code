@@ -577,8 +577,8 @@ function AdaptiveWorkspaceLayoutContent(
       state.routes.slice(0, state.index + 1),
       options?.keepPages,
     );
-    if (tab === "threads" || tab === "bots") {
-      setWorkspaceSelectionTab(tab);
+    if (tab === "threads") {
+      setWorkspaceSelectionTab("threads");
     }
     const next = workspaceTabNavigationState(
       { ...state, routes: workspace },
@@ -610,17 +610,9 @@ function AdaptiveWorkspaceLayoutContent(
       setFileInspectorPreferredVisible(false);
       setInspectorSheetRoute(null);
       if (layout.variant === "medium") setPrimarySidebarVisible(false);
-      const isDraftThread =
-        detail.name === "Thread" &&
-        detail.params !== undefined &&
-        "draft" in detail.params &&
-        detail.params.draft !== undefined;
-      const targetTab = workspaceTabOf(
-        detail.name,
-        isDraftThread ? "threads" : workspace?.state.selectedTab,
-      );
-      if (targetTab === "threads" || targetTab === "bots") {
-        setWorkspaceSelectionTab(targetTab);
+      const targetTab = workspaceTabOf(detail.name);
+      if (targetTab === "threads") {
+        setWorkspaceSelectionTab("threads");
       }
       workspace?.dispatch({ type: "select", tab: targetTab });
       // A chat the user selects is theirs, also when the app had reopened that same chat.

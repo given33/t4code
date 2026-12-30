@@ -404,7 +404,6 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
-import { ThreadBotInboxStack } from "./t4/bots/BotInboxCard";
 import { useSideChat } from "./chat/useSideChat";
 import { SideChatQuoteContext } from "./chat/t4/sideChatQuoteContext";
 import { useSideChatCitations } from "./chat/t4/useSideChatCitations";
@@ -4689,12 +4688,7 @@ export default function ChatView(props: ChatViewProps) {
                         "in-data-[mobile-composer-route-transition=true]:[view-transition-name:t3-mobile-composer]",
                     )}
                   >
-                    {isServerThread ? (
-                      <ThreadBotInboxStack
-                        environmentId={activeThread.environmentId}
-                        threadId={activeThread.id}
-                      />
-                    ) : null}
+                    {null}
                     <ChildThreadApprovals
                       threadRef={activeThreadRef}
                       onOpenThread={onOpenRelatedThreadStable}

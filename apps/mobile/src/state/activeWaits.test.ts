@@ -1,7 +1,6 @@
 import { EnvironmentId, PositiveInt, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { T4ActiveWait } from "@t3tools/contracts/t4/activeWait";
 import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
-import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ThreadActiveWaitsMap } from "@t3tools/client-runtime/t4/active-waits";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -89,25 +88,11 @@ const threadA = ThreadId.make("thread-a");
 const threadB = ThreadId.make("thread-b");
 const at = "2026-12-01T10:00:00.000Z";
 
-const peer = (
+const ci = (
   subscriberThreadId: ThreadId,
   id: string,
-  status: "running" | "blocked" = "running",
+  status: T4ActiveWait["status"] = "in_progress",
 ) =>
-  ({
-    kind: "peer_thread",
-    id: T4ThreadTaskId.make(id),
-    subscriberThreadId,
-    targetThreadId: ThreadId.make(`target-${id}`),
-    targetTitle: `Target ${id}`,
-    round: PositiveInt.make(1),
-    status,
-    resumeHint: null,
-    createdAt: at,
-    updatedAt: at,
-  }) satisfies T4ActiveWait;
-
-const ci = (subscriberThreadId: ThreadId, id: string) =>
   ({
     kind: "ci_run",
     id: T4ExternalWatchId.make(id),
@@ -116,7 +101,7 @@ const ci = (subscriberThreadId: ThreadId, id: string) =>
     runId: PositiveInt.make(42),
     runUrl: null,
     workflowName: "Release",
-    status: "in_progress",
+    status,
     resumeHint: null,
     createdAt: at,
     updatedAt: at,
@@ -138,22 +123,22 @@ describe("mobile active wait atoms", () => {
 
     let map = applyActiveWaitEventForEnvironment(new Map(), {
       type: "snapshot",
-      waits: [peer(threadA, "1"), peer(threadB, "2")],
+      waits: [ci(threadA, "1"), ci(threadB, "2")],
     });
     registry.set(harness.waits, AsyncResult.success(map));
     const firstA = registry.get(threadActiveWaitsAtom(keyA));
     expect(firstA).toHaveLength(1);
-    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyA))).toBe("none:1:1:0");
-    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyB))).toBe("none:1:1:0");
+    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyA))).toBe("none:1:1");
+    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyB))).toBe("none:1:1");
 
     map = applyActiveWaitEventForEnvironment(map, {
       type: "thread_updated",
       subscriberThreadId: threadB,
-      waits: [peer(threadB, "2", "blocked"), ci(threadB, "3")],
+      waits: [ci(threadB, "2", "waiting"), ci(threadB, "3")],
     });
     registry.set(harness.waits, AsyncResult.success(map));
     expect(registry.get(threadActiveWaitsAtom(keyA))).toBe(firstA);
-    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyB))).toBe("peer_blocked:2:1:1");
+    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyB))).toBe("ci_approval:2:2");
 
     map = applyActiveWaitEventForEnvironment(map, {
       type: "thread_updated",
@@ -162,7 +147,7 @@ describe("mobile active wait atoms", () => {
     });
     registry.set(harness.waits, AsyncResult.success(map));
     expect(registry.get(threadActiveWaitsAtom(keyA))).toEqual([]);
-    expect(badgeChanges).toEqual(["none:1:1:0", null]);
+    expect(badgeChanges).toEqual(["none:1:1", null]);
 
     stopWatching();
     releaseA();
@@ -172,10 +157,9 @@ describe("mobile active wait atoms", () => {
 
   it("round-trips badge keys into the same badge copy as the full summary", () => {
     const cases: ReadonlyArray<ReadonlyArray<T4ActiveWait>> = [
-      [peer(threadA, "1")],
       [ci(threadA, "1")],
-      [peer(threadA, "1", "blocked")],
-      [peer(threadA, "1"), ci(threadA, "2")],
+      [ci(threadA, "1", "waiting")],
+      [ci(threadA, "1"), ci(threadA, "2")],
     ];
     for (const waits of cases) {
       const summary = summarizeThreadActiveWaits(waits);
@@ -191,11 +175,11 @@ describe("mobile active wait atoms", () => {
     const releaseBadge = registry.mount(threadActiveWaitsBadgeKeyAtom(keyA));
     const populated = applyActiveWaitEventForEnvironment(new Map(), {
       type: "snapshot",
-      waits: [peer(threadA, "1")],
+      waits: [ci(threadA, "1")],
     });
     registry.set(harness.waits, AsyncResult.success(populated));
     expect(registry.get(threadActiveWaitsAtom(keyA))).toHaveLength(1);
-    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyA))).toBe("none:1:1:0");
+    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyA))).toBe("none:1:1");
 
     registry.set(
       harness.configs,
@@ -223,7 +207,7 @@ describe("mobile active wait atoms", () => {
 
     registry.set(harness.session, AsyncResult.success({ hasReadScope: true }));
     expect(registry.get(threadActiveWaitsAtom(keyA))).toHaveLength(1);
-    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyA))).toBe("none:1:1:0");
+    expect(registry.get(threadActiveWaitsBadgeKeyAtom(keyA))).toBe("none:1:1");
 
     releaseWaits();
     releaseBadge();

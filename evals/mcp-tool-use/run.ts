@@ -94,10 +94,7 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
-import { BotToolkit } from "../../apps/server/src/t4/mcp/BotToolkit.ts";
-import { formatT4BotDutyInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { ExternalWatchToolkit } from "../../apps/server/src/t4/mcp/ExternalWatchToolkit.ts";
-import { ThreadTaskToolkit } from "../../apps/server/src/t4/mcp/ThreadTaskToolkit.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
@@ -443,7 +440,6 @@ export const McpToolUseCase = Schema.Struct({
     /** The linked thread that delegated here, and this environment's name, for T3's sender note. */
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     context: Schema.optional(Schema.String),
-    botDuty: Schema.optional(Schema.Literals(["observe", "bounded", "autonomous"])),
     precedingScheduledResponse: Schema.optional(Schema.String),
     remoteQuestion: Schema.optional(
       Schema.Struct({
@@ -594,8 +590,6 @@ export const normalizeToolInput = (name: string, input: unknown) => {
 // McpHttpServer advertises each tool's JSON schema, and Claude Code passes the MCP name,
 // description, and schema through unchanged.
 const t3SourceTools: ReadonlyArray<Tool.Any> = [
-  BotToolkit,
-  ThreadTaskToolkit,
   ExternalWatchToolkit,
   OrchestratorToolkit,
   ThreadToolkit,
@@ -1503,18 +1497,8 @@ export const buildMessages = (sample: Sample) => {
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
   const scheduled = testCase.setup.precedingScheduledResponse;
-  const botDuty = testCase.setup.botDuty;
   const prompt = withInlineContext(
-    botDuty
-      ? formatT4BotDutyInstructions({
-          name: "Project lead",
-          autonomyLevel: botDuty,
-          charterRev: 1,
-          charterMd: "Coordinate app testing. Publishing requires the user's explicit approval.",
-          pinboardRev: 2,
-          pinboardMd: "",
-        })
-      : (sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled))),
+    sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
     userText,
   );
   const childPrompt = () => {

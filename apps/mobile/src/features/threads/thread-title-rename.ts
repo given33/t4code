@@ -1,13 +1,9 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { botRenameInput } from "@t3tools/client-runtime/t4/proactive-bots";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { useMessages, msg } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
-import { scopedThreadKey } from "../../lib/scopedEntities";
-import { appAtomRegistry } from "../../state/atom-registry";
-import { proactiveBotsEnvironment, threadBotAtom } from "../../state/proactiveBots";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -29,13 +25,11 @@ export function resolveThreadTitleRename(input: {
 export function useRenameThread() {
   const m = useMessages();
   const renameThread = useAtomCommand(threadEnvironment.updateMetadata, { reportFailure: false });
-  const renameBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
   return (thread: Pick<EnvironmentThreadShell, "id" | "title" | "environmentId">) => {
     const { environmentId, id: threadId } = thread;
-    const bot = appAtomRegistry.get(threadBotAtom(scopedThreadKey(environmentId, threadId)));
-    const originalTitle = bot?.name ?? thread.title;
+    const originalTitle = thread.title;
     Dialog.prompt({
-      title: bot ? m(msg("Bot name")) : m(msg("Rename thread")),
+      title: m(msg("Rename thread")),
       initialValue: originalTitle,
       confirmText: m(msg({ context: "verb, confirms renaming a thread" })`Rename`),
       onConfirm: (title) => {
@@ -46,9 +40,7 @@ export function useRenameThread() {
         }
         if (resolution.action === "noop") return;
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        const save = bot
-          ? renameBot({ environmentId, input: botRenameInput(bot, resolution.title) })
-          : renameThread({ environmentId, input: { threadId, title: resolution.title } });
+        const save = renameThread({ environmentId, input: { threadId, title: resolution.title } });
         void save.then((result) => {
           if (result._tag === "Success") return;
           const error = Cause.squash<unknown>(result.cause);

@@ -1286,14 +1286,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     );
   }
   const notice = row.projectedItem.item;
-  const peer =
-    notice.type === "notification" && notice.source.kind === "system" && notice.source.threadTask
-      ? notice.threads?.[0]
-      : undefined;
   const notifiedThreadId =
-    notice.type === "notification"
-      ? (peer?.threadId ?? notificationChildThreadId(notice.source))
-      : undefined;
+    notice.type === "notification" ? notificationChildThreadId(notice.source) : undefined;
   const mcpSignInTarget: McpSignInTarget | null =
     canSignInToMcp &&
     notice.type === "system_notice" &&
@@ -1471,7 +1465,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         onPress={() => {
           if (notifiedThreadId !== undefined) {
             openLinkedThread({
-              environmentId: String(peer?.environmentId ?? props.environmentId),
+              environmentId: String(props.environmentId),
               threadId: String(notifiedThreadId),
             });
             return;

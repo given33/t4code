@@ -12,11 +12,9 @@ import { workspaceUsesColumns, type WorkspaceTab } from "./workspace/workspace-t
 export function WorkspaceEmptyDetail(props: {
   readonly tab?: WorkspaceTab | "settings";
   readonly onStartNewTask?: () => void;
-  readonly onStartNewBot?: () => void;
   readonly onAddConnection?: () => void;
 }) {
   const gt = useGT();
-  const bots = props.tab === "bots";
   const pullRequests = props.tab === "pullRequests";
   const issues = props.tab === "issues";
   const settings = props.tab === "settings";
@@ -59,48 +57,24 @@ export function WorkspaceEmptyDetail(props: {
             <Text className="text-center text-xl font-t3-bold">
               {settings
                 ? gt`Select a setting`
-                : bots
-                  ? gt`Select a bot`
-                  : pullRequests
-                    ? gt`Select a pull request`
-                    : issues
-                      ? gt`Select an issue`
-                      : gt`Select a thread`}
+                : pullRequests
+                  ? gt`Select a pull request`
+                  : issues
+                    ? gt`Select an issue`
+                    : gt`Select a thread`}
             </Text>
             <Text className="text-center text-base text-foreground-muted">
               {settings
                 ? gt`Choose a page from the sidebar.`
-                : bots
-                  ? gt`Choose a bot from the sidebar or create a new one.`
-                  : pullRequests
-                    ? gt`Choose a pull request from the sidebar to review it.`
-                    : issues
-                      ? gt`Choose an issue from the sidebar to read it.`
-                      : Platform.OS === "android"
-                        ? gt`Choose a thread from the sidebar or start a new thread.`
-                        : gt`Choose a thread from the sidebar or start a new task.`}
+                : pullRequests
+                  ? gt`Choose a pull request from the sidebar to review it.`
+                  : issues
+                    ? gt`Choose an issue from the sidebar to read it.`
+                    : Platform.OS === "android"
+                      ? gt`Choose a thread from the sidebar or start a new thread.`
+                      : gt`Choose a thread from the sidebar or start a new task.`}
             </Text>
-            {bots && props.onStartNewBot ? (
-              Platform.OS === "android" ? (
-                <FloatingActionButton
-                  label={gt`New bot`}
-                  icon="plus"
-                  variant="extended"
-                  tone="primary"
-                  onPress={props.onStartNewBot}
-                />
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  className="mt-2 flex-row items-center gap-2 rounded-full bg-primary px-5 py-3 active:opacity-70"
-                  onPress={props.onStartNewBot}
-                >
-                  <Text className="text-base font-t3-bold text-primary-foreground">
-                    <T>New bot</T>
-                  </Text>
-                </Pressable>
-              )
-            ) : props.onStartNewTask && !bots && !pullRequests && !issues && !settings ? (
+            {props.onStartNewTask && !pullRequests && !issues && !settings ? (
               Platform.OS === "android" ? (
                 <NewThreadButton extended className="mt-2" onPress={props.onStartNewTask} />
               ) : (

@@ -39,7 +39,7 @@
         "^apps/mobile/src/features/threads/thread-list-items\\.tsx$"
       ],
       "resolution": "hybrid",
-      "note": "Use the shared upstream list on mobile, including project display names. Preserve T4 multi-select filters, Bot menus, active waits, drafts and worktree deletion checks."
+      "note": "Use the shared upstream list on mobile, including project display names. Preserve T4 multi-select filters, active waits, drafts and worktree deletion checks."
     },
     {
       "lock": 1,
@@ -74,7 +74,7 @@
       "lock": 49,
       "pathPatterns": ["^apps/server/src/peer/handoff/ThreadHandoff\\.ts$"],
       "resolution": "hybrid",
-      "note": "#65119 pin/group placement adapted to T4 RealmGate project matching and simplified import flow; ThreadGroup import retained only where T4 still uses it."
+      "note": "#65119 pin/group placement adapted to T4 multi-remote repository matching (RealmGate removed); ThreadGroup import retained."
     },
     {
       "lock": 0,

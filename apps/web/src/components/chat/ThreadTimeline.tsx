@@ -11,7 +11,6 @@ import {
 } from "../ChatView.logic";
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
-import { useT4ThreadTimelineBot } from "../t4/bots/t4ThreadTimelineBot";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -59,20 +58,6 @@ export function ThreadTimeline({
     nextEntries: entries,
     rememberedForActive: remembered,
   });
-  const botTimeline = useT4ThreadTimelineBot({
-    threadDetailRef,
-    displayedEntries,
-    visibleTurnItems,
-    runningRunId: timelineProps.runningRunId,
-    latestRun: timelineProps.latestRun,
-    activeThreadEnvironmentId: timelineProps.activeThreadEnvironmentId,
-    turnItemSource: timelineProps.turnItemSource,
-    timestampFormat: timelineProps.timestampFormat,
-    detailLoading,
-    hasHistoryControls: Boolean(timelineProps.historyControls),
-    isWorking: timelineProps.isWorking,
-    footer,
-  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stores the committed ready timeline in the module-level cache used during thread switches
   useLayoutEffect(() => {
     if (detailLoading || entries.length === 0 || timelineHasEphemeralPreviewUrls(entries)) {
@@ -85,10 +70,8 @@ export function ThreadTimeline({
       <MessagesTimeline
         {...timelineProps}
         syncing={syncing}
-        introduction={botTimeline.introduction}
-        timelineEntries={botTimeline.timelineEntries}
-        renderBeforeRow={botTimeline.renderBeforeRow}
-        footer={botTimeline.footer}
+        timelineEntries={displayedEntries}
+        footer={footer}
       />
     </FileLinkOpenerContext>
   );

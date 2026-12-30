@@ -16,7 +16,6 @@ import {
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
-import { T4BotSentinelUpsertInput } from "./t4/bot.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
@@ -71,15 +70,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.magpieDetect]: AuthProvidersManageScope,
   [WS_METHODS.pluginsResolveLinks]: AuthOrchestrationReadScope,
   [WS_METHODS.pluginsCommand]: AuthEnvironmentMaintainScope,
-  [WS_METHODS.botsUpsert]: AuthOrchestrationOperateScope,
-  [WS_METHODS.botsDemote]: AuthOrchestrationOperateScope,
-  [WS_METHODS.botsUndoPinboard]: AuthOrchestrationOperateScope,
-  [WS_METHODS.botsSchedule]: AuthOrchestrationOperateScope,
-  [WS_METHODS.botsTestCheck]: AuthTerminalOperateScope,
-  [WS_METHODS.botsUpsertSentinel]: AuthOrchestrationOperateScope,
-  [WS_METHODS.botsRemoveSentinel]: AuthOrchestrationOperateScope,
-  [WS_METHODS.botsRespondInbox]: AuthOrchestrationOperateScope,
-  [WS_METHODS.botsAckInboxDelivery]: AuthOrchestrationOperateScope,
   // A tracker credential and a project's binding are settings, saved under the same grant.
   [WS_METHODS.issueTrackersConnect]: AuthSettingsWriteScope,
   [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,
@@ -152,24 +142,11 @@ export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
 const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
 const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
-const decodeBotSentinelUpsert = Schema.decodeUnknownSync(T4BotSentinelUpsertInput);
 
 export function clientRpcRequiredScopes(
   method: string,
   input: unknown,
 ): readonly AuthEnvironmentScope[] {
-  // Configuring or activating a shell gate command executes arbitrary commands on the host, matching terminal scope.
-  if (method === WS_METHODS.botsTestCheck)
-    return [AuthOrchestrationOperateScope, AuthTerminalOperateScope];
-  if (method === WS_METHODS.botsUpsertSentinel && input !== undefined) {
-    const payload = decodeBotSentinelUpsert(input);
-    if (
-      payload.kind === "scheduled_gate" ||
-      (payload.gateCommand !== undefined && payload.gateCommand !== null)
-    ) {
-      return [AuthOrchestrationOperateScope, AuthTerminalOperateScope];
-    }
-  }
   if (method === WS_METHODS.gitPreparePullRequestThread && input !== undefined) {
     const payload = decodePrepareThread(input);
     if (payload.mode === "worktree" && payload.threadId !== undefined)

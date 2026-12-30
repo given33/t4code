@@ -222,8 +222,6 @@ export interface ProviderReplayLayerOptions {
    * orchestrator offers. It is a reference, so the layer's type cannot name it.
    */
   readonly continuationRequests?: Layer.Layer<never>;
-  /** Provides `BotTurnHooks` into `ProviderTurnStartService` inside the replay harness. */
-  readonly botTurnHooks?: Layer.Layer<never>;
 }
 
 export function runOrchestratorV2ProviderReplayScenario<
@@ -355,7 +353,6 @@ export function layerWithRegistry<Error>(
       Layer.provide(Layer.merge(layerContinuationRequests, layerMcpProviderSessions)),
     ),
     layerContinuationRequests,
-    options.botTurnHooks ?? Layer.empty,
     RuntimePolicy.layerEnforcingCeiling.pipe(
       Layer.provide(
         scenario.runtimePolicyOverride === undefined

@@ -68,7 +68,6 @@ import {
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { OrchestrationV2FallbackOrigin } from "./t4/fallbackOrigin.ts";
-import { T4ThreadTaskNotice } from "./t4/threadTaskNotice.ts";
 import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
 import {
   ThreadLinkedPullRequest,
@@ -1778,7 +1777,6 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
     Schema.Struct({
       kind: Schema.Literal("system"),
       launchedThreadId: Schema.optional(ThreadId),
-      threadTask: Schema.optional(T4ThreadTaskNotice),
     }),
   ],
   (kind) => Schema.Struct({ kind }),

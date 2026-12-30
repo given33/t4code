@@ -9,21 +9,15 @@ import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
-import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
-import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
-import { updateRun } from "../threadTasks/ThreadTask.testkit.ts";
 import * as ExternalWatchReactor from "./ExternalWatchReactor.ts";
 import * as ExternalWatchService from "./ExternalWatchService.ts";
 import {
   createThread,
-  decodePayload,
   makeController,
   makeExternalWatchLayer,
-  makeExternalWatchWithThreadTasksLayer,
   makeRun,
   sendMessage,
   sqlClient,
-  wakeMessages,
 } from "./ExternalWatch.testkit.ts";
 import { layerAddressedGitHubProject } from "../T4Services.testkit.ts";
 
@@ -355,80 +349,5 @@ it.effect(
       expect(loopCapAgain.code).toBe("invalid_request");
       expect(loopCapAgain.message).toContain("10");
     }).pipe(Effect.provide(makeExternalWatchLayer({ controller })));
-  },
-);
-
-it.effect(
-  "interop with Phase 1 ThreadTaskReactor: sets targetStillWaiting and preserves chainDepth",
-  () => {
-    let ciDone = false;
-    const controller = makeController({
-      readRunImpl: (input) =>
-        Effect.succeed({
-          kind: "ok",
-          etag: ciDone ? '"done"' : '"run"',
-          run: makeRun({
-            id: input.runId,
-            status: ciDone ? "completed" : "in_progress",
-            conclusion: ciDone ? "success" : null,
-          }),
-        }),
-    });
-    return Effect.gen(function* () {
-      const subscriber = yield* createThread("sub");
-      const target = yield* createThread("target");
-      const third = yield* createThread("third");
-      yield* sendMessage(subscriber.id, "start", "web");
-
-      const tasks = yield* ThreadTaskService.ThreadTaskService;
-      const taskReactor = yield* ThreadTaskReactor.ThreadTaskReactor;
-      const watches = yield* ExternalWatchService.ExternalWatchService;
-      const watchReactor = yield* ExternalWatchReactor.ExternalWatchReactor;
-
-      // Subscriber dispatches a Phase 1 thread task to Target (chainDepth = 1)
-      const dispatched = yield* tasks.dispatch(
-        subscriber,
-        { targetThreadId: target.id, message: "Deploy and watch CI", clientRequestId: "p1-1" },
-        target.title,
-      );
-      expect(dispatched.chainDepth).toBe(1);
-
-      // Target registers a CI watch and then completes its turn while still waiting on CI
-      const ciWatch = yield* watches.watchCi(target, { repository: "acme/app", runId: 3001 });
-      expect(ciWatch.watchId).not.toBeNull();
-      yield* updateRun(target.id, dispatched.targetRunId, { status: "completed" });
-      yield* taskReactor.reconcileTask(dispatched.threadTaskId);
-
-      // Subscriber's Phase 1 wake reports targetStillWaiting: true!
-      const subWakes = yield* wakeMessages(subscriber.id);
-      expect(subWakes).toHaveLength(1);
-      expect(yield* decodePayload(subWakes[0]!.text)).toMatchObject({
-        threadTaskId: dispatched.threadTaskId,
-        outcome: "completed",
-        targetStillWaiting: true,
-      });
-
-      // Now CI finishes and wakes Target (creationSource: "server")
-      ciDone = true;
-      yield* watchReactor.reconcileWatch(ciWatch.watchId!);
-      const targetWakes = yield* wakeMessages(target.id);
-      expect(targetWakes).toHaveLength(1);
-
-      // Verify CI wake did NOT write into t4_thread_causal_budget and did NOT reset Target's chainDepth
-      const sql = yield* sqlClient;
-      const budgetRows = yield* sql<{ message_id: string }>`
-      SELECT message_id FROM t4_thread_causal_budget WHERE thread_id=${target.id}`;
-      expect(budgetRows.every((r) => !r.message_id.startsWith("message:t4-extwatch-wake:"))).toBe(
-        true,
-      );
-
-      // Target now dispatches a follow-up Phase 1 task to Third: chainDepth must advance to 2 (not reset to 1!)
-      const followUp = yield* tasks.dispatch(
-        target,
-        { targetThreadId: third.id, message: "Verify release", clientRequestId: "p1-2" },
-        third.title,
-      );
-      expect(followUp.chainDepth).toBe(2);
-    }).pipe(Effect.provide(makeExternalWatchWithThreadTasksLayer({ controller })));
   },
 );

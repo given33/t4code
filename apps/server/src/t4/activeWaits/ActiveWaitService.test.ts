@@ -27,9 +27,6 @@ import * as ExternalWatchReactor from "../externalWatches/ExternalWatchReactor.t
 import * as ExternalWatchService from "../externalWatches/ExternalWatchService.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
 import * as T4Services from "../T4Services.ts";
-import { updateRun } from "../threadTasks/ThreadTask.testkit.ts";
-import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
-import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import * as ActiveWaitBus from "./ActiveWaitBus.ts";
 import * as ActiveWaitService from "./ActiveWaitService.ts";
 import { makeMcpTestBaseLayer } from "../../../testkit/McpToolkitSupport.ts";
@@ -59,12 +56,7 @@ const makeControlledDatabase = () => {
 const makeLayer = (options?: {
   readonly controller?: FakeWorkflowRunsController;
   readonly database?: Layer.Layer<T4Sqlite.T4Sqlite>;
-}) =>
-  ActiveWaitService.layer.pipe(
-    Layer.provideMerge(ThreadTaskService.layer),
-    Layer.provideMerge(ThreadTaskReactor.layer),
-    Layer.provideMerge(makeExternalWatchLayer(options)),
-  );
+}) => ActiveWaitService.layer.pipe(Layer.provideMerge(makeExternalWatchLayer(options)));
 
 const recordNotifications = Effect.gen(function* () {
   const bus = yield* ActiveWaitBus.ActiveWaitBus;
@@ -85,22 +77,6 @@ const openStream = Effect.gen(function* () {
   return { snapshot, next: Queue.take(events) };
 });
 
-const dispatchTask = Effect.fn("ActiveWaitTest.dispatchTask")(function* (
-  callerTitle: string,
-  targetTitle: string,
-  clientRequestId = "initial",
-) {
-  const orch = yield* Orchestrator.OrchestratorV2;
-  const caller =
-    (yield* orch.getThreadShell(ThreadId.make(callerTitle))) ?? (yield* createThread(callerTitle));
-  const target =
-    (yield* orch.getThreadShell(ThreadId.make(targetTitle))) ?? (yield* createThread(targetTitle));
-  const tasks = yield* ThreadTaskService.ThreadTaskService;
-  const request = { targetThreadId: target.id, message: "Review this.", clientRequestId };
-  const task = yield* tasks.dispatch(caller, request, target.title);
-  return { caller, target, task, replay: () => tasks.dispatch(caller, request, target.title) };
-});
-
 const setCursorRunUrl = Effect.fn("ActiveWaitTest.setCursorRunUrl")(function* (
   watchId: string,
   runUrl: string,
@@ -112,7 +88,7 @@ const setCursorRunUrl = Effect.fn("ActiveWaitTest.setCursorRunUrl")(function* (
   yield* sql`UPDATE t4_external_watches SET cursor_json=${JSON.stringify(cursor)} WHERE id=${watchId}`;
 });
 
-it.effect("snapshots running, blocked, and CI waits with sanitized run URLs", () => {
+it.effect("snapshots CI waits with sanitized run URLs", () => {
   const controller = makeController({
     readRunImpl: (input) =>
       Effect.succeed({
@@ -120,7 +96,7 @@ it.effect("snapshots running, blocked, and CI waits with sanitized run URLs", ()
         etag: '"e1"',
         run: makeRun({
           id: input.runId,
-          htmlUrl: `https://github.com/acme/app/actions/runs/${input.runId}`,
+          htmlUrl: `https://${input.host ?? "github.com"}/acme/app/actions/runs/${input.runId}`,
         }),
       }),
   });
@@ -128,41 +104,21 @@ it.effect("snapshots running, blocked, and CI waits with sanitized run URLs", ()
     const service = yield* ActiveWaitService.ActiveWaitService;
     const watches = yield* ExternalWatchService.ExternalWatchService;
     const sql = yield* sqlClient;
-    const working = yield* dispatchTask("caller", "Peer A", "a");
-    expect(yield* service.hasActiveWait(working.caller.id)).toBe(true);
-    expect(yield* service.hasActiveWait(working.target.id)).toBe(false);
-    yield* watches.watchCi(working.target, { repository: "acme/app", runId: 3003 });
-    expect(yield* service.hasActiveWait(working.target.id)).toBe(true);
-    const blocked = yield* dispatchTask("caller", "Peer B", "b");
-    const dispatching = yield* dispatchTask("caller", "Peer C", "c");
-    yield* sql`UPDATE t4_thread_tasks SET state='blocked' WHERE id=${blocked.task.threadTaskId}`;
-    yield* sql`UPDATE t4_thread_tasks SET state='dispatching' WHERE id=${dispatching.task.threadTaskId}`;
-    const ci = yield* watches.watchCi(working.caller, { repository: "acme/app", runId: 3001 });
-    const unreadable = yield* watches.watchCi(working.caller, {
+    const caller = yield* createThread("caller");
+    const other = yield* createThread("other");
+    expect(yield* service.hasActiveWait(caller.id)).toBe(false);
+    const ci = yield* watches.watchCi(caller, { repository: "acme/app", runId: 3001 });
+    expect(yield* service.hasActiveWait(caller.id)).toBe(true);
+    const unreadable = yield* watches.watchCi(caller, {
       repository: "acme/app",
       runId: 3002,
     });
     yield* sql`UPDATE t4_external_watches SET spec_json='{' WHERE id=${unreadable.watchId!}`;
-    yield* dispatchTask("other", "Peer A", "other");
+    yield* watches.watchCi(other, { repository: "acme/app", runId: 3003 });
 
-    const waits = yield* service.listActive(working.caller.id);
-    expect(waits).toHaveLength(4);
+    const waits = yield* service.listActive(caller.id);
+    expect(waits).toHaveLength(1);
     expect(waits[0]).toMatchObject({
-      kind: "peer_thread",
-      id: blocked.task.threadTaskId,
-      status: "blocked",
-      targetTitle: "Peer B",
-      round: 1,
-    });
-    expect(waits.find((w) => w.id === working.task.threadTaskId)).toMatchObject({
-      status: "running",
-      targetThreadId: working.target.id,
-      targetTitle: "Peer A",
-    });
-    expect(waits.find((w) => w.id === dispatching.task.threadTaskId)).toMatchObject({
-      status: "running",
-    });
-    expect(waits.find((w) => w.id === ci.watchId)).toMatchObject({
       kind: "ci_run",
       repository: "acme/app",
       runId: 3001,
@@ -170,12 +126,12 @@ it.effect("snapshots running, blocked, and CI waits with sanitized run URLs", ()
       workflowName: "Release",
       status: "in_progress",
     });
-    expect(yield* service.listActive()).toHaveLength(6);
+    expect(yield* service.listActive()).toHaveLength(2);
 
     const ciRunUrl = () =>
-      service.listActive(working.caller.id).pipe(
+      service.listActive(caller.id).pipe(
         Effect.map((all) => all.find((w) => w.id === ci.watchId)),
-        Effect.map((wait) => (wait?.kind === "ci_run" ? wait.runUrl : undefined)),
+        Effect.map((wait) => wait?.runUrl),
       );
     yield* setCursorRunUrl(ci.watchId!, "http://github.com/acme/app/actions/runs/3001");
     expect(yield* ciRunUrl()).toBeNull();
@@ -183,51 +139,8 @@ it.effect("snapshots running, blocked, and CI waits with sanitized run URLs", ()
     expect(yield* ciRunUrl()).toBeNull();
     yield* setCursorRunUrl(ci.watchId!, "javascript:alert(1)");
     expect(yield* ciRunUrl()).toBeNull();
-
-    yield* Orchestrator.OrchestratorV2.pipe(
-      Effect.flatMap((orch) =>
-        orch.dispatch({
-          type: "thread.delete",
-          commandId: CommandId.make("delete-peer-a"),
-          threadId: working.target.id,
-        }),
-      ),
-    );
-    const afterDelete = yield* service.listActive(working.caller.id);
-    expect(afterDelete.find((w) => w.id === working.task.threadTaskId)).toMatchObject({
-      targetTitle: null,
-    });
   }).pipe(Effect.provide(makeLayer({ controller })));
 });
-
-it.effect("notifies the subscriber on every peer-task mutation and stays quiet on replays", () =>
-  Effect.gen(function* () {
-    const drain = yield* recordNotifications;
-    const reactor = yield* ThreadTaskReactor.ThreadTaskReactor;
-    const { caller, target, task, replay } = yield* dispatchTask("caller", "peer");
-    const afterDispatch = yield* drain;
-    expect(afterDispatch.length).toBeGreaterThan(0);
-    expect(new Set(afterDispatch)).toEqual(new Set([caller.id]));
-
-    yield* replay();
-    expect(yield* drain).toEqual([]);
-
-    yield* reactor.reconcileTask(task.threadTaskId);
-    expect(yield* drain).toEqual([]);
-
-    yield* updateRun(target.id, task.targetRunId, { status: "completed" });
-    yield* reactor.reconcileTask(task.threadTaskId);
-    expect(yield* drain).toContain(caller.id);
-    expect(
-      yield* ActiveWaitService.ActiveWaitService.pipe(
-        Effect.flatMap((service) => service.listActive(caller.id)),
-      ),
-    ).toEqual([]);
-
-    yield* reactor.reconcileTask(task.threadTaskId);
-    expect(yield* drain).toEqual([]);
-  }).pipe(Effect.scoped, Effect.provide(makeLayer())),
-);
 
 it.effect("notifies on CI status changes but not on 304 or unchanged 200 polls", () => {
   const controller = makeController({
@@ -305,24 +218,20 @@ it.effect("notifies on CI status changes but not on 304 or unchanged 200 polls",
   }).pipe(Effect.scoped, Effect.provide(makeLayer({ controller })));
 });
 
-it.effect("notifies when Stop or archive cancels a subscriber's watches and peer tasks", () =>
+it.effect("notifies when Stop or archive cancels a subscriber's watches", () =>
   Effect.gen(function* () {
     const drain = yield* recordNotifications;
     const watchReactor = yield* ExternalWatchReactor.ExternalWatchReactor;
-    const taskReactor = yield* ThreadTaskReactor.ThreadTaskReactor;
     const service = yield* ActiveWaitService.ActiveWaitService;
     yield* watchReactor.start();
-    yield* taskReactor.start();
     const watches = yield* ExternalWatchService.ExternalWatchService;
     const orch = yield* Orchestrator.OrchestratorV2;
     const stopped = yield* createThread("stopped");
     const archived = yield* createThread("archived");
     yield* watches.watchCi(stopped, { repository: "acme/app", runId: 801 });
     yield* watches.watchCi(archived, { repository: "acme/app", runId: 802 });
-    yield* dispatchTask("stopped", "peer-stopped", "stop-peer");
-    yield* dispatchTask("archived", "peer-archived", "archive-peer");
-    expect(yield* service.listActive(stopped.id)).toHaveLength(2);
-    expect(yield* service.listActive(archived.id)).toHaveLength(2);
+    expect(yield* service.listActive(stopped.id)).toHaveLength(1);
+    expect(yield* service.listActive(archived.id)).toHaveLength(1);
     yield* drain;
 
     yield* orch.dispatch({
@@ -333,8 +242,7 @@ it.effect("notifies when Stop or archive cancels a subscriber's watches and peer
     });
     yield* Effect.yieldNow;
     yield* watchReactor.lock.withLock(stopped.id, Effect.void);
-    yield* taskReactor.lock.withLock(stopped.id, Effect.void);
-    expect((yield* drain).filter((id) => id === stopped.id).length).toBeGreaterThanOrEqual(2);
+    expect((yield* drain).filter((id) => id === stopped.id).length).toBeGreaterThanOrEqual(1);
     expect(yield* service.listActive(stopped.id)).toEqual([]);
 
     yield* orch.dispatch({
@@ -344,30 +252,28 @@ it.effect("notifies when Stop or archive cancels a subscriber's watches and peer
     });
     yield* Effect.yieldNow;
     yield* watchReactor.lock.withLock(archived.id, Effect.void);
-    yield* taskReactor.lock.withLock(archived.id, Effect.void);
-    expect((yield* drain).filter((id) => id === archived.id).length).toBeGreaterThanOrEqual(2);
+    expect((yield* drain).filter((id) => id === archived.id).length).toBeGreaterThanOrEqual(1);
     expect(yield* service.listActive(archived.id)).toEqual([]);
   }).pipe(Effect.scoped, Effect.provide(makeLayer())),
 );
 
 it.effect.each(["stop", "held interrupt"] as const)(
-  "%s retires both subscriber waits and preserves the target's independent CI watch",
+  "%s retires subscriber CI waits without cancelling another thread's watch",
   (action) =>
     Effect.gen(function* () {
-      const tasks = yield* ThreadTaskReactor.ThreadTaskReactor;
       const ci = yield* ExternalWatchReactor.ExternalWatchReactor;
       const watches = yield* ExternalWatchService.ExternalWatchService;
       const service = yield* ActiveWaitService.ActiveWaitService;
       const orch = yield* Orchestrator.OrchestratorV2;
       yield* ci.start();
-      yield* tasks.start();
-      const { caller, target, task } = yield* dispatchTask("subscriber", "target");
+      const caller = yield* createThread("subscriber");
+      const other = yield* createThread("other");
       const run = yield* sendMessage(caller.id, "start", "web");
       const spec = { repository: "acme/app", runId: 901 };
       const mine = yield* watches.watchCi(caller, spec);
-      const theirs = yield* watches.watchCi(target, spec);
+      const theirs = yield* watches.watchCi(other, spec);
       const { snapshot, next } = yield* openStream;
-      expect(snapshot.type === "snapshot" && snapshot.waits.length).toBe(3);
+      expect(snapshot.type === "snapshot" && snapshot.waits.length).toBe(2);
 
       const command = { commandId: CommandId.make("stop-waiting"), threadId: caller.id };
       yield* orch.dispatch(
@@ -378,21 +284,19 @@ it.effect.each(["stop", "held interrupt"] as const)(
       let event = yield* next;
       while (event.type === "thread_updated" && event.waits.length > 0) event = yield* next;
       expect(event).toEqual({ type: "thread_updated", subscriberThreadId: caller.id, waits: [] });
-      yield* updateRun(target.id, task.targetRunId, { status: "completed" });
-      yield* tasks.reconcileTask(task.threadTaskId);
       yield* ci.reconcileWatch(mine.watchId!);
       expect(yield* service.listActive()).toMatchObject([{ id: theirs.watchId }]);
       expect(yield* wakeMessages(caller.id)).toEqual([]);
-      expect(yield* service.unwatch({ subscriberThreadId: target.id, all: true })).toEqual({
+      expect(yield* service.unwatch({ subscriberThreadId: other.id, all: true })).toEqual({
         cancelled: 1,
       });
       expect(yield* next).toEqual({
         type: "thread_updated",
-        subscriberThreadId: target.id,
+        subscriberThreadId: other.id,
         waits: [],
       });
       expect(yield* service.listActive()).toEqual([]);
-      expect(yield* wakeMessages(target.id)).toEqual([]);
+      expect(yield* wakeMessages(other.id)).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(makeLayer())),
 );
 
@@ -438,19 +342,19 @@ it.effect("dedupes notifications within a chunk and isolates per-thread read fai
   }).pipe(Effect.scoped, Effect.provide(makeLayer({ database })));
 });
 
-it.effect("unwatches a single peer task, a single CI watch, or everything at once", () =>
+it.effect("unwatches a single CI watch or all CI watches at once", () =>
   Effect.gen(function* () {
     const service = yield* ActiveWaitService.ActiveWaitService;
     const watches = yield* ExternalWatchService.ExternalWatchService;
-    const first = yield* dispatchTask("caller", "peer-1", "one");
-    const second = yield* dispatchTask("caller", "peer-2", "two");
-    const ci1 = yield* watches.watchCi(first.caller, { repository: "acme/app", runId: 901 });
-    yield* watches.watchCi(first.caller, { repository: "acme/app", runId: 902 });
-    const subscriberThreadId = first.caller.id;
+    const caller = yield* createThread("caller");
+    const other = yield* createThread("other");
+    const ci1 = yield* watches.watchCi(caller, { repository: "acme/app", runId: 901 });
+    yield* watches.watchCi(caller, { repository: "acme/app", runId: 902 });
+    yield* watches.watchCi(other, { repository: "acme/app", runId: 903 });
+    const subscriberThreadId = caller.id;
 
     for (const input of [
       { subscriberThreadId },
-      { subscriberThreadId, kind: "peer_thread" as const },
       { subscriberThreadId, all: true, kind: "ci_run" as const, watchId: ci1.watchId! },
     ]) {
       const error = yield* service.unwatch(input).pipe(Effect.flip);
@@ -459,42 +363,24 @@ it.effect("unwatches a single peer task, a single CI watch, or everything at onc
 
     const { snapshot, next } = yield* openStream;
     expect(snapshot).toMatchObject({ type: "snapshot" });
-    expect(snapshot.type === "snapshot" ? snapshot.waits : []).toHaveLength(4);
-
-    expect(
-      yield* service.unwatch({
-        subscriberThreadId,
-        kind: "peer_thread",
-        watchId: first.task.threadTaskId,
-      }),
-    ).toEqual({ cancelled: 1 });
-    const afterPeer = yield* next;
-    expect(afterPeer).toMatchObject({ type: "thread_updated", subscriberThreadId });
-    expect(afterPeer.type === "thread_updated" ? afterPeer.waits : []).toHaveLength(3);
+    expect(snapshot.type === "snapshot" ? snapshot.waits : []).toHaveLength(3);
 
     expect(
       yield* service.unwatch({ subscriberThreadId, kind: "ci_run", watchId: ci1.watchId! }),
     ).toEqual({ cancelled: 1 });
     const afterCi = yield* next;
     expect(afterCi).toMatchObject({ type: "thread_updated", subscriberThreadId });
-    expect(afterCi.type === "thread_updated" ? afterCi.waits : []).toHaveLength(2);
-    expect((yield* service.listActive(subscriberThreadId)).map((w) => w.kind).sort()).toEqual([
-      "ci_run",
-      "peer_thread",
-    ]);
+    expect(afterCi.type === "thread_updated" ? afterCi.waits : []).toHaveLength(1);
 
-    expect(yield* service.unwatch({ subscriberThreadId, all: true })).toEqual({ cancelled: 2 });
-    let afterAll = yield* next;
-    while (afterAll.type === "thread_updated" && afterAll.waits.length > 0) {
-      afterAll = yield* next;
-    }
+    expect(yield* service.unwatch({ subscriberThreadId, all: true })).toEqual({ cancelled: 1 });
+    const afterAll = yield* next;
     expect(afterAll).toEqual({
       type: "thread_updated",
       subscriberThreadId,
       waits: [],
     });
     expect(yield* service.listActive(subscriberThreadId)).toEqual([]);
-    expect(yield* service.listActive(second.caller.id)).toEqual([]);
+    expect(yield* service.listActive(other.id)).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(makeLayer())),
 );
 
@@ -512,12 +398,14 @@ it.effect("server T4 services share one bus between producers and the active-wai
   );
   return Effect.gen(function* () {
     const { next } = yield* openStream;
-    const { caller } = yield* dispatchTask("caller", "peer");
+    const caller = yield* createThread("caller");
+    const watches = yield* ExternalWatchService.ExternalWatchService;
+    yield* watches.watchCi(caller, { repository: "acme/app", runId: 777 });
     const event = yield* next;
     expect(event).toMatchObject({
       type: "thread_updated",
       subscriberThreadId: caller.id,
-      waits: [{ kind: "peer_thread", targetTitle: "peer" }],
+      waits: [{ kind: "ci_run", runId: 777 }],
     });
   }).pipe(Effect.scoped, Effect.provide(layer));
 });
@@ -530,23 +418,9 @@ it.effect(
       const service = yield* ActiveWaitService.ActiveWaitService;
       const watches = yield* ExternalWatchService.ExternalWatchService;
       const watchReactor = yield* ExternalWatchReactor.ExternalWatchReactor;
-      const taskReactor = yield* ThreadTaskReactor.ThreadTaskReactor;
       const db = yield* T4Sqlite.T4Sqlite;
       const sql = yield* db.getClient;
 
-      // Peer task finishes and writes a wake row; while delivery_status='pending' (before
-      // delivery creates the subscriber's activeRunId), hasActiveWait must still return true.
-      const { caller: peerSub, target, task } = yield* dispatchTask("peer-sub", "peer-target");
-      expect(yield* service.hasActiveWait(peerSub.id)).toBe(true);
-      yield* updateRun(target.id, task.targetRunId, { status: "completed" });
-      yield* taskReactor.reconcileTask(task.threadTaskId);
-      expect(yield* service.listActive(peerSub.id)).toEqual([]);
-      yield* sql`UPDATE t4_thread_task_wakes SET delivery_status='pending' WHERE task_id=${task.threadTaskId}`;
-      expect(yield* service.hasActiveWait(peerSub.id)).toBe(true);
-      yield* sql`UPDATE t4_thread_task_wakes SET delivery_status='committed' WHERE task_id=${task.threadTaskId}`;
-      expect(yield* service.hasActiveWait(peerSub.id)).toBe(false);
-
-      // CI watch finishes and writes a wake row; pending delivery must also hold the active wait.
       const ciSub = yield* createThread("ci-sub");
       const watch = yield* watches.watchCi(ciSub, { repository: "acme/app", runId: 4001 });
       expect(yield* service.hasActiveWait(ciSub.id)).toBe(true);

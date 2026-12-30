@@ -94,8 +94,6 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.syncedDraftsSubscribe
   | typeof WS_METHODS.activeWaitsSubscribe
   | typeof WS_METHODS.pluginsSubscribe
-  | typeof WS_METHODS.botsSubscribe
-  | typeof WS_METHODS.botsSubscribeReceivedTasks
   | typeof WS_METHODS.terminalAttach
   | typeof WS_METHODS.terminalObserve;
 

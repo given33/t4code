@@ -736,6 +736,7 @@ export function auditUpstreamFootprint(options: {
 
   const isExcluded = (file: string): boolean =>
     file.startsWith(".repos/") ||
+    file.startsWith("apps/marketing/") ||
     isI18nTranslationFile(file) ||
     FOOTPRINT_META_PATHS.has(file) ||
     BINARY_ASSET_EXTENSIONS.test(file) ||

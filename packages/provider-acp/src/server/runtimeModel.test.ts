@@ -459,7 +459,7 @@ describe("AcpRuntimeModel", () => {
       parse({
         toolCall: { toolCallId: "blank-cmd", kind: "execute", rawInput: { command: " \r\n" } },
       }),
-    ).toMatchObject({ kind: "execute" });
+    ).toMatchObject({ kind: "execute", detail: "Ran command" });
   });
 
   it("carries tracked edit kind, locations, content, and rawInput into omitted permission fields", () => {

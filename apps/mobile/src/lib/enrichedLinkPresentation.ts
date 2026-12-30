@@ -62,7 +62,6 @@ export interface ThreadChipTarget {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly link: boolean;
-  readonly botOnly?: true;
 }
 
 export function contextThreadChipTargets(
@@ -80,7 +79,6 @@ export function contextThreadChipTargets(
       environmentId: record.environmentId,
       threadId: record.threadId,
       link: false,
-      ...(surface === "editor" || record.isBot ? { botOnly: true } : {}),
     });
   }
   return targets;

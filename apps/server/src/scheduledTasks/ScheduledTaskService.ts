@@ -3,8 +3,8 @@ import {
   MessageId,
   ScheduledTaskId,
   ThreadId,
-  ProjectId,
-  RunId,
+  type ProjectId,
+  type RunId,
 } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@t3tools/contracts/managedPolicy";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
-  OrchestrationV2Run,
+  type OrchestrationV2Run,
   OrchestrationV2ThreadReference,
 } from "@t3tools/contracts/orchestrationV2";
 import {
@@ -22,22 +22,22 @@ import {
   ScheduledTaskWebhookDeliveryId,
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
-  ScheduledTaskDeleteInput,
-  ScheduledTaskDeleteResult,
-  ScheduledTaskGetWebhookDeliveryInput,
-  ScheduledTaskGetWebhookDeliveryResult,
-  ScheduledTaskListWebhookDeliveriesInput,
-  ScheduledTaskListWebhookDeliveriesResult,
-  ScheduledTaskRotateWebhookTokenInput,
-  ScheduledTaskWebhookDeliveryOutcome,
-  ScheduledTaskWebhookFilter,
-  ScheduledTaskListResult,
-  ScheduledTaskMutationResult,
-  ScheduledTaskRunNowInput,
-  ScheduledTaskRunNowResult,
-  ScheduledTaskSetEnabledInput,
-  ScheduledTaskThreadMode,
-  ScheduledTaskUpsertInput,
+  type ScheduledTaskDeleteInput,
+  type ScheduledTaskDeleteResult,
+  type ScheduledTaskGetWebhookDeliveryInput,
+  type ScheduledTaskGetWebhookDeliveryResult,
+  type ScheduledTaskListWebhookDeliveriesInput,
+  type ScheduledTaskListWebhookDeliveriesResult,
+  type ScheduledTaskRotateWebhookTokenInput,
+  type ScheduledTaskWebhookDeliveryOutcome,
+  type ScheduledTaskWebhookFilter,
+  type ScheduledTaskListResult,
+  type ScheduledTaskMutationResult,
+  type ScheduledTaskRunNowInput,
+  type ScheduledTaskRunNowResult,
+  type ScheduledTaskSetEnabledInput,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts/scheduledTask";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -51,7 +51,6 @@ import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { routineSpan } from "@t3tools/shared/observability";
 import * as Exit from "effect/Exit";
 import * as FiberMap from "effect/FiberMap";
 import * as Duration from "effect/Duration";
@@ -80,8 +79,6 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
-import * as RealmGate from "../t4/realm/RealmGate.ts";
-import * as BotTurnHooks from "../t4/bots/BotTurnHooks.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   latestExecutedRun,
@@ -91,7 +88,6 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { MAX_OVERDUE_ARM_MS } from "../orchestration-v2/usageLimitRecovery.ts";
 import {
-  MISSED_FIXED_TIME_ERROR,
   currentFixedTimeSlot,
   isMissedFixedTimeRun,
   isSameSchedule,
@@ -117,6 +113,7 @@ import {
 import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookFilter.ts";
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
 import { withLocalTracing } from "@t3tools/shared/relayTracing";
+import { routineSpan } from "@t3tools/shared/observability";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 
@@ -603,8 +600,6 @@ export const layer = Layer.effect(
     const scheduler = yield* Scheduler.Scheduler;
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
-    const realmGate = yield* RealmGate.RealmGate;
-    const botTurnHooks = yield* BotTurnHooks.BotTurnHooks;
     const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
     // Scratch, and a plain folder holding no repository, cannot hold a worktree; a plain
     // folder that holds repositories gets a task folder, as a hand-started thread does.
@@ -632,15 +627,6 @@ export const layer = Layer.effect(
       webhookPolicyBlock !== undefined && task.schedule.type === "webhook"
         ? { ...task, blockedByPolicy: webhookPolicyBlock }
         : task;
-    const withProjectRealmPolicy = Effect.fnUntraced(function* (task: ScheduledTask) {
-      const policyTask = withPolicy(task);
-      if (policyTask.schedule.type !== "webhook" || policyTask.webhook === undefined) {
-        return policyTask;
-      }
-      return (yield* realmGate.projectRealm(policyTask.projectId)) === "company"
-        ? { ...policyTask, webhook: { ...policyTask.webhook, url: null } }
-        : policyTask;
-    });
     const webhookPermits = yield* Ref.make<ReadonlyMap<ScheduledTaskId, Semaphore.Semaphore>>(
       new Map(),
     );
@@ -710,7 +696,7 @@ export const layer = Layer.effect(
       const origin = yield* readWebhookOrigin;
       return yield* Effect.forEach(
         rows,
-        (row) => decodeRow(row, origin).pipe(Effect.flatMap(withProjectRealmPolicy)),
+        (row) => decodeRow(row, origin).pipe(Effect.map(withPolicy)),
         { concurrency: 1 },
       );
     });
@@ -762,7 +748,7 @@ export const layer = Layer.effect(
       const row = rows[0];
       if (row === undefined) return null;
       return {
-        task: yield* withProjectRealmPolicy(
+        task: withPolicy(
           yield* decodeRow(row, origin === undefined ? yield* readWebhookOrigin : origin),
         ),
         pendingMessageId: row.pending_outcome_message_id,
@@ -904,7 +890,6 @@ export const layer = Layer.effect(
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
           interaction_mode = excluded.interaction_mode,
-          creation_source = excluded.creation_source,
           gate_script = excluded.gate_script,
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
@@ -1761,13 +1746,7 @@ export const layer = Layer.effect(
               ),
             ))
           ) {
-            yield* rescheduleMissedRun(
-              active,
-              startedAt,
-              "previous steer still unread",
-              undefined,
-              true,
-            );
+            yield* rescheduleMissedRun(active, startedAt, "previous steer still unread");
             return { task: active, threadId: null, dispatchFailed: false };
           }
           const occurrence = yield* unfinishedOccurrence(
@@ -1814,7 +1793,6 @@ export const layer = Layer.effect(
                   ? "previous occurrence still awaiting background work"
                   : "previous occurrence still queued",
               occurrence.state === "held" ? HELD_OCCURRENCE_ERROR : undefined,
-              !steered && occurrence.state !== "held",
             );
             return { task: active, threadId: null, dispatchFailed: false };
           }
@@ -1823,26 +1801,13 @@ export const layer = Layer.effect(
               Effect.orElseSucceed(() => false),
             )
           ) {
-            yield* rescheduleMissedRun(
-              active,
-              startedAt,
-              "thread waits for its usage limit reset",
-              undefined,
-              true,
-            );
+            yield* rescheduleMissedRun(active, startedAt, "thread waits for its usage limit reset");
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }
         // Run now and webhook deliveries are explicit requests, so only timed runs check first.
         if (trigger === "scheduled" && active.gateScript !== undefined) {
           const gate = yield* checkGate(active, active.gateScript);
-          if (active.threadId !== null) {
-            yield* botTurnHooks.recordScheduledGateCheck({
-              botThreadId: ThreadId.make(active.threadId),
-              scheduledTaskId: active.id,
-              outcome: gate === "passed" || gate === "skipped" ? gate : { error: gate },
-            });
-          }
           if (gate !== "passed") {
             yield* rescheduleMissedRun(
               active,
@@ -1907,21 +1872,8 @@ export const layer = Layer.effect(
         const threadMode = scheduledTaskThreadMode(active);
 
         const boundThreadId = active.threadId === null ? null : ThreadId.make(active.threadId);
-        const botWake = yield* BotTurnHooks.prepareScheduledWake(botTurnHooks, {
-          threadId: boundThreadId,
-          scheduledTaskId: active.id,
-          messageId,
-          isWebhook: webhook !== undefined,
-        });
-        if (botWake.blocked) {
-          return yield* taskError(
-            "Could not persist untrusted webhook lineage before dispatching to bot thread.",
-            { taskId: active.id },
-          );
-        }
-        const boundMode = botWake.queue
-          ? ("queue" as const)
-          : scheduledTaskEffectiveSendMode(active);
+        // The orchestrator queues a steer-or-start prompt that would not join the running turn as is.
+        const boundMode = scheduledTaskEffectiveSendMode(active);
 
         // A bound thread can move to another project (No project to a project) while
         // this fires. Follow it; one move needs at most two retries. Same ids replay safely.
@@ -1970,6 +1922,7 @@ export const layer = Layer.effect(
                       commandId,
                       projectId: active.projectId,
                       title: active.title,
+                      titleRenamed: true,
                       modelSelection: active.modelSelection,
                       runtimeMode: active.runtimeMode,
                       interactionMode: active.interactionMode,
@@ -2017,7 +1970,6 @@ export const layer = Layer.effect(
             : Exit.succeed({ threadId: receipt.aggregate_id, queued: false });
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
-        if (runSucceeded) yield* botWake.afterDispatch(result.value.threadId);
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
         const lastRunError = runSucceeded ? null : dispatchErrorMessage(result.cause);
@@ -2163,7 +2115,6 @@ export const layer = Layer.effect(
       now: DateTime.DateTime,
       reason = "missed",
       runError?: string,
-      skippedByPriorWork = false,
     ) {
       const next = nextRunAt(task, now, task.nextRunAt);
       yield* Effect.logInfo("Skipping schedule task run", {
@@ -2197,12 +2148,7 @@ export const layer = Layer.effect(
           taskError("Could not reschedule missed schedule task run.", { taskId: task.id, cause }),
         ),
       );
-      if (updated.length > 0) {
-        if (skippedByPriorWork && task.nextRunAt && next) {
-          yield* botTurnHooks.recordSkippedSlot({ taskId: task.id, slot: task.nextRunAt, next });
-        }
-        yield* notifyChanged;
-      }
+      if (updated.length > 0) yield* notifyChanged;
     });
 
     const slotCorrections = makeSlotCorrections();
@@ -2311,7 +2257,12 @@ export const layer = Layer.effect(
                 ? currentFixedTimeSlot(task.schedule, now)
                 : dueAt;
               return slot === null
-                ? rescheduleMissedRun(task, now, "missed", MISSED_FIXED_TIME_ERROR)
+                ? rescheduleMissedRun(
+                    task,
+                    now,
+                    "missed",
+                    "Missed a scheduled run because the server was not running at that time.",
+                  )
                 : runTask(task, "scheduled", undefined, slot);
             }).pipe(
               Effect.catch((cause) =>
@@ -3376,15 +3327,6 @@ export const layer = Layer.effect(
       yield* Effect.annotateCurrentSpan({ "scheduled_task.id": task.id });
       const schedule = task.schedule;
       if (schedule.type !== "webhook") return yield* notFound;
-      if (
-        (request.relayDeliveryId !== undefined ||
-          request.headers["x-t3-relay-delivery-id"] !== undefined) &&
-        (yield* realmGate.projectRealm(task.projectId)) === "company"
-      ) {
-        return yield* observeDelivery(request, "blocked_by_policy", undefined, undefined).pipe(
-          Effect.as({ _tag: "blocked_by_policy" as const }),
-        );
-      }
 
       const now = yield* localNow;
       // Anyone can reach the tunnel directly and set the relay's header, so
@@ -3743,7 +3685,9 @@ export const layer = Layer.effect(
       );
     });
 
-    const dispatchPending = Effect.fn("ScheduledTaskService.dispatchPendingWebhooks")(function* () {
+    const dispatchPending = Effect.fn("ScheduledTaskService.dispatchPendingWebhooks", {
+      attributes: routineSpan,
+    })(function* () {
       const now = yield* Clock.currentTimeMillis;
       if (yield* pendingWebhooks.isIdle(now)) return;
       const readVersion = yield* pendingWebhooks.version;

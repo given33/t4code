@@ -4,13 +4,11 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import { MessageToolkit } from "./tools.ts";
 
 const handlers = {
-  send_to_user: McpToolAccess.actsAsCaller(
-    (input) =>
-      Effect.succeed({
-        sentMessage: input.message,
-        message: "Shown to the user. Don't repeat it.",
-      }),
-    { allowUntrustedCaller: true },
+  send_to_user: McpToolAccess.actsAsCaller((input) =>
+    Effect.succeed({
+      sentMessage: input.message,
+      message: "Shown to the user. Don't repeat it.",
+    }),
   ),
 } satisfies McpToolAccess.Handlers<typeof MessageToolkit.tools>;
 

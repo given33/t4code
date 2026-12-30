@@ -1,6 +1,18 @@
 import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { type T4CiUnwatchInput, type T4CiWatchInput, type T4CiWatchListInput, type T4CiWatchListResult, type T4CiWatchResult, T4ExternalWatchError, T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
+import {
+  isDelegatedAppThread,
+  isListedThreadLineage,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  type T4CiUnwatchInput,
+  type T4CiWatchInput,
+  type T4CiWatchListInput,
+  type T4CiWatchListResult,
+  type T4CiWatchResult,
+  T4ExternalWatchError,
+  T4ExternalWatchId,
+} from "@t3tools/contracts/t4/externalWatch";
 import type { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -18,8 +30,14 @@ import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import { ownPullRequestRepositories } from "../../pullRequest/pullRequestSyncKey.ts";
 import * as ActiveWaitBus from "../activeWaits/ActiveWaitBus.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
-import { localPeer } from "../threadTasks/ThreadTaskService.ts";
 import * as ExternalWatchReactor from "./ExternalWatchReactor.ts";
+
+const localPeer = (thread: OrchestrationV2ThreadShell | null) =>
+  thread !== null &&
+  thread.archivedAt === null &&
+  thread.deletedAt === null &&
+  isListedThreadLineage(thread.lineage) &&
+  !isDelegatedAppThread(thread);
 import {
   DAY_MS,
   decodeCursor,

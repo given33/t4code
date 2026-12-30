@@ -782,7 +782,8 @@ describe("AcpAdapter", () => {
       const acp = yield* openAcpHarness({
         flavor: {
           steersWithPrompt: () => true,
-          watchPromptOutcome: (_sessionId, turnStart) =>
+          outcomeResumePolicy: { maxAttempts: 1, retryDelaysMs: [0] },
+          watchPromptOutcome: (_sessionId, options) =>
             Effect.sync(() => {
               const outcome =
                 ++checks === 2
@@ -795,7 +796,7 @@ describe("AcpAdapter", () => {
                     };
               const check = () => Effect.succeed(outcome);
               watchedChecks.push(check);
-              turnStarts.push(turnStart);
+              turnStarts.push(options?.turnStart);
               return check;
             }),
         },

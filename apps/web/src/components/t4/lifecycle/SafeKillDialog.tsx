@@ -70,7 +70,6 @@ function SafeKillDialogBody({
   const [loading, setLoading] = useState(true);
   const [submittingMode, setSubmittingMode] = useState<T4LifecycleKillMode | null>(null);
   const [removeWorktree, setRemoveWorktree] = useState(true);
-  const [interruptTargets, setInterruptTargets] = useState(false);
 
   const { environmentId, threadId } = target.ref;
 
@@ -113,7 +112,6 @@ function SafeKillDialogBody({
         mode,
         removeWorktree: worktreeRemovable && removeWorktree,
         forceConfirmed: true,
-        interruptDispatchedTargets: interruptTargets,
       },
     });
     setSubmittingMode(null);
@@ -156,9 +154,6 @@ function SafeKillDialogBody({
     }
     if (outcome.cancelledWaits > 0) {
       summaryParts.push(gt`${{ count: outcome.cancelledWaits }} wait(s) cancelled`);
-    }
-    if (outcome.interruptedTargets > 0) {
-      summaryParts.push(gt`${{ count: outcome.interruptedTargets }} peer thread(s) stopped`);
     }
 
     toastManager.add(
@@ -269,19 +264,6 @@ function SafeKillDialogBody({
                   />
                   <span className="leading-snug">
                     <T>Remove linked worktree after stopping thread</T>
-                  </span>
-                </label>
-              ) : null}
-
-              {inspection.activeDispatchedTargets.length > 0 ? (
-                <label className="flex cursor-pointer items-start gap-2.5 text-xs">
-                  <Checkbox
-                    checked={interruptTargets}
-                    onCheckedChange={(checked) => setInterruptTargets(checked === true)}
-                    disabled={submittingMode !== null}
-                  />
-                  <span className="leading-snug">
-                    {gt`Also interrupt ${{ count: inspection.activeDispatchedTargets.length }} dispatched peer thread(s)`}
                   </span>
                 </label>
               ) : null}

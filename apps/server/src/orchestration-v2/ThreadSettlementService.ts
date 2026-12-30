@@ -6,14 +6,14 @@ import {
 import { resolveProjectScripts, settleProjectScript } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
-import { CommandId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2ThreadShell,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
-import { ThreadPullRequestSnapshot } from "@t3tools/contracts/threadPullRequest";
+import type { ThreadPullRequestSnapshot } from "@t3tools/contracts/threadPullRequest";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -38,7 +38,6 @@ import * as ServerSettings from "../serverSettings.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ActiveWaitService from "../t4/activeWaits/ActiveWaitService.ts";
-import * as BotTurnHooks from "../t4/bots/BotTurnHooks.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { makeForegroundWorkTracker } from "./foregroundWork.ts";
@@ -397,7 +396,6 @@ function autoSettlementConfigured(
   );
 }
 
-/** @internal Exported for tests. */
 function autoSettlementSettingsKey(
   settings: import("@t3tools/contracts/settings").ServerSettings,
 ): string {
@@ -463,7 +461,6 @@ export const make = Effect.gen(function* () {
     activeWaits === undefined
       ? Effect.succeed(false)
       : activeWaits.hasActiveWait(id).pipe(Effect.orElseSucceed(() => true));
-  const botTurnHooks = yield* BotTurnHooks.BotTurnHooks;
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   // After a slot timeout several shells can cover the same settlement. Zero means completed.
@@ -511,7 +508,6 @@ export const make = Effect.gen(function* () {
           if (isSnoozed(thread, nowMs)) return null;
           if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
           if (yield* hasActiveWait(thread.id)) return null;
-          if (yield* botTurnHooks.isOnDutyBot(thread.id)) return null;
           // The store returns a subagent once its parent is done, or once its own run ended and
           // the parent holds its result. A task delegated from a linked environment has no parent
           // here, so it settles once its own work is done. Neither runs its own lookup.
@@ -542,7 +538,6 @@ export const make = Effect.gen(function* () {
         // A terminal still running a program keeps its thread open; a later sweep settles it.
         if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
         if (yield* hasActiveWait(thread.id)) return null;
-        if (yield* botTurnHooks.isOnDutyBot(thread.id)) return null;
         const uuid = yield* random.uuidV4();
         yield* orchestrator.dispatch({
           type: "thread.auto-settle",
@@ -1237,7 +1232,7 @@ export const make = Effect.gen(function* () {
   )(function* () {
     const settingsChanges = yield* settingsService.subscribeChanges;
     const mergedPullRequests = yield* pullRequests.subscribeMerges;
-    const events = orchestrator.streamDomainEvents;
+    const events = orchestrator.streamReactorEvents("withTurnItems");
     const initialSettings = yield* settingsService.getSettings.pipe(Effect.orDie);
     let lastSettlementSettings = autoSettlementSettingsKey(initialSettings);
     // Settlements whose script had not started before the last stop.

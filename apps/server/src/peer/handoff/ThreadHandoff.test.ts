@@ -1,8 +1,3 @@
-import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
-import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
-import * as OrchestratorHandlers from "../../mcp/toolkits/orchestrator/handlers.ts";
-import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
-import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -23,12 +18,12 @@ import {
   linkOriginIsFenced,
   OrchestrationV2TurnItem,
   type OrchestrationV2Run,
-  OrchestrationV2ThreadProjection,
+  type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import { Project } from "@t3tools/contracts/project";
+import type { Project } from "@t3tools/contracts/project";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { TaskFolder } from "@t3tools/contracts/workspaceFolders";
+import type { TaskFolder } from "@t3tools/contracts/workspaceFolders";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -54,44 +49,37 @@ import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../../http.ts";
-import * as LaunchNotices from "../../mcp/LaunchNotices.ts";
+import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
+import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
+import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
-import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
-import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import {
   type CapturedTurn,
   makeCapturingCodexAdapter,
 } from "../../../testkit/CapturingCodexAdapter.ts";
+import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
-import * as ProjectCloneTracker from "../../project/ProjectCloneTracker.ts";
-import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
-import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
-import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
-import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
-import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import * as SourceControlRepositoryService from "../../sourceControl/SourceControlRepositoryService.ts";
-import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "../PeerLinks.testkit.ts";
-import * as RemoteDelegation from "../RemoteDelegation.ts";
+import * as PeerMcpClient from "../PeerMcpClient.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffImport from "./HandoffImport.ts";
 import * as ThreadHandoff from "./ThreadHandoff.ts";
-import * as PeerLinkRequests from "../PeerLinkRequests.ts";
 
 // A thread on the laptop moves to the box: both are real orchestrators, the
 // box behind its real /mcp, OAuth and upload route, the laptop linked to it,
@@ -166,31 +154,60 @@ const projectAt = (id: string, workspaceRoot: string): Project => ({
   deletedAt: null,
 });
 
-/** Projects whose repository identity is read from their real checkouts, as the service does. */
-const layerProjects = (
-  projects: ReadonlyArray<Project>,
-  nextPage = (_cursor: number): number | null => null,
-) =>
-  Layer.effect(
-    ProjectService.ProjectService,
+/** Seeds `projects` into the environment's real ProjectStore so ProjectService resolves them. */
+const seedProjects = (projects: ReadonlyArray<Project>) =>
+  Layer.effectDiscard(
     Effect.gen(function* () {
-      const identities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      return ProjectService.ProjectService.of({
-        getById: (id: ProjectId) =>
-          Effect.succeed(Option.fromNullishOr(projects.find((project) => project.id === id))),
-        snapshot: Effect.succeed({
-          projects,
-          updatedAt: projects[0]?.updatedAt ?? "1970-01-01T00:00:00.000Z",
+      const store = yield* ProjectStore.ProjectStoreV2;
+      yield* Effect.forEach(projects, (project, index) =>
+        store.apply({
+          sequence: index + 1,
+          eventId: EventId.make(`seed-project:${project.id}`),
+          aggregateKind: "project",
+          aggregateId: project.id,
+          occurredAt: project.createdAt,
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId: project.id,
+            title: project.title,
+            workspaceRoot: project.workspaceRoot,
+            defaultModelSelection: project.defaultModelSelection,
+            scripts: project.scripts,
+            ...(project.trackedFolders === undefined
+              ? {}
+              : { trackedFolders: project.trackedFolders }),
+            createdAt: project.createdAt,
+            updatedAt: project.updatedAt,
+          },
         }),
-        listPage: ({ cursor }: { cursor: number }) =>
-          Effect.forEach(projects, (project) =>
-            identities
-              .resolve(project.workspaceRoot)
-              .pipe(Effect.map((repositoryIdentity) => ({ ...project, repositoryIdentity }))),
-          ).pipe(Effect.map((listed) => ({ projects: listed, nextCursor: nextPage(cursor) }))),
-      } as unknown as ProjectService.ProjectService["Service"]);
+      );
+      yield* Effect.forEach(
+        projects.filter((project) => project.archivedAt != null),
+        (project, index) =>
+          store.apply({
+            sequence: projects.length + index + 1,
+            eventId: EventId.make(`archive-project:${project.id}`),
+            aggregateKind: "project",
+            aggregateId: project.id,
+            occurredAt: project.updatedAt,
+            commandId: null,
+            causationEventId: null,
+            correlationId: null,
+            metadata: {},
+            type: "project.meta-updated",
+            payload: {
+              projectId: project.id,
+              archivedAt: project.archivedAt,
+              updatedAt: project.updatedAt,
+            },
+          }),
+      );
     }),
-  );
+  ).pipe(Layer.provide(ProjectStore.layer));
 
 /** What each test runs on: a test HTTP server, git, and Node. */
 const layerTestHost = Layer.mergeAll(NodeHttpServer.layerTest, VcsProcess.layer).pipe(
@@ -229,28 +246,12 @@ const layerOrchestration = (
     { databaseLayer: layerDatabase, settings: { agentMessageSenderNote: { mode: "default" } } },
   );
   return ThreadManagement.layer.pipe(
-    Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+    Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
     Layer.provideMerge(Layer.merge(layerOrchestrator, ServerSettings.layerTest())),
     Layer.provideMerge(EventSink.layer.pipe(Layer.provide(layerStores))),
     Layer.provideMerge(layerStores),
   );
 };
-
-const unusedServices = Layer.mergeAll(
-  Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
-  Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({ list: () => Effect.succeed([]) }),
-  Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
-  Layer.mock(SecretRequests.SecretRequests)({}),
-  Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
-  Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
-  Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
-  Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-  Layer.mock(PeerForwarding.PeerForwarding)({}),
-  Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-  Layer.mock(PeerLinks.PeerLinks)({}),
-  // The box takes moves; it never starts one.
-  Layer.mock(ThreadHandoff.ThreadHandoff)({}),
-);
 
 /** The box: its real tools on a real /mcp, with uploads, on its own repo. */
 const serveBox = (
@@ -262,29 +263,6 @@ const serveBox = (
   descriptor = box,
 ) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const scratchRoot = path.join(stateDir, "scratch");
-    const scratchProjectId = ProjectId.make("project:scratch");
-    const boxProjects =
-      projects.length === 0 ? [projectAt(scratchProjectId, scratchRoot)] : projects;
-    const managedFolders = Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-      namedProjectsRoot: path.join(stateDir, "projects"),
-      scratchRoot: Effect.succeedSome(scratchRoot),
-      settledScratchRoot: Effect.succeedSome(scratchRoot),
-      ensureScratchProject: fs
-        .makeDirectory(scratchRoot, { recursive: true })
-        .pipe(Effect.ignore, Effect.as({ projectId: scratchProjectId })),
-      isScratchProject: (id) => Effect.succeed(id === scratchProjectId),
-      folderForThread: ({ threadId }) =>
-        Effect.gen(function* () {
-          yield* fs.makeDirectory(scratchRoot, { recursive: true }).pipe(Effect.ignore);
-          const folder = path.join(scratchRoot, threadId.replace(/[^a-z0-9]/gi, ""));
-          yield* fs.remove(folder, { recursive: true }).pipe(Effect.ignore);
-          yield* fs.makeDirectory(folder, { recursive: true }).pipe(Effect.ignore);
-          return Option.some(folder);
-        }),
-    });
     const core = yield* Layer.mergeAll(
       ThreadImportService.layer.pipe(
         Layer.provideMerge(layerOrchestration("box", boxRepo, captured)),
@@ -314,24 +292,46 @@ const serveBox = (
         Layer.build,
       ),
     );
+    const layerBoxEnv = Layer.succeed(ServerEnvironment.ServerEnvironment, {
+      getEnvironmentId: Effect.succeed(descriptor.environmentId),
+      getDescriptor: Effect.succeed(descriptor),
+    });
+    const layerBoxPeerLinks = PeerMcpClient.layer.pipe(
+      Layer.provideMerge(PeerLinks.layer),
+      Layer.provide(FetchHttpClient.layer),
+    );
+    const layerBoxSupport = McpToolkitSupport.layerMcpToolkitSupport.pipe(
+      Layer.provideMerge(seedProjects(projects)),
+      Layer.provide(ServerConfig.layerTest(process.cwd(), stateDir)),
+      Layer.provideMerge(layerBoxPeerLinks),
+      Layer.provide(layerBoxEnv),
+      Layer.provide(FetchHttpClient.layer),
+    );
     const tools = Layer.mergeAll(
       McpHttpServer.layerOrchestratorToolkit,
       McpHttpServer.layerProjectRegistration,
       McpHttpServer.layerAttachmentToolkit,
     ).pipe(
       Layer.provide(HandoffImport.layer.pipe(Layer.provide(HandoffGit.layer))),
-      Layer.provide(LaunchNotices.layer),
       Layer.provide(
-        layerProjects(boxProjects, nextPage).pipe(
-          Layer.provideMerge(RepositoryIdentityResolver.layer),
-        ),
+        nextPage === undefined
+          ? Layer.empty
+          : Layer.effect(
+              ProjectService.ProjectService,
+              Effect.map(ProjectService.ProjectService, (real) =>
+                ProjectService.ProjectService.of({
+                  ...real,
+                  listPage: (input) =>
+                    real
+                      .listPage({ ...input, cursor: 0 })
+                      .pipe(
+                        Effect.map((page) => ({ ...page, nextCursor: nextPage(input.cursor) })),
+                      ),
+                }),
+              ),
+            ),
       ),
-      Layer.provide(
-        Layer.mock(GitVcsDriver.GitVcsDriver)({
-          listWorktreePaths: () => Effect.succeed([]),
-        }),
-      ),
-      Layer.provide(Layer.mergeAll(unusedServices, managedFolders)),
+      Layer.provide(layerBoxSupport),
       Layer.provide(layerCore),
       Layer.provide(layerUploads),
       Layer.provide(NodeCrypto.layer),
@@ -464,35 +464,29 @@ const makeLaptop = (
               });
             }),
           ).pipe(Layer.provide(Layer.succeedContext(core)));
+    const layerTaskFolders =
+      taskFolder === undefined
+        ? Layer.empty
+        : Layer.effect(
+            TaskFolders.TaskFolders,
+            Effect.map(TaskFolders.TaskFolders, (real) =>
+              TaskFolders.TaskFolders.of({
+                ...real,
+                find: (target) =>
+                  Effect.succeed(target.startsWith(taskFolder.root) ? taskFolder : null),
+              }),
+            ),
+          );
     const layerHere = ThreadHandoff.layer.pipe(
       Layer.provideMerge(forwarding),
       Layer.provide(handoffGit),
-      Layer.provide(
-        Layer.mock(TaskFolders.TaskFolders)({
-          find: (target) =>
-            Effect.succeed(
-              taskFolder !== undefined && target.startsWith(taskFolder.root) ? taskFolder : null,
-            ),
-        }),
-      ),
-      Layer.provide(
-        layerProjects(laptopProjects).pipe(Layer.provideMerge(RepositoryIdentityResolver.layer)),
-      ),
+      Layer.provide(layerTaskFolders),
+      Layer.provide(McpToolkitSupport.layerMcpToolkitSupport),
+      Layer.provide(seedProjects(laptopProjects)),
       Layer.provide(
         Layer.succeed(ServerEnvironment.ServerEnvironment, {
           getEnvironmentId: Effect.succeed(laptop.environmentId),
           getDescriptor: Effect.succeed(laptop),
-        }),
-      ),
-      Layer.provide(
-        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-          namedProjectsRoot: "/p",
-          isScratchProject: (id) =>
-            Effect.succeed(
-              laptopProjects.some(
-                (project) => project.id === id && project.workspaceRoot.endsWith("/scratch"),
-              ),
-            ),
         }),
       ),
       Layer.provide(Layer.succeedContext(linking)),
@@ -2067,34 +2061,24 @@ it.live(
           .getThreadProjection(threadId)
           .pipe(Effect.map((projection) => projection.thread.handoff?.state ?? null));
         // The agent only asks, with a card in its turn; the user answers it in a client.
-        const toolkit = yield* OrchestratorToolkit.pipe(
-          Effect.provide(McpToolAccess.HandlersLayer.layer(OrchestratorHandlers.layer)),
-        );
-        const askToMove = toolkit
-          .handle("t3_thread_handoff", {
+        const askToMove = a.handoff.propose(
+          {
+            environmentId: laptop.environmentId,
+            requestNamespace: "test",
+            thread: {
+              threadId,
+              providerSessionId: "session",
+              providerInstanceId: modelSelection.instanceId,
+            },
+            client: undefined,
+            capabilities: new Set(["orchestration"]),
+            issuedAt: 0,
+          },
+          {
             environmentId: EnvironmentId.make("unlinked-suggestion"),
             continuationPrompt: "SELF_HANDOFF_CONTINUE: run the e2e suite there.",
-          })
-          .pipe(
-            Stream.unwrap,
-            Stream.runCollect,
-            Effect.map((replies) => replies.at(-1)?.result),
-            Effect.provideService(McpInvocationContext.McpInvocationContext, {
-              environmentId: laptop.environmentId,
-              requestNamespace: "test",
-              thread: {
-                threadId,
-                providerSessionId: "session",
-                providerInstanceId: modelSelection.instanceId,
-              },
-              client: undefined,
-              capabilities: new Set<McpInvocationContext.McpCapability>(["orchestration"]),
-              issuedAt: 0,
-            }),
-            Effect.provide(Layer.mock(OrchestratorMcpService.OrchestratorMcpService)({})),
-            Effect.provideService(ThreadHandoff.ThreadHandoff, a.handoff),
-            Effect.provideService(ThreadManagement.ThreadManagementService, a.threads),
-          );
+          },
+        );
         const cards = a.orchestrator
           .getThreadProjection(threadId)
           .pipe(
@@ -2131,10 +2115,7 @@ it.live(
 
         // Mid-turn, the agent asks to move: nothing moves yet.
         yield* runTurn("turn-1", "Wrap up and move this to the box.");
-        expect(yield* askToMove).toMatchObject({
-          state: "proposed",
-          environmentId: "unlinked-suggestion",
-        });
+        expect(yield* askToMove).toMatchObject({ environmentId: "unlinked-suggestion" });
         expect(yield* handoffState).toBe(null);
         expect((yield* accept).state).toBe("pending");
         expect((yield* cards).map((card) => card.status)).toEqual(["accepted"]);
@@ -2329,11 +2310,8 @@ it.live("uploads handoff bundles through the resolved link's pinned httpClient",
       const layerHere = ThreadHandoff.layer.pipe(
         Layer.provideMerge(PeerForwarding.layer),
         Layer.provide(HandoffGit.layer),
-        Layer.provide(
-          layerProjects([projectAt("project:laptop", laptopRepo)]).pipe(
-            Layer.provideMerge(RepositoryIdentityResolver.layer),
-          ),
-        ),
+        Layer.provide(McpToolkitSupport.layerMcpToolkitSupport),
+        Layer.provide(seedProjects([projectAt("project:laptop", laptopRepo)])),
         Layer.provide(
           Layer.succeed(ServerEnvironment.ServerEnvironment, {
             getEnvironmentId: Effect.succeed(laptop.environmentId),
@@ -2343,16 +2321,9 @@ it.live("uploads handoff bundles through the resolved link's pinned httpClient",
         Layer.provide(Layer.succeed(PeerLinks.PeerLinks, wrappedLinks)),
         Layer.provide(Layer.succeedContext(baseLinking)),
         Layer.provide(Layer.succeedContext(core)),
-        Layer.provide(
-          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-            namedProjectsRoot: "/p",
-            isScratchProject: () => Effect.succeed(false),
-          }),
-        ),
         Layer.provide(VcsProcess.layer),
         Layer.provide(NodeCrypto.layer),
         Layer.provide(FetchHttpClient.layer),
-        Layer.provide(Layer.mock(TaskFolders.TaskFolders)({ find: () => Effect.succeed(null) })),
       );
       const here = yield* Layer.build(layerHere);
       const handoff = Context.get(here, ThreadHandoff.ThreadHandoff);

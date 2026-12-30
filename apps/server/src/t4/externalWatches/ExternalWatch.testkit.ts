@@ -1,6 +1,17 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import {
+  CommandId,
+  EventId,
+  MessageId,
+  ProjectId,
+  type RunId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import * as DateTime from "effect/DateTime";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -31,8 +42,6 @@ import * as ServerSettings from "../../serverSettings.ts";
 import * as BuiltInDrivers from "../../sourceControl/builtInDrivers.ts";
 import * as ActiveWaitBus from "../activeWaits/ActiveWaitBus.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
-import * as ThreadTaskReactor from "../threadTasks/ThreadTaskReactor.ts";
-import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import * as ExternalWatchReactor from "./ExternalWatchReactor.ts";
 import * as ExternalWatchService from "./ExternalWatchService.ts";
 
@@ -162,15 +171,29 @@ export const makeExternalWatchLayer = (options?: {
   );
 };
 
-export const makeExternalWatchWithThreadTasksLayer = (options?: {
-  readonly controller?: FakeWorkflowRunsController;
-  readonly database?: Layer.Layer<T4Sqlite.T4Sqlite>;
-  readonly pullRequests?: Layer.Layer<PullRequestService.PullRequestService>;
-}) => {
-  const serviceLayer = makeExternalWatchLayer(options);
-  const threadTaskReactorLayer = ThreadTaskReactor.layer.pipe(Layer.provideMerge(serviceLayer));
-  return ThreadTaskService.layer.pipe(Layer.provideMerge(threadTaskReactorLayer));
-};
+export const updateRun = Effect.fn("ExternalWatchTest.updateRun")(function* (
+  threadId: ThreadId,
+  runId: RunId,
+  changes: Partial<OrchestrationV2Run>,
+) {
+  const orch = yield* Orchestrator.OrchestratorV2;
+  const run = (yield* orch.getThreadRecords(threadId, ["runs"])).runs.find((r) => r.id === runId)!;
+  const sink = yield* EventSink.EventSinkV2;
+  const seq = yield* orch.getLatestEventSequence();
+  yield* sink.write({
+    events: [
+      {
+        id: EventId.make("test-run-update:" + seq),
+        type: "run.updated",
+        threadId,
+        runId,
+        providerInstanceId: instanceId,
+        occurredAt: yield* DateTime.now,
+        payload: { ...run, ...changes },
+      },
+    ],
+  });
+});
 
 export const createThread = Effect.fn("ExternalWatchTest.createThread")(function* (
   title: string,

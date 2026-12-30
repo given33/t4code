@@ -303,6 +303,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 - **Surfaces**: Server, `packages/provider-acp`
 - **Protected Paths**:
   - `packages/provider-acp/src/server/adapter.ts`
+  - `packages/provider-acp/src/server/t4/`
+  - `apps/server/src/provider/acp/t4/`
   - `apps/server/src/provider/acp/AntigravityTurnOutcome.ts`
   - `apps/server/src/provider/Drivers/AntigravitySkills.ts`
   - `apps/server/src/provider/AntigravityProvider.ts`
@@ -475,31 +477,11 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - The `Auto-refresh interval` selector in `ProviderSettingsForm` is shown only when `usageProbeMode === "auto"` (via `visibleWhen`) and preserves ascending option order with `defaultValue: "60"`.
   - Automatic failure backoff in `antigravityCliUsage.ts` never retries faster than the user's configured `usageProbeIntervalMinutes`.
 
-### 21. Cross-Thread Automated Handoff & Wakeup (`T4 Thread Tasks`)
+#### Retired Lock 21 - Local Peer-Thread Dispatch (`T4 Thread Tasks`)
 
-<!-- t4-lock: t4-thread-tasks -->
+Removed per user decision in favor of upstream native `delegate_task` and `t3_thread_send`. Only `apps/server/src/t4/wakes/WakeCancellation.ts` remains, shared by Lock #22 (`t4-external-watches`).
 
-- **Status**: `Locked`
-- **Surfaces**: Contracts, Server, MCP Tools, Orchestration V2, Provider Instructions, Evals, Web/Desktop, Mobile
-- **Protected Paths**:
-  - `packages/contracts/src/t4/threadTask.ts`
-  - `packages/contracts/src/t4/threadTaskNotice.ts`
-  - `packages/client-runtime/src/t4/threadTaskNotice.ts`
-  - `packages/client-runtime/src/work-log/threadFeed.ts`
-  - `apps/web/src/session-logic.ts`
-  - `apps/mobile/src/features/threads/thread-work-log.tsx`
-  - `apps/server/src/t4/threadTasks/`
-  - `apps/server/src/t4/wakes/`
-  - `apps/server/src/t4/mcp/ThreadTaskToolkit.ts`
-- **Non-Negotiable Invariants**:
-  - Show localized round outcomes on every client, including older system notices. A redirected round is a neutral update. New notices link to the target thread. Keep task IDs in the machine payload and never attribute output from the replacement request to the original round.
-  - Isolated local peer-thread handoff toolkit (`t4_thread_dispatch`, `t4_thread_unwatch`, `t4_thread_watch_list`) using `McpToolAccess.writesThreads` + `callerLinkOrigin` local refusal + `isListedThreadLineage && !isDelegatedAppThread` on both caller and target (zero changes to upstream `t3_thread_send` wire contracts and zero remote-forwarding bypass risk).
-  - Durable reserve-before-dispatch in `T4Sqlite` migration `003_ThreadTasks` (`t4_thread_tasks`, per-round `t4_thread_task_rounds` with `(subscriber_thread_id, request_key)` idempotency, request fingerprint & 3-consecutive-failure circuit breaker, `t4_thread_task_wakes` frozen-payload outbox, and `t4_thread_causal_budget` tracking both outbound sends & inbound wakes across hops with `MAX_CHAIN_DEPTH = 5` and active dependency graph cycle check).
-  - Event-driven `ThreadTaskReactor` with O(1) in-memory active watch routing, strict per-run attribution (explicit `queue` mode, `redirected` detection, `latestRestartContinuation` + `awaitRestartContinuation`, delayed `run.output-submitted` with `>8KB` `outputOmitted`), owned live runtime-request & `queue_held` blocking wakes, and post-commit non-blocking `ThreadStopObserver` (exported via `Orchestrator.layer` `provideMerge`) covering both `thread.stop` and `run.interrupt({ holdQueue: true })` with lock-free stop fencing & `NotificationAdmission`.
-  - Wake delivery status records what happened (shared with #22 via `t4/wakes/WakeCancellation.ts`): withdrawing a `pending` wake voids it at once; a `committed` wake is invalidated at once but stays `committed` with a durable `cancel_queued` / `interrupt_raced` marker until the drain settles it—cancelling a queued run or interrupting an `interrupt_raced` started run records `voided`, while an already-executed run (or an accepted non-raced delivery whose run is gone) stays `committed` with `error_reason='executed'` so subsequent cancels, polls, and rounds skip it. Cancel, supersede, the next round, and cold start all drain.
-  - Preserves Locked #7 (`agentMessageSenderNote: "off"`) and Locked #17 (`CommandStallWatchdog`) untouched.
-
-### 22. Bot-Extensible External Watch Kernel & Zero-Token CI Run Watch (`T4 External Watches`)
+### 22. External Watch Kernel & Zero-Token CI Run Watch (`T4 External Watches`)
 
 <!-- t4-lock: t4-external-watches -->
 
@@ -509,14 +491,15 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `packages/contracts/src/t4/externalWatch.ts`
   - `packages/source-control-github/src/server/gitHubWorkflowRuns.ts`
   - `apps/server/src/t4/externalWatches/`
+  - `apps/server/src/t4/wakes/WakeCancellation.ts`
   - `apps/server/src/t4/mcp/ExternalWatchToolkit.ts`
 - **Non-Negotiable Invariants**:
-  - Zero-token server-side external watch kernel in `T4Sqlite` migration `004_ExternalWatches` (`t4_external_watches`, `t4_external_watch_wakes` with foreign-key cascade and 7-day retention pruning) exposed via local-only MCP tools `t4_ci_watch`, `t4_ci_unwatch`, and `t4_ci_watch_list` (`McpToolAccess.actsAsCaller` / `readsAsCaller`, rejecting subagent, linked, non-live, and read-only callers).
+  - Zero-token server-side external watch kernel in `T4Sqlite` migration `004_ExternalWatches` (`t4_external_watches`, `t4_external_watch_wakes` with foreign-key cascade, `idx_t4_external_watch_wakes_pending_subscriber`, and 7-day retention pruning) exposed via local-only MCP tools `t4_ci_watch`, `t4_ci_unwatch`, and `t4_ci_watch_list` (`McpToolAccess.actsAsCaller` / `readsAsCaller`, rejecting subagent, linked, non-live, and read-only callers).
   - Reuses the single shared `GitHubRest` quota reserve via `SourceControlDrivers` (`packages/source-control-github/src/server/driver.ts`), conditional `If-None-Match` HTTP 304 polling, and `PullRequestService.addressedProject` default repository resolution.
   - Strict failure and security policy: `rate-limited` (including local 10% reserve pauses) and transport/5xx errors are uncounted with backoff, while auth/404/forbidden/missing-tool failures transition to `unreadable` after 3 consecutive errors; workflow discovery enforces `headRepositoryFullName` matching (blocking fork PR hijacking) and excludes stale pre-registration completed runs when `headSha` is absent.
   - Approval-waiting wakes fire at most once per `(runId, runAttempt)` and, unless their run already executed, are voided/cancelled when terminal completes; TTL expiry performs one final non-ETag read; `thread.stop`, `run.interrupt({ holdQueue: true })`, `thread.archived`, and `thread.deleted` cancel active watches with lock-free Stop fencing and cold-start Stop recovery.
   - Active watches keep the 15s poll / 10m rehydrate cadence; with no active watch, pending wake, or due daily pruning, the background loop emits no trace spans, resumes the 15s cadence immediately on new work, and runs an untraced 2-minute database check to catch work or undrained markers the in-memory sets missed.
-  - Interoperates cleanly with Phase 1 (`ThreadTaskReactor` checks `ExternalWatchReactor.hasActiveWatch` for `targetStillWaiting`, CI wakes never write `t4_thread_causal_budget` or reset Phase 1 `chainDepth`) and preserves Locked #7 (`agentMessageSenderNote: "off"`) and Locked #17 (`CommandStallWatchdog`).
+  - Wake delivery status records what happened via `t4/wakes/WakeCancellation.ts`: withdrawing a `pending` wake voids it at once; a `committed` wake stays `committed` with a durable `cancel_queued` / `interrupt_raced` marker until the drain settles it. Preserves Locked #7 (`agentMessageSenderNote: "off"`) and Locked #17 (`CommandStallWatchdog`).
 
 ### 23. Cross-Surface Active Waits & One-Click Unwatch (`T4 Active Waits`)
 
@@ -536,8 +519,8 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/features/threads/ActiveWaitsRowPill.tsx`
   - `apps/web/src/components/sidebar/t4/SidebarThreadActiveWaitBadge.tsx`
 - **Non-Negotiable Invariants**:
-  - One read-only projection of Phase 1 peer-thread tasks (Locked #21) and Phase 2 CI watches (Locked #22) streamed over `t4.activeWaits.subscribe` (snapshot, then per-subscriber-thread `thread_updated` deltas) and gated by the optional `capabilities.activeWaits` flag, so older servers show nothing instead of erroring. `t4.activeWaits.unwatch` (single wait or `all`) requires `AuthOrchestrationOperateScope` in `CLIENT_GUARDED_RPC_SCOPES`, and clients hide Unwatch without it.
-  - The locked Phase 1/2 services and reactors gain only additive `ActiveWaitBus.notify` calls after each committed state change, with no behavior change. Unwatch reuses their existing cancel paths, so stop fencing, wake outboxes and causal budgets stay untouched.
+  - One read-only projection of CI watches (`ci_run`, Locked #22) streamed over `t4.activeWaits.subscribe` (snapshot, then per-subscriber-thread `thread_updated` deltas) and gated by the optional `capabilities.activeWaits` flag, so older servers show nothing instead of erroring. `t4.activeWaits.unwatch` (single wait or `all`) requires `AuthOrchestrationOperateScope` in `CLIENT_GUARDED_RPC_SCOPES`, and clients hide Unwatch without it.
+  - Locked #22 services and reactors gain only additive `ActiveWaitBus.notify` calls after each committed state change, with no behavior change. Unwatch reuses their existing cancel paths, so stop fencing and wake outboxes stay untouched.
   - Per-thread derived atoms keep array identity for unchanged threads. Mobile list rows subscribe to their own primitive badge key (`threadActiveWaitsBadgeKeyAtom`) in a separate pill component and never pass the wait map through list data or `extraData`. The UI uses only static icons, with no continuous animation.
   - Unwatch all always asks for confirmation (web AlertDialog, mobile `Dialog.confirm`); mobile also confirms a single Unwatch. Failures are reported (web toast, mobile alert).
 
@@ -792,7 +775,7 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
   - `apps/mobile/src/features/home/t4/useNeedsDecisionFilter.ts`
 - **Non-Negotiable Invariants**:
   - `ThreadSettlementService` and `StorageCleanup` both query `ActiveWaitService.hasActiveWait` (fail-closed) so threads with active T4 peer-thread or CI waits are never auto-settled or stripped of their worktrees while waiting.
-  - `t4.lifecycle.inspectKill` (`AuthOrchestrationReadScope`) and `t4.lifecycle.safeKill` (`AuthOrchestrationOperateScope`, plus server-enforced `AuthSourceControlWriteScope` when removing worktrees), gated by `capabilities.threadSafeKill`, inspect dirty files, unmerged commits (`merge-base --is-ancestor`), detached HEAD, paused git operations, unpushed submodules, shared worktrees, project root checkouts, open terminals, live provider sessions, and active waits/dispatched peer targets, then execute atomic `Stop → drain active waits (+ optional interruptDispatchedTargets) → archive/delete → linked worktree removal` under `withWorkspaceLease` with server-side `confirmation_required` enforcement.
+  - `t4.lifecycle.inspectKill` (`AuthOrchestrationReadScope`) and `t4.lifecycle.safeKill` (`AuthOrchestrationOperateScope`, plus server-enforced `AuthSourceControlWriteScope` when removing worktrees), gated by `capabilities.threadSafeKill`, inspect dirty files, unmerged commits (`merge-base --is-ancestor`), detached HEAD, paused git operations, unpushed submodules, shared worktrees, project root checkouts, open terminals, live provider sessions, and active CI waits, then execute atomic `Stop → drain active waits → archive/delete → linked worktree removal` under `withWorkspaceLease` with server-side `confirmation_required` enforcement.
   - Web/Desktop `/board` (`TaskBoardPage.tsx`, preserving all Lock #3 invariants) surfaces waiting-age badges on `attention` cards and a hover Safe Kill button opening `SafeKillDialog`; `useThreadActions.deleteThread` upgrades worktree deletion to `inspectKill` + `safeKill` when `capabilities.threadSafeKill === true`.
   - Mobile (`ThreadListFilters.tsx` + `HomeScreen.tsx`, preserving Lock #5 bottom 5-tab dock untouched) adds a `Needs decision` Liquid Glass filter pill (with count badge and Reset `×` support), and `useThreadListActions.confirmDeleteThread` inspects and runs atomic `safeKill` for worktree-backed threads so deleting from Mobile cleanly removes linked worktrees instead of orphaning them.
 
@@ -964,113 +947,24 @@ Each entry uses `<!-- t4-lock: <id> -->` and explicit path prefixes/files so `sc
 
 ---
 
-### 49. Multi-Remote Cross-Environment Repository Matching & Company `RealmGate` Isolation
+### 49. Multi-Remote Cross-Environment Repository Matching
 
 <!-- t4-lock: realm-gate-and-repo-set-matching -->
 
 - **Status**: `Locked`
-- **Surfaces**: Contracts, Server (`project`, `peer`, `scheduledTasks`, `t4/realm`), Web/Desktop, Mobile
+- **Surfaces**: Contracts (`environment.ts`), Shared (`repositoryProjects.ts`), Server (`project/RepositoryIdentityResolver.ts`, `peer`), Web/Desktop, Mobile
 - **Protected Paths**:
-  - `packages/contracts/src/t4/realm.ts`
-  - `apps/server/src/t4/realm/RealmGate.ts`
-  - `apps/server/src/t4/realm/RealmGate.test.ts`
+  - `packages/shared/src/repositoryProjects.ts`
+  - `apps/server/src/project/RepositoryIdentityResolver.ts`
 - **Non-Negotiable Invariants**:
   - `RepositoryIdentityResolver` populates optional `RepositoryIdentity.remoteKeys` for any extra configured non-local fetch remotes beyond `canonicalKey` and `origin`, and `matchProjectsByRepositoryIdentity` (shared across `RemoteDelegation`, `ThreadHandoff`, Web `useHandoffProject`, Mobile `useHandoffProject`, and Mobile `pullRequestEnvironmentFallback` via `repositoryIdentityKeysOf`) matches exact `repositoryGroupingKeyOf` first (preventing false ambiguity when a machine hosts both an upstream repo and its fork) before falling back to full remote-key set intersection across custom or renamed remotes.
-  - `RealmGate` scans `[project.workspaceRoot, ...project.trackedFolders]` fail-closed so multi-repo umbrella folders containing any company git host (configured via `T4_COMPANY_GIT_HOSTS`, with explicit personal overrides via `T4_PERSONAL_GIT_HOSTS`; unknown non-public domains fail closed to `"company"` while private/local hosts stay separated) classify as `"company"`. Company-realm projects strip public Relay `webhook.url` exposure and reject Relay-forwarded webhook deliveries (`blocked_by_policy`), restrict outbound peer resolution (`PeerLinks.resolve({ directOnly: true })`) strictly to pinned-TLS direct Tailscale / RFC 1918 LAN / loopback routes (excluding relays), filter company entries out of relay `t3_project_list` / `t3_thread_search` / `listThreads`, and refuse cross-machine cloning, remote delegation, or thread handoffs into scratch or non-company destination projects.
+  - `RealmGate` (`apps/server/src/t4/realm/`, `packages/contracts/src/t4/realm.ts`, `T4_COMPANY_GIT_HOSTS`) was removed per user decision; cross-environment delegation and handoff follow upstream policy.
 
 ---
 
-### 50. Zero-Hook Proactive Bots Kernel & Cross-Device Decision Inbox (`006_ProactiveBots`)
+#### Retired Lock 50 - Proactive Bots Kernel (`006_ProactiveBots`)
 
-<!-- t4-lock: proactive-bots-kernel -->
-
-- **Status**: `Locked`
-- **Surfaces**: Contracts (`t4/bot`, `t4/rpc`), Client Runtime (`t4/proactiveBots`), Provider Core (`orchestrationInstructions`), Server (`t4/bots`, `t4/mcp/BotToolkit`, `t4/persistence/T4Sqlite`, `mcp/McpToolAccess`, `orchestration-v2/ProviderTurnStartService`, `scheduledTasks/ScheduledTaskService`, `t4/ws/T4WsRpc`), Web/Desktop (`state/proactiveBots`, `components/t4/bots`, `ChatHeader`, `ChatView`, `TaskBoardPage`, `DesktopTrayCoordinator`), Mobile (`state/proactiveBots`, `features/threads/t4`, `HomeScreen`, `ThreadDetailScreen`, `ThreadRouteScreen`)
-- **Protected Paths**:
-  - `packages/provider-core/src/server/t4/botReporting.ts`
-  - `apps/server/src/t4/bots/botQuietWake.ts`
-  - `evals/mcp-tool-use/cases/t4-bot-reporting.ndjson`
-  - `packages/contracts/src/t4/bot.ts`
-  - `packages/shared/src/t4/botMentions.ts`
-  - `packages/shared/src/t4/botMentions.test.ts`
-  - `packages/client-runtime/src/t4/botAvatar.ts`
-  - `packages/client-runtime/src/t4/botAvatar.test.ts`
-  - `packages/client-runtime/src/t4/proactiveBotPlaybooks.ts`
-  - `packages/client-runtime/src/t4/proactiveBots.ts`
-  - `packages/client-runtime/src/t4/proactiveBots.test.ts`
-  - `apps/server/src/t4/bots/BotBus.ts`
-  - `apps/server/src/t4/bots/BotFollowUps.ts`
-  - `apps/server/src/t4/bots/BotInboxDelivery.ts`
-  - `apps/server/src/t4/bots/BotReceivedTasks.ts`
-  - `apps/server/src/t4/bots/BotSentinelReactor.ts`
-  - `apps/server/src/t4/bots/BotService.ts`
-  - `apps/server/src/t4/bots/BotService.test.ts`
-  - `apps/server/src/t4/bots/botAsk.ts`
-  - `apps/server/src/t4/bots/botConsultation.ts`
-  - `apps/server/src/t4/bots/BotTurnHooks.ts`
-  - `apps/server/src/t4/bots/UntrustedIngressGuard.ts`
-  - `apps/server/src/t4/mcp/BotToolkit.ts`
-  - `apps/web/src/state/proactiveBots.ts`
-  - `apps/web/src/components/t4/bots/BotAvatarBadge.tsx`
-  - `apps/web/src/components/t4/bots/BotAvatarRichContent.tsx`
-  - `apps/web/src/components/t4/bots/BotAvatarPicker.tsx`
-  - `apps/web/src/components/t4/bots/botSheetStore.ts`
-  - `apps/web/src/components/t4/bots/BotDutySheet.tsx`
-  - `apps/web/src/components/t4/bots/BotInboxCard.tsx`
-  - `apps/web/src/components/t4/bots/BotHome.tsx`
-  - `apps/web/src/components/t4/bots/BotOperations.tsx`
-  - `apps/web/src/components/t4/bots/BotActivityCard.tsx`
-  - `apps/web/src/components/sidebar/t4/SidebarBotRow.tsx`
-  - `apps/web/src/components/sidebar/t4/sidebarNavigation.tsx`
-  - `apps/web/src/components/sidebar/t4/SidebarBotsRosterView.tsx`
-  - `apps/web/src/components/sidebar/SidebarProjectScopeMenu.tsx`
-  - `apps/web/src/components/ThreadContextChip.tsx`
-  - `apps/web/src/components/chat/ThreadNameLink.tsx`
-  - `apps/web/src/components/usage/t4/BotDailyReport.tsx`
-  - `apps/mobile/src/features/usage/t4/BotDailyReport.tsx`
-  - `apps/mobile/src/state/proactiveBots.ts`
-  - `apps/mobile/src/state/entities.ts`
-  - `apps/mobile/src/lib/botAvatar.ts`
-  - `apps/mobile/src/lib/enrichedLinkPresentation.ts`
-  - `apps/mobile/src/native/ProjectChipIconImages.tsx`
-  - `apps/mobile/src/persistence/botRoster.ts`
-  - `apps/mobile/src/features/home/useChatThreads.ts`
-  - `apps/mobile/src/features/threads/thread-title-rename.ts`
-  - `apps/mobile/src/features/home/HomeRouteScreen.tsx`
-  - `apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx`
-  - `apps/mobile/src/features/bots/BotsScreen.tsx`
-  - `apps/mobile/src/features/bots/MobileBotAvatar.tsx`
-  - `apps/mobile/src/features/threads/t4/BotDutySheet.tsx`
-  - `apps/mobile/src/features/threads/t4/BotInboxCard.tsx`
-  - `apps/mobile/src/features/threads/t4/BotHome.tsx`
-  - `apps/mobile/src/features/threads/t4/BotOperations.tsx`
-  - `apps/mobile/src/features/threads/t4/BotActivityCard.tsx`
-  - `apps/mobile/src/features/threads/t4/useThreadDetailBotFeed.tsx`
-  - `apps/mobile/src/features/threads/t4/t4ThreadHeader.tsx`
-- **Non-Negotiable Invariants**:
-  - Resolve Bot mentions and links by environment and root thread ID. Use the specialist's configured avatar in the composer, sent messages and replies. A known Bot awaiting its profile keeps a neutral icon. Other threads retain their project icons.
-  - Show the avatar dot only while the Bot is working, including an incoming isolated task even when a separate decision is pending. Keep the decision count and alert priority. A queued task or a task waiting on another thread shows as waiting on both the task card and the receiving Bot.
-  - Show incoming isolated assignments in the receiving Bot’s main chat on web, desktop and mobile. Read the latest 40 requests per Bot from its task threads on demand, including follow-up rounds. Show the sender, task preview, time and run state, and open the original task locally. Keep private context, consultations and direct chat messages out of this feed. Never post a second prompt or wake the Bot for a receipt.
-  - Health checks follow scheduled work, delegated runs, and dated commitments across the Bot’s assigned projects within its realm. Detect 15 minutes of stalled progress or backlog and three distinct failures. Waiting on a person exempts that run alone. Never resume held work, stop the original job, or replay it. Track skipped slots separately from the last execution result. Report each missed fixed slot once.
-  - Observe mode posts a local digest. Autonomous mode may recheck an ongoing problem once after 15 minutes. After 30 minutes, unresolved work reaches the local inbox even when the coordinator is busy. A manual stop applies to the interrupted work. Honor wake quotas and reconcile T3 command receipts before retrying a rejected notification.
-  - Renaming a Bot from its chat updates the Bot profile and preserves the underlying thread, its title, history, and the Bot handle. When the Bots tab is available, exclude its roots from ordinary chat lists and count them as already loaded. Web remembers only scoped root IDs within the tab. Attribute isolated tasks and descendants to the receiving parent in the same environment and show outgoing waits separately.
-  - Mobile caches only roster contact fields per environment. Cached rows are read-only. Keep the live list stable on short reconnects. Replace it on the first authoritative snapshot, including an empty one. Discard cached contacts on access loss, environment disablement, or cache clear.
-  - Zero host/repo hook pollution: never mutate `~/.claude/*`, `~/.codex/*`, `.git/hooks`, or business repo roots. All Bot memory, sentinel probes, dynamic alarms, inbox cards, and silent check footprints persist in `T4Sqlite` migrations `006_ProactiveBots`, `007_BotQuietChecks`, `008_BotAvatarSpec`, `009_BotSlugs`, `010_BotInboxResumeThread`, `011_BotInboxTaskOwnership`, and `012_BotDutyTimers` (`t4_bots`, `t4_bot_sentinels`, `t4_bot_inbox` including `resume_thread_id`, `origin_run_id`, `thread_task_id`, `thread_task_round`, and crash-safe `resume_status`, `t4_thread_task_rounds.output_schema_json`, `t4_bot_quiet_checks`), including unique `@slug` handles (`idx_t4_bots_slug`, deterministically backfilled, stable across renames, and editable in both Web and Mobile Bot Profile tabs), avatar identity (`avatar_text`, `avatar_color`, `avatar_spec` supporting all 8 `@winkfold/avatars@2.6.1` static SVG packs plus classic Monogram mode via `packages/client-runtime/src/t4/botAvatar.ts` with `#RRGGBB` color validation, Bloom grain-filter stripping, and `<use>` inlining for `react-native-svg` parity, and `role_subtitle`), `0 / 1 / N` governed repositories (`assigned_project_ids_json`, enforcing `RealmGate` same-realm isolation so company-isolated repositories cannot be mixed with personal repositories on the same Bot), and co-governed peer devices (`peer_environment_ids_json` + automatic same-repo `canonicalKey` cross-device linkage without dual-brain cron duplication). `t4_bot_list` exposes a compact `RealmGate`-filtered directory across this machine and reachable linked environments (never returning full Charter/PinBoard history). `t4_bot_consult` spawns an ephemeral `subagent` thread under the target Bot tagged `t4:bot-consult` (excluded from `collectBotDispatchedTasks` and parent badge rollups; `parentSubagent` and `tags` are stripped from client `thread.create` commands), enforcing a three-layer read-only fence: (1) `RuntimePolicyV2` and `ProviderTurnStartService` pin `runtimeMode: "approval-required"`, `interactionMode: "default"`, `approvalPolicy: "never"`, and `sandboxPolicy: { type: "readOnly" }` while injecting the target Bot's Charter/PinBoard snapshot and `<t4_bot_consult_guard>` without updating `t4_bots.delivered_*`; (2) `UntrustedIngressGuard.isReadOnlyConsultCaller`, `McpToolAccess`, and `PeerForwarding` deny mutations, thread starts, cross-machine forwarding, and recursive consults (allowing `t3_submit_output` and `t4_bot_list`); (3) the call races completion against pending `runtimeRequests` and a capped 45-second deadline (passing `untilOutput: true` when `outputSchema` is set), hard-stopping and settling the consultation thread on failure, timeout, approval request, or caller interrupt with logged cleanup failures. `t4_bot_ask` delegates stateful work locally via `ThreadTaskService.dispatchBotTask` (reusing `ThreadTaskReactor` zero-polling wakes, cycle/circuit-breaker checks, and `chain_depth <= 5`) and across linked environments via `PeerForwarding` + `RemoteDelegation.trackExternalTask` (with `sharedThread` run-scoped cancel safety and `expectsOutput` / open-inbox hold propagation through `BotTurnHooks` and `ThreadManagementService.waitForThread`), defaulting to `delivery: "isolated_task"` subthreads tagged `t4:bot-task` under the target Bot (appearing in its existing dispatched tasks drawer with clamped `min(caller, target)` modes and per-session in-memory `<t4_bot_duty>` injection without polluting `t4_bots.delivered_*` or the Bot's 1v1 chat). On `t4:bot-task` and shared `bot_thread` runs, `t4_bot_submit_inbox` records exact `(origin_run_id, thread_task_id, thread_task_round)` ownership, scopes `dedupeKey` per task round, and stores `resume_thread_id` so `ThreadTaskReactor` holds caller completion while a Decision/Question card is open or `resume_status = 'pending'`, settles cleanly on `wakeBot: false` or expiry, and `respondInbox` resumes with the exact round's `output_schema_json` (re-binding only that single round under lock via `dispatching` CAS and recovering pending resumes on `BotSentinelReactor.sweep`). Local task threads may update the owning Bot's PinBoard via `t4_bot_pin_update` and read its `t4_bot_sentinel_status`. Only the root Bot thread may change sentinel cursors, call `t4_bot_set_alarm` or use `t4_bot_no_update`; `delivery: "bot_thread"` enforces caller mode limits and requires a `full-access` link across machines. Quiet-wake folding enforces identical disqualifiers across `BotService.recordNoUpdateAsBot`, `ProjectionStore` (TS and SQL), and `foldQuietBotTimelineEntries` (`error`, failed `command_execution`, `t4_bot_submit_inbox`, `delegate_task`, `t4_bot_ask`, `t4_thread_dispatch`).
-  - The lead reports verified outcomes in the user's language and preserves risks, uncertainties and decisions. A status question gets a direct answer. Isolated tasks and consultations always answer their caller. Task receipts do not justify polling alarms or a running commentary. Refresh cached duty instructions once on upgrade without editing user Charters, PinBoards or history. `prepareBotTurn` emits a lightweight `<t4_bot_task_return>` wake hint on already-delivered automated task returns (keeping subsequent user turns at 0 bytes), `setAlarmAsBot` returns an anti-polling note while active delegated/peer/CI tasks exist, starter Playbooks avoid routine digests and polling alarms, and `t4_bot_no_update` returns a stop-silently `next` cue.
-  - A successful peer or delegated return can fold only with an explicit quiet acknowledgement and no visible reply tool, tolerating pre/post-tool harness narration once `t4_bot_no_update` succeeds (matching scheduled checks on both live and cold shells). Verify the originating server message and projected outcome. Leave unacknowledged task returns, questions, failures, steers, new dispatches and decisions visible. Preserve the previous unread result across quiet runs, including on restart. Keep folded entries recoverable on every client, recognize queued `message:t4-bot-wake:` / `message%3At4-bot-wake%3A` notifications past the 50-row `quietChecks` cap, and localize missing `sentinelKey` labels to `Task`.
-  - Both Web/Desktop and Mobile display a single-line `BotActiveWorkBar` above the composer while background subagents/delegates are active (deduplicating local `peer_thread` active waits), opening single targets directly or routing multiple tasks and active header clicks to the `Tasks` tab.
-  - Prefix-cache-friendly `<t4_bot_duty>` injection (`BotTurnHooks` + `ProviderTurnStartService` + `formatT4BotDutyInstructions` / `formatT4BotUntrustedTurnGuard`) delivers `Charter` (`<=2KB`, user-only), `<bot_scope>` (`0` global / `1..N` governed workspace paths + co-governed `peer_environments`), and `PinBoard` (`<=3KB`, Bot CAS `t4_bot_pin_update` + 10-entry Undo history) inline only on a fresh provider session, post-compaction turn (`isCompactionTurn` / `compaction` turn item), or revision bump—keeping subsequent turns 0-byte overhead (or a slim `<untrusted_ingress_guard>` on repeated external wakes) and preserving ordinary non-Bot system prompts untouched.
-  - Zero-token `BotSentinelReactor` probes (`cwd` defaulting to `os.homedir()` for global stewards, with `interval * 2^min(failures,5)` failure backoff and reversible `archived_paused` pause/resume across `thread.archived` / `thread.unarchived`) and `ScheduledTaskService` gate heartbeats update `last_checked_at` without waking any model when fingerprints match (`SILENT:<state>` or unchanged `WAKE:<bucket>`), escalate probe errors only after 3 consecutive failures, overwrite named `t4_bot_set_alarm` entries in place (`UNIQUE(bot_thread_id, kind, sentinel_key)`), require `AuthTerminalOperateScope` when configuring shell `gateCommand`s, and defer wakes when `max_wakes_per_hour` is saturated. When an automated sentinel or alarm wake runs a model check that finds only benign noise (rejected on direct user turns), `t4_bot_no_update` records a capped 50-entry silent check footprint in `t4_bot_quiet_checks` (`UNIQUE(bot_thread_id, run_id)`), marks the run `latestRunQuiet = true` in both SQL and memory `ProjectionStore` via exact `$.toolName` matching (suppressing unread badges, chimes, and push notifications unless the user steered mid-run, while `BotTurnHooks.isOnDutyBot` protects enabled Bots from `ThreadSettlementService` auto-settlement), and folds verified quiet wake runs out of Web and Mobile 1v1 chat timelines (`foldQuietBotTimelineEntries`) with clickable inline seam dividers and reversible HUD toggles. Built-in starter Playbooks stay strictly universal (`custom-specialist` default blank, `repo-maintainer`, `inbox-ops-assistant`, and `monitor-alert-sentinel`), with zero hardcoded personal business logic or private probe paths.
-  - Decision cards above the composer and their receipts must fully cover underlying messages and controls. Group the round avatar and name in one pill, with status and pagination outside it. Show one collapsible, pageable request per chat, keep drafts separate, require an explicit choice and confirmation, and only send a visible note. Copy just the request and options. Acknowledging push retries is independent of answering.
-  - `t4_bot_submit_inbox` requires confirmed push/client delivery receipts (`pending` -> `delivered` | `failed_retrying` with exponential backoff and `RealmGate` company title/detail redaction across all governed projects) and `respondInbox` enforces TOCTOU `snapshotFingerprint` drift protection (`requiresDriftConfirmation: true` until the user explicitly confirms `acknowledgeDrift: true`).
-  - `UntrustedIngressGuard` fail-closes external webhook and `untrusted_external` sentinel/alarm wakes (preserving `trustLevel: "untrusted_external"` on alarms scheduled during untrusted wakes and pinning subagent taint strictly along `relationshipToParent === "subagent"` `subagent_spawn` parent runs without affecting forks or side chats), clamping `runtimeMode` to `"approval-required"` and blocking persistent `PinBoard`/cursor poisoning, peer-thread dispatches, environment writes, and external forge mutations at `McpToolAccess` while keeping `t4_bot_submit_inbox` Decision Cards, `t4_bot_set_alarm` (with inherited untrusted taint), and `t4_bot_no_update` open.
-  - The host persists timed pauses and deferred decisions, restores due work after restart, and clears obsolete timers on manual changes. Deferred decisions remain open holds without badges or delivery until due. Resolve decision receipts from the exact resume message and run in the target session. Retry and follow-up actions preserve the target draft and wait for explicit send.
-  - Run a saved gate once only with both orchestration and terminal permissions and a matching sentinel revision. Execute the command without changing the production cursor, schedule, wake budget or daily counters. Keep the Bot daily report off the roster. Usage links to it only for Bots hosted on selected environments. Keep current workload separate from daily history and provider consumption. Recover interrupted reads without replaying mutations.
-  - The single-row desktop and web Bot dock keeps 36px avatars and centered 10px labels in fixed-width slots. Optional short names are saved in T4 migration `014_BotShortNames` and appear only in narrow compact slots (such as the 48px desktop Bot dock, while full-width Mobile/iPad roster rows display full `bot.name` and keep `shortName` searchable). Clearing a short name restores the full name. Keep full names, thread titles and dispatch handles independent. Only hosts advertising `botShortNames` offer the field.
-  - Bot avatars (`T4BotAvatar`, decoded forward-compatibly via `ReceivedT4BotAvatar`) support Winkfold packs, Monogram, live project-linked avatars (`kind: "project"`, following the project's `ProjectFavicon` with monogram fallback), and shared `ProjectIconOverride` icons (`kind: "icon"`), gated on write by `botRichAvatars`. Following upstream's project-icon pattern (`ProjectSettingsPanel` vs read-only `SettingsProjectOverviewRouteScreen`), Web/Desktop `BotAvatarPicker` provides full editing (Avatars / Project / upstream `ProjectIconPicker`), while both Web and Mobile render all avatar kinds as unified rounded rectangles (no `rounded-full` overrides, including `BotInboxCard` pills and inline composer/markdown chips via `renderBotWinkfoldSvg({ rounded: true })` squircle clip + native iOS/Android composer chip icon corner-radius clipping) sized to align optically with adjacent text edges across every surface (Mobile `MobileBotHeader` `28×28` `sm` alongside two-line `text-sm` + `text-2xs`, two-line list/card/drawer/`@` mention rows `32×32` `row`, single-line folder/mention rows `20×20` `xs`, inline pills `16×16` `inline`; Web `BotDutySheet` header `36×36` `lg`, `BotAvatarPicker` header and `BotActivityCard` rows `32×32` `md`), and mixed session list rows (`ThreadListRow` renders Bot roots with a leading `32×32` `MobileBotAvatar`, shared active/idle title brightness, and a calm neutral `Bot` pill when the dedicated `Bots` tab is hidden) without overwriting existing avatars on profile edits.
-  - Older hosts can omit Bot handles on creation and subscription. Keep those Bots available in lists and chats, without offering handle editing or handle-based mentions.
-  - Bot chat home uses existing environment-scoped tasks, quiet checks and sentinels. New Bot chats show duties, recent work and the next eligible check or reminder. The first page of a conversation keeps a compact summary in the scrollable history. Rows open the corresponding tab on that Bot, leaving the composer and decision cards in place. Ordinary chats and loading states keep their own placeholders.
-  - Specialist UI and `@Bot` dispatch parity. Desktop/Web offers New Bot below Add project in the project filter menu for supported hosts with creation permission. The compose button still starts a thread. The horizontally scrolling avatar row below the device filter appears only when Bots are visible. It shares search, project and environment scope, and orders decisions ahead of working, on-duty and paused Bots. `⌘⇧B` focuses the row. Bot roots stay out of the project tree even when paused. Isolated tasks retain their own threads. On Mobile, `NAVIGATION_TAB_ORDER` places a dedicated `Bots` tab (`BotsScreen`) immediately right of `Chats` (`Chats / Bots / PRs / Usage`), auto-hidden when 0 bots exist (`mobileBotRootsAtom.size === 0` while not on the `bots` tab, with `Auto-hidden (no bots)` status in `Settings → Navigation tabs`), and toggleable/reorderable in `Settings → Navigation tabs` (hiding `Bots` routes Bot roots back into the mixed Chats list with a `32×32` `MobileBotAvatar` and neutral `Bot` badge), with native tab-bar icon/label registration in both `T3SidebarTabBarView.swift` (`person.2` / `person.2.fill`) and `T3WorkspaceNavigationModule.kt` (`t3_bots.xml`), matching Chats's native compact `T4 Code` header, top-right Liquid Glass Search (`magnifyingglass`) + New Bot (`plus`) toolbar buttons (`WorkspaceToolbar` / `useWorkspaceCompose`), horizontal Liquid Glass dropdown filter pills (`All environments` multi-select, `All scopes`, context-aware `Needs decision` chip, and circular `×` reset), and `MobileBotAvatar` across `BotsScreen`, `BotDutySheet`, and `@` mentions; `HomeScreen` does not pin a redundant Proactive Bots card above the Threads list (keeping only `actionableBotThreadKeys` wired into `useNeedsDecisionFilter`). Both clients keep one chat header, show decision cards above the composer and fold quiet checks in place. The Bot sheet separates memory, checks and alarms, tasks and profile. Pausing never saves drafts. Consultation and dispatch results link to the destination thread. Stop is restricted to the exact active run of a verified isolated Bot task. In both Web and Mobile composers, bare `@` pins on-duty Bots at the top (`matchComposerBotItems`, ranked by project/canonical-repo relevance -> global -> other and gated by `RealmGate`) and emits `ThreadContextRecord` (`isBot: true`) guiding the agent to dispatch work via `t4_thread_dispatch` or cross-machine delegation.
+Removed per user decision (all Bot kernel code, MCP tools, Web/Mobile Bot UI, Mobile `bots` tab, and `006`..`014` migrations removed) so upstream collaboration primitives stay clean.
 
 ---
 

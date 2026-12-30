@@ -568,6 +568,7 @@ const openRunningCommand = Effect.fn("openRunningCommand")(function* (
     title: "node fetch_throughput.mjs",
     rawInput: { CommandLine: "node fetch_throughput.mjs", ...commandInput },
   } as const;
+  const firstPrompt = yield* Deferred.make<void>();
   const steered = yield* Deferred.make<void>();
   const releaseSteer = yield* Deferred.make<void>();
   const prompts: Array<{
@@ -588,6 +589,7 @@ const openRunningCommand = Effect.fn("openRunningCommand")(function* (
             normalizeAntigravitySessionUpdate({ sessionId: SESSION_ID, update }).update,
           );
         prompts.push({ prompt: payload.prompt, released: promptOptions?.released });
+        if (prompts.length === 1) yield* Deferred.succeed(firstPrompt, undefined);
         if (prompts.length > 1) {
           yield* Deferred.succeed(steered, undefined);
           if (options.onFollowUpPrompt) {
@@ -640,6 +642,7 @@ const openRunningCommand = Effect.fn("openRunningCommand")(function* (
     command,
     prompts,
     awaitPromptSettled,
+    awaitFirstPrompt: Deferred.await(firstPrompt),
     releaseSteer: Deferred.succeed(releaseSteer, undefined),
   };
 });
@@ -1553,10 +1556,10 @@ describe("AntigravityAdapter html_render pages", () => {
         Array.isArray(attached.httpMcpServers[0].headers)
           ? attached.httpMcpServers[0].headers
           : [];
-      assert.isTrue(
+      assert.isFalse(
         stdioEnv.some((e) => e.name === "T3_ACP_MCP_TOOL_EXPOSURE" && e.value === "deferred-proxy"),
       );
-      assert.isTrue(
+      assert.isFalse(
         httpHeaders.some(
           (e) =>
             typeof e === "object" &&
@@ -2260,6 +2263,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
   );
 
   describe("deferred mid-turn prompt steers", () => {
+    // A steer may supersede an unsent prompt. Only emit simulated output after dispatch.
     const openSteerHarness = (hasPendingReply?: () => Effect.Effect<boolean>) =>
       openRunningCommand(
         {},
@@ -2271,6 +2275,12 @@ describe("AntigravityAdapter work after the prompt ends", () => {
           skipInitialUsage: true,
           ...(hasPendingReply ? { hasPendingReply } : {}),
         },
+      ).pipe(
+        Effect.map((agy) => ({
+          ...agy,
+          send: (...args: Parameters<typeof agy.send>) =>
+            Effect.andThen(agy.awaitFirstPrompt, agy.send(...args)),
+        })),
       );
     const steerEvents = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) =>
       events.flatMap((e) =>

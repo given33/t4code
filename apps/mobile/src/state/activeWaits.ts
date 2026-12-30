@@ -59,18 +59,17 @@ export const threadActiveWaitsAtom = Atom.family((scopedKey: string) => {
   }).pipe(Atom.withLabel(`mobile:thread-active-waits:${scopedKey}`));
 });
 
-const ATTENTION_KINDS: ReadonlyArray<ActiveWaitAttentionKind> = ["ci_approval", "peer_blocked"];
+const ATTENTION_KINDS: ReadonlyArray<ActiveWaitAttentionKind> = ["ci_approval"];
 
 export function activeWaitsBadgeKey(summary: ThreadActiveWaitsSummary): string {
-  return `${summary.attentionKind ?? "none"}:${summary.count}:${summary.peerCount}:${summary.ciCount}`;
+  return `${summary.attentionKind ?? "none"}:${summary.count}:${summary.ciCount}`;
 }
 
 export function parseActiveWaitsBadgeKey(key: string): ThreadActiveWaitsSummary {
-  const [kind, count, peerCount, ciCount] = key.split(":");
+  const [kind, count, ciCount] = key.split(":");
   const attentionKind = ATTENTION_KINDS.find((candidate) => candidate === kind) ?? null;
   return {
     count: Number(count),
-    peerCount: Number(peerCount),
     ciCount: Number(ciCount),
     needsAttention: attentionKind !== null,
     attentionKind,

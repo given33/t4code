@@ -94,13 +94,6 @@ vi.mock("../../state/presentation", () => ({
 vi.mock("../../state/server", () => ({
   environmentServerConfigsAtom: "server-configs",
 }));
-vi.mock("../../state/proactiveBots", async () => {
-  const Atom = await import("effect/reactivity/Atom");
-  return {
-    proactiveBotsEnvironment: { upsert: vi.fn() },
-    threadBotAtom: () => Atom.make(null),
-  };
-});
 vi.mock("../../state/atom-registry", async () => {
   const registry = (await import("effect/reactivity")).AtomRegistry.make();
   const stub = {
@@ -241,7 +234,6 @@ vi.mock("../../state/threadLifecycle", () => ({
         worktreeRemoved: Boolean(request.input.removeWorktree),
         worktreeKeptReason: request.input.removeWorktree ? null : "Shared worktree kept",
         cancelledWaits: NonNegativeInt.make(0),
-        interruptedTargets: NonNegativeInt.make(0),
       };
       return AsyncResult.success(outcome);
     },
@@ -932,7 +924,6 @@ describe("mobile safe kill deletion", () => {
       dirtyFileCount: NonNegativeInt.make(2),
       hasUnmergedCommits: true,
       activeWaitCount: NonNegativeInt.make(0),
-      activeDispatchedTargets: [],
       warnings: [{ kind: "dirty_files", summary: "Worktree has 2 uncommitted files." }],
       requiresConfirmation: true,
     };
@@ -976,7 +967,6 @@ describe("mobile safe kill deletion", () => {
       dirtyFileCount: NonNegativeInt.make(0),
       hasUnmergedCommits: false,
       activeWaitCount: NonNegativeInt.make(0),
-      activeDispatchedTargets: [],
       warnings: [{ kind: "shared_worktree", summary: "Worktree is shared with 1 other thread." }],
       requiresConfirmation: false,
     };

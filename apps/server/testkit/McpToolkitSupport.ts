@@ -186,7 +186,6 @@ export const makeMcpTestBaseLayer = (options?: {
   readonly databaseLayer?: ProviderReplayHarness.ProviderReplayLayerOptions["databaseLayer"];
   readonly adapterRegistry?: Layer.Layer<ProviderAdapterRegistry.ProviderAdapterRegistryV2>;
   readonly providerRegistry?: Layer.Layer<ProviderRegistry.ProviderRegistry>;
-  readonly botTurnHooks?: Layer.Layer<never>;
 }) => {
   const descriptor = options?.environmentDescriptor ?? defaultEnvironmentDescriptor;
   const layerConfig = ServerConfig.layerTest(options?.baseDir ?? process.cwd(), {
@@ -213,7 +212,6 @@ export const makeMcpTestBaseLayer = (options?: {
         ProviderContinuationRequests.ProviderContinuationRequests,
         { offer: () => Effect.void, take: Effect.never },
       ),
-      ...(options?.botTurnHooks === undefined ? {} : { botTurnHooks: options.botTurnHooks }),
     },
   );
   const layerSecrets = ServerSecretStore.layer.pipe(
@@ -226,14 +224,7 @@ export const makeMcpTestBaseLayer = (options?: {
   );
   const layerThreads = ThreadManagementService.layer.pipe(
     Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-    Layer.provideMerge(
-      Layer.mergeAll(
-        layerOrchestrator,
-        layerSettings,
-        layerManagedPolicy,
-        ...(options?.botTurnHooks === undefined ? [] : [options.botTurnHooks]),
-      ),
-    ),
+    Layer.provideMerge(Layer.mergeAll(layerOrchestrator, layerSettings, layerManagedPolicy)),
     Layer.provideMerge(EventSink.layer.pipe(Layer.provide(layerStores))),
     Layer.provideMerge(layerStores),
     Layer.provideMerge(layerSecrets),
@@ -261,7 +252,6 @@ export const makeMcpTestBaseLayer = (options?: {
     layerBase,
     layerAdapters,
     ...(options?.providerRegistry === undefined ? [] : [options.providerRegistry]),
-    ...(options?.botTurnHooks === undefined ? [] : [options.botTurnHooks]),
   );
 };
 

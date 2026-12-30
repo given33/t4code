@@ -1,10 +1,8 @@
-import { OrchestrationV2UserInputQuestion } from "@t3tools/contracts/orchestrationV2";
-import {
+import type {
   ProviderApprovalOption,
   ProviderUserInputAnswers,
 } from "@t3tools/contracts/providerPolicy";
-import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
-import { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
+import type { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/filePreview";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import {
@@ -21,12 +19,12 @@ import {
   ACP_RAW_INPUT_PATH_KEYS,
   acpChangedPathsOfToolCall,
 } from "@t3tools/provider-acp/server/clientPolicy";
-
 import type {
   AcpAdapterFlavor,
   AcpApprovalPresentation,
   AcpPromptSteerBoundary,
 } from "@t3tools/provider-acp/server/adapter";
+import { parseElicitationForm } from "@t3tools/provider-acp/server/elicitationForm";
 import {
   extractMcpToolCallIdentity,
   extractPermissionFilePaths,
@@ -185,6 +183,270 @@ export function extractAntigravityUserInputQuestion(
   };
 }
 
+const isAskQuestionForm = Schema.is(
+  Schema.Struct({ properties: Schema.Record(Schema.String, Schema.Unknown) }),
+);
+const isAskQuestionField = Schema.is(
+  Schema.Struct({ title: Schema.String, description: Schema.optional(Schema.String) }),
+);
+const isOtherField = Schema.is(
+  Schema.Struct({ type: Schema.Literal("string"), title: Schema.Literal("Other") }),
+);
+const isAskQuestionChoiceEntry = Schema.is(
+  Schema.Struct({
+    const: Schema.String,
+    title: Schema.optional(Schema.String),
+    description: Schema.optional(Schema.String),
+  }),
+);
+const ASK_QUESTION_ID = /^q\d+$/;
+
+function rawAskQuestionChoiceEntries(property: unknown):
+  | ReadonlyArray<{
+      readonly const: string;
+      readonly title?: string;
+      readonly description?: string;
+    }>
+  | undefined {
+  if (!Predicate.isObject(property)) return undefined;
+  // Selection limits stay with the shared parser, which enforces them.
+  if (property.minItems !== undefined || property.maxItems !== undefined) return undefined;
+  const entries =
+    property.type === "string"
+      ? property.oneOf
+      : property.type === "array" && Predicate.isObject(property.items)
+        ? property.items.anyOf
+        : undefined;
+  if (!Array.isArray(entries) || entries.length === 0) return undefined;
+  return entries.every(isAskQuestionChoiceEntry) ? entries : undefined;
+}
+
+/** Disambiguate colliding ask_question labels while keeping their text readable. */
+function buildAskQuestionOptions(
+  entries: ReadonlyArray<{
+    readonly const: string;
+    readonly title?: string;
+    readonly description?: string;
+  }>,
+): {
+  readonly options: Array<UserInputQuestion["options"][number]>;
+  readonly labelToConst: ReadonlyMap<string, string>;
+} {
+  const baseLabels = entries.map((entry) => {
+    const titled = entry.title?.trim();
+    if (titled) return titled;
+    const raw = entry.const.trim();
+    return raw || JSON.stringify(entry.const);
+  });
+  const counts = new Map<string, number>();
+  for (const label of baseLabels) counts.set(label, (counts.get(label) ?? 0) + 1);
+  const used = new Set<string>();
+  for (const label of baseLabels) {
+    if (counts.get(label) === 1) used.add(label);
+  }
+  const labelToConst = new Map<string, string>();
+  const options = entries.map((entry, index) => {
+    const base = baseLabels[index]!;
+    let label = base;
+    if ((counts.get(base) ?? 0) > 1) {
+      let suffix = index + 1;
+      label = `${base} (${suffix})`;
+      while (used.has(label)) {
+        suffix += 1;
+        label = `${base} (${suffix})`;
+      }
+    }
+    used.add(label);
+    labelToConst.set(label, entry.const);
+    const description = entry.description?.trim() || label;
+    return { label, description };
+  });
+  return { options, labelToConst };
+}
+
+const ATTACHMENT_REFERENCE_LINE =
+  /^Attached (?:file|image) "(?:\\.|[^"\\])*": "(?:\\.|[^"\\])*"(?: \(text extracted to: "(?:\\.|[^"\\])*"\))?$/;
+
+function isAttachmentReferenceBlock(value: string): boolean {
+  return (
+    value.length > 0 && value.split("\n").every((line) => ATTACHMENT_REFERENCE_LINE.test(line))
+  );
+}
+
+function splitSingleSelectAttachmentAnswer(
+  answer: string,
+  labelToConst: ReadonlyMap<string, string>,
+): { readonly constValue: string; readonly attachments: string } | undefined {
+  let best:
+    | { readonly length: number; readonly constValue: string; readonly attachments: string }
+    | undefined;
+  for (const [label, constValue] of labelToConst) {
+    if (best !== undefined && label.length <= best.length) continue;
+    const prefix = `${label}\n\n`;
+    if (!answer.startsWith(prefix)) continue;
+    const attachments = answer.slice(prefix.length);
+    if (isAttachmentReferenceBlock(attachments)) {
+      best = { length: label.length, constValue, attachments };
+    }
+  }
+  return best === undefined
+    ? undefined
+    : { constValue: best.constValue, attachments: best.attachments };
+}
+
+/**
+ * agy's ask_question sends each question as choice `qN` with an "Other" text field `qN_other`,
+ * 1-based string option indices (`"1"`, `"2"`, ...), the question in the field's title, keys in
+ * lexical order (q1, q10, q2), and a count in the message.
+ */
+export const extractAntigravityElicitationForm: NonNullable<
+  AcpAdapterFlavor["extractElicitationForm"]
+> = (request) => {
+  if (request.mode !== "form" || !isAskQuestionForm(request.requestedSchema)) return undefined;
+  const form = parseElicitationForm(request.requestedSchema, request.message);
+  if (form === undefined) return undefined;
+  const { properties } = request.requestedSchema;
+  // The shared parser folds a single choice's `qN_other`; fold a multi-select's here too.
+  const multiSelectValues = new Map(
+    form.questions.flatMap((question) =>
+      question.multiSelect && isOtherField(properties[`${question.id}_other`])
+        ? [[question.id, new Set(question.options.map((option) => option.value ?? option.label))]]
+        : [],
+    ),
+  );
+  const folded = new Set([...multiSelectValues.keys()].map((id) => `${id}_other`));
+  const visible = form.questions.filter((question) => !folded.has(question.id));
+  const isAskQuestion =
+    visible.length > 0 &&
+    visible.every(
+      (question) =>
+        ASK_QUESTION_ID.test(question.id) &&
+        question.options.length > 0 &&
+        isOtherField(properties[`${question.id}_other`]),
+    );
+  const ordered = visible.every((question) => ASK_QUESTION_ID.test(question.id))
+    ? visible.toSorted((left, right) => Number(left.id.slice(1)) - Number(right.id.slice(1)))
+    : visible;
+  // Options are answered by label only when every question's choices can be: a form that mixes
+  // label-keyed and value-keyed options would misroute the value-keyed answers.
+  const builtOptions = isAskQuestion
+    ? ordered.map((question) => {
+        const entries = rawAskQuestionChoiceEntries(properties[question.id]);
+        return entries === undefined ? undefined : buildAskQuestionOptions(entries);
+      })
+    : [];
+  const labelToConstByQuestion = new Map<string, ReadonlyMap<string, string>>();
+  const answerByLabel = isAskQuestion && builtOptions.every((built) => built !== undefined);
+  const questions = ordered.map((parsed, index) => {
+    let question = multiSelectValues.has(parsed.id)
+      ? { ...parsed, allowCustomAnswer: true }
+      : parsed;
+    const field = properties[question.id];
+    const built = answerByLabel ? builtOptions[index] : undefined;
+    if (built !== undefined) {
+      labelToConstByQuestion.set(question.id, built.labelToConst);
+      question = { ...question, options: built.options };
+    }
+    if (!isAskQuestionField(field) || field.description?.trim() || !field.title.trim()) {
+      return question;
+    }
+    return { ...question, header: `Question ${index + 1}`, question: field.title.trim() };
+  });
+  if (answerByLabel) {
+    const rawRequired = (request.requestedSchema as { readonly required?: unknown }).required;
+    const required = new Set(
+      Array.isArray(rawRequired)
+        ? rawRequired.filter((id): id is string => typeof id === "string")
+        : [],
+    );
+    return {
+      questions,
+      respond: (answers) => {
+        const content: Record<string, EffectAcpSchema.ElicitationContentValue> = {};
+        for (const question of questions) {
+          const answer = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+          const labelToConst = labelToConstByQuestion.get(question.id);
+          const otherId = `${question.id}_other`;
+          if (answer === undefined || labelToConst === undefined) {
+            if (required.has(question.id) || required.has(otherId)) return { action: "cancel" };
+            continue;
+          }
+          if (question.multiSelect) {
+            if (typeof answer === "string") {
+              if (answer.length > 0) content[otherId] = answer;
+            } else if (Array.isArray(answer)) {
+              const selected: string[] = [];
+              const extra: string[] = [];
+              for (const item of answer) {
+                if (typeof item !== "string") continue;
+                const mapped = labelToConst.get(item);
+                if (mapped !== undefined) {
+                  if (!selected.includes(mapped)) selected.push(mapped);
+                } else if (item.length > 0) {
+                  extra.push(item);
+                }
+              }
+              if (selected.length > 0 || answer.length === 0) content[question.id] = selected;
+              if (extra.length > 0) content[otherId] = extra.join("\n");
+            }
+            if (required.has(question.id) && !Object.hasOwn(content, question.id)) {
+              return { action: "cancel" };
+            }
+          } else if (typeof answer === "string") {
+            const mapped = labelToConst.get(answer);
+            if (mapped !== undefined) {
+              content[question.id] = mapped;
+            } else {
+              const split = splitSingleSelectAttachmentAnswer(answer, labelToConst);
+              if (split !== undefined) {
+                content[question.id] = split.constValue;
+                content[otherId] = split.attachments;
+              } else if (answer.length > 0) {
+                content[otherId] = answer;
+              }
+            }
+            if (
+              required.has(question.id) &&
+              !Object.hasOwn(content, question.id) &&
+              !Object.hasOwn(content, otherId)
+            ) {
+              return { action: "cancel" };
+            }
+          } else if (required.has(question.id)) {
+            return { action: "cancel" };
+          }
+          if (required.has(otherId) && !Object.hasOwn(content, otherId)) {
+            return { action: "cancel" };
+          }
+        }
+        return { action: "accept", content };
+      },
+    };
+  }
+  return {
+    questions,
+    respond: (answers) => {
+      // Typed text and attachment references (appended to the selection) go to `qN_other`.
+      const prepared: Record<string, unknown> = { ...answers };
+      for (const [id, values] of multiSelectValues) {
+        const answer = answers[id];
+        const extra =
+          typeof answer === "string"
+            ? [answer]
+            : Array.isArray(answer)
+              ? answer.filter((item) => !values.has(item))
+              : [];
+        if (extra.length === 0) continue;
+        const selected = Array.isArray(answer) ? answer.filter((item) => values.has(item)) : [];
+        prepared[id] = selected.length > 0 ? selected : undefined;
+        prepared[`${id}_other`] = extra.join("\n");
+      }
+      const content = form.content(prepared);
+      return content === undefined ? { action: "cancel" } : { action: "accept", content };
+    },
+  };
+};
+
 export function makeAntigravityUserInputResponse(
   request: EffectAcpSchema.RequestPermissionRequest,
   answers: ProviderUserInputAnswers,
@@ -205,246 +467,6 @@ export function makeAntigravityUserInputResponse(
   const option = matchingLabels.length === 1 ? matchingLabels[0] : undefined;
   return option ? { outcome: { outcome: "selected", optionId: option.optionId } } : undefined;
 }
-
-const ElicitationChoice = Schema.Struct({
-  const: TrimmedNonEmptyString,
-  title: TrimmedNonEmptyString,
-  description: Schema.optional(Schema.NullOr(Schema.String)),
-});
-type ElicitationChoice = typeof ElicitationChoice.Type;
-
-const isElicitationForm = Schema.is(
-  Schema.Struct({
-    properties: Schema.Record(Schema.String, Schema.Unknown),
-    required: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
-  }),
-);
-const isSingleElicitationQuestion = Schema.is(
-  Schema.Struct({
-    type: Schema.Literal("string"),
-    title: TrimmedNonEmptyString,
-    oneOf: Schema.NonEmptyArray(ElicitationChoice),
-    enum: Schema.optional(Schema.Null),
-  }),
-);
-const isMultiElicitationQuestion = Schema.is(
-  Schema.Struct({
-    type: Schema.Literal("array"),
-    title: TrimmedNonEmptyString,
-    items: Schema.Struct({
-      type: Schema.optional(Schema.Null),
-      anyOf: Schema.NonEmptyArray(ElicitationChoice),
-      enum: Schema.optional(Schema.Null),
-    }),
-    minItems: Schema.optional(Schema.Null),
-    maxItems: Schema.optional(Schema.Null),
-  }),
-);
-const isElicitationCompanion = Schema.is(
-  Schema.Struct({
-    type: Schema.Literal("string"),
-    oneOf: Schema.optional(Schema.Null),
-    enum: Schema.optional(Schema.Null),
-    anyOf: Schema.optional(Schema.Null),
-  }),
-);
-
-function antigravityOptionLabels(
-  choices: ReadonlyArray<ElicitationChoice>,
-): ReadonlyMap<string, string> {
-  const counts = new Map<string, number>();
-  for (const choice of choices) {
-    const label = choice.title.trim();
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  const used = new Set<string>();
-  for (const choice of choices) {
-    const label = choice.title.trim();
-    if ((counts.get(label) ?? 0) === 1) used.add(label);
-  }
-  const labels = new Map<string, string>();
-  for (const [index, choice] of choices.entries()) {
-    const base = choice.title.trim();
-    let label = base;
-    if ((counts.get(base) ?? 0) > 1) {
-      let suffix = index + 1;
-      label = `${base} (${suffix})`;
-      while (used.has(label)) {
-        suffix += 1;
-        label = `${base} (${suffix})`;
-      }
-    }
-    used.add(label);
-    labels.set(choice.const, label);
-  }
-  return labels;
-}
-
-// Matches file references appended by `appendUserInputAttachmentPaths`.
-const QUESTION_ATTACHMENT_PATTERN = /^Attached (?:image|file) "(?:\\.|[^"\\\r\n])*": "/;
-
-function extractElicitationChoices(field: unknown):
-  | {
-      readonly title: string;
-      readonly choices: ReadonlyArray<ElicitationChoice>;
-      readonly multiSelect: boolean;
-    }
-  | undefined {
-  if (isSingleElicitationQuestion(field)) {
-    return { title: field.title.trim(), choices: field.oneOf, multiSelect: false };
-  }
-  if (isMultiElicitationQuestion(field)) {
-    return { title: field.title.trim(), choices: field.items.anyOf, multiSelect: true };
-  }
-  return undefined;
-}
-
-/**
- * ask_question pairs each qN choice (single- or multi-select) with a qN_other text field and
- * puts the question text in title. Fold each pair into one question and route custom answers or
- * attachment notes to qN_other (agy appends qN_other to the resolved option labels).
- */
-export const extractAntigravityElicitationForm: NonNullable<
-  AcpAdapterFlavor["extractElicitationForm"]
-> = (request) => {
-  if (request.mode !== "form" || !isElicitationForm(request.requestedSchema)) return undefined;
-  const { properties, required } = request.requestedSchema;
-  if (required !== undefined && required !== null && required.length > 0) return undefined;
-
-  const matched: Array<{
-    readonly id: string;
-    readonly index: number;
-    readonly title: string;
-    readonly choices: ReadonlyArray<ElicitationChoice>;
-    readonly optionValues: ReadonlySet<string>;
-    readonly optionLabels: ReadonlyMap<string, string>;
-    readonly answerValues: ReadonlyMap<string, string>;
-    readonly multiSelect: boolean;
-  }> = [];
-
-  for (const [id, field] of Object.entries(properties)) {
-    if (!/^q[1-9]\d*$/.test(id)) continue;
-    const parsed = extractElicitationChoices(field);
-    const companionId = `${id}_other`;
-    if (
-      parsed === undefined ||
-      !Object.hasOwn(properties, companionId) ||
-      !isElicitationCompanion(properties[companionId])
-    ) {
-      return undefined;
-    }
-    const optionValues = new Set(parsed.choices.map((option) => option.const));
-    if (optionValues.size !== parsed.choices.length) return undefined;
-    const optionLabels = antigravityOptionLabels(parsed.choices);
-    const answerValues = new Map<string, string>();
-    for (const option of parsed.choices) {
-      answerValues.set(option.const, option.const);
-      answerValues.set(optionLabels.get(option.const)!, option.const);
-    }
-    matched.push({
-      id,
-      index: Number(id.slice(1)),
-      title: parsed.title,
-      choices: parsed.choices,
-      optionValues,
-      optionLabels,
-      answerValues,
-      multiSelect: parsed.multiSelect,
-    });
-  }
-
-  // Leave partial or differently shaped forms to the generic ACP fallback.
-  if (matched.length === 0 || Object.keys(properties).length !== matched.length * 2) {
-    return undefined;
-  }
-
-  // Go serializes map keys lexicographically (q1, q10, q2); restore numeric order.
-  matched.sort((left, right) => left.index - right.index);
-
-  const questions: OrchestrationV2UserInputQuestion[] = matched.map((entry, position) => ({
-    id: entry.id,
-    header: `Question ${position + 1}`,
-    question: entry.title,
-    options: entry.choices.map((option) => {
-      const label = entry.optionLabels.get(option.const)!;
-      return {
-        label,
-        value: option.const,
-        description: option.description?.trim() || label,
-      };
-    }),
-    ...(entry.multiSelect ? { multiSelect: true } : {}),
-  }));
-
-  return {
-    questions,
-    respond: (answers) => {
-      const entries: Array<[string, EffectAcpSchema.ElicitationContentValue]> = [];
-      for (const entry of matched) {
-        const answer = Object.hasOwn(answers, entry.id) ? answers[entry.id] : undefined;
-        const companionId = `${entry.id}_other`;
-
-        if (entry.multiSelect) {
-          if (Array.isArray(answer)) {
-            const selected = new Set<string>();
-            const notes: string[] = [];
-            for (const item of answer) {
-              if (typeof item !== "string") return { action: "cancel" };
-              const optionValue = entry.answerValues.get(item);
-              if (optionValue !== undefined) {
-                selected.add(optionValue);
-              } else if (QUESTION_ATTACHMENT_PATTERN.test(item)) {
-                notes.push(item);
-              } else {
-                const marker = item.indexOf("\n\n");
-                if (marker >= 0) {
-                  const prefix = item.slice(0, marker);
-                  const note = item.slice(marker + 2);
-                  const optionValue = entry.answerValues.get(prefix);
-                  if (optionValue !== undefined && note.trim().length > 0) {
-                    selected.add(optionValue);
-                    notes.push(note);
-                    continue;
-                  }
-                }
-                return { action: "cancel" };
-              }
-            }
-            if (selected.size === 0 && notes.length === 0) return { action: "cancel" };
-            if (selected.size > 0) entries.push([entry.id, [...selected]]);
-            if (notes.length > 0) entries.push([companionId, notes.join("\n")]);
-          } else if (typeof answer === "string" && answer.trim().length > 0) {
-            entries.push([companionId, answer]);
-          } else {
-            return { action: "cancel" };
-          }
-          continue;
-        }
-
-        if (typeof answer !== "string" || answer.trim().length === 0) {
-          return { action: "cancel" };
-        }
-        const optionValue = entry.answerValues.get(answer);
-        if (optionValue !== undefined) {
-          entries.push([entry.id, optionValue]);
-          continue;
-        }
-        const marker = answer.indexOf("\n\n");
-        if (marker >= 0) {
-          const prefix = answer.slice(0, marker);
-          const note = answer.slice(marker + 2);
-          const prefixValue = entry.answerValues.get(prefix);
-          if (prefixValue !== undefined && note.trim().length > 0) {
-            entries.push([entry.id, prefixValue], [companionId, note]);
-            continue;
-          }
-        }
-        entries.push([companionId, answer]);
-      }
-      return { action: "accept", content: Object.fromEntries(entries) };
-    },
-  };
-};
 
 function boundText(text: string, limit = TOOL_TEXT_LIMIT): string {
   return text.length <= limit
@@ -658,17 +680,38 @@ export function makeAntigravityReadRepair() {
   };
 }
 
+const omitToolSummary = (record: Record<string, unknown>): Record<string, unknown> => {
+  if (!("toolSummary" in record)) return record;
+  const { toolSummary: _toolSummary, ...rest } = record;
+  return rest;
+};
+
+const stripProxyArgumentsToolSummary = (
+  record: Record<string, unknown>,
+): Record<string, unknown> => {
+  let next = omitToolSummary(record);
+  if (
+    typeof next.name === "string" &&
+    Predicate.isObject(next.arguments) &&
+    !Array.isArray(next.arguments) &&
+    "toolSummary" in next.arguments
+  ) {
+    next = {
+      ...next,
+      arguments: omitToolSummary(next.arguments as Record<string, unknown>),
+    };
+  }
+  return next;
+};
+
 function stripAntigravityToolSummary(value: unknown): unknown {
   if (!Predicate.isObject(value) || Array.isArray(value)) return value;
-  const record = value as Record<string, unknown>;
-  let next: Record<string, unknown> = record;
-  if ("toolSummary" in next) {
-    const { toolSummary: _toolSummary, ...rest } = next;
-    next = rest;
-  }
-  if (Predicate.isObject(next.Arguments) && "toolSummary" in next.Arguments) {
-    const { toolSummary: _toolSummary, ...args } = next.Arguments;
-    next = { ...next, Arguments: args };
+  let next = stripProxyArgumentsToolSummary(value as Record<string, unknown>);
+  if (Predicate.isObject(next.Arguments) && !Array.isArray(next.Arguments)) {
+    const strippedArgs = stripProxyArgumentsToolSummary(next.Arguments as Record<string, unknown>);
+    if (strippedArgs !== next.Arguments) {
+      next = { ...next, Arguments: strippedArgs };
+    }
   }
   return next;
 }
@@ -970,35 +1013,6 @@ function withAntigravityEditPatches(
   });
 }
 
-const ANTIGRAVITY_WEB_SEARCH_BARE_TITLE = /^\s*(?:searched|searching)\s*$/iu;
-
-const AntigravityWebSearchInput = Schema.Struct({
-  query: TrimmedNonEmptyString,
-  domain: Schema.optional(Schema.String),
-});
-const decodeAntigravityWebSearchInput = Schema.decodeUnknownOption(AntigravityWebSearchInput, {
-  onExcessProperty: "error",
-});
-
-/**
- * Antigravity titles `search_web` steps "Searched" (its `search: web` render hint is not sent
- * over ACP). Distinguish them from local search tools by the `search_web` schema (`query`,
- * optional `domain`, and no filesystem locations).
- */
-function isAntigravityWebSearchToolCall(
-  kind: string | undefined,
-  rawTitle: string | undefined,
-  data: Record<string, unknown>,
-): boolean {
-  if (kind !== "search" || !ANTIGRAVITY_WEB_SEARCH_BARE_TITLE.test(rawTitle ?? "")) {
-    return false;
-  }
-  if (Array.isArray(data.locations) && data.locations.length > 0) {
-    return false;
-  }
-  return Option.isSome(decodeAntigravityWebSearchInput(data.rawInput));
-}
-
 const ANTIGRAVITY_COMMAND_INPUT_KEYS = [
   "CommandLine",
   "command_line",
@@ -1138,10 +1152,7 @@ export function normalizeAntigravityToolCall(
   const sanitizedData = sanitizeAntigravityToolPayload(toolCall.data);
   const data: Record<string, unknown> = Predicate.isObject(sanitizedData) ? sanitizedData : {};
   const kind = toolCall.kind ?? (command !== undefined ? "execute" : undefined);
-  const rawTitle = typeof data.title === "string" ? data.title : toolCall.title;
-  const webSearch = isAntigravityWebSearchToolCall(kind, rawTitle, data);
   if (kind !== undefined) data.kind = kind;
-  if (webSearch) data.title = "Web search";
   if (command !== undefined) data.command = command;
   if (cwd !== undefined) data.cwd = cwd;
   if (imagePath !== undefined) data.imagePath = imagePath;
@@ -1186,11 +1197,6 @@ export function normalizeAntigravityToolCall(
     exitCode !== 0
       ? "failed"
       : toolCall.status;
-  const normalizedTitle = webSearch
-    ? "Web search"
-    : toolCall.title !== undefined
-      ? boundText(toolCall.title)
-      : undefined;
   const approvalCommand =
     status === "completed" || status === "failed"
       ? undefined
@@ -1209,7 +1215,7 @@ export function normalizeAntigravityToolCall(
     ...(kind !== undefined ? { kind } : {}),
     ...(command !== undefined ? { command } : {}),
     ...(approvalCommand !== undefined ? { approvalCommand } : {}),
-    ...(normalizedTitle !== undefined ? { title: normalizedTitle } : {}),
+    ...(toolCall.title !== undefined ? { title: boundText(toolCall.title) } : {}),
     ...(command !== undefined
       ? { detail: command }
       : toolCall.detail !== undefined

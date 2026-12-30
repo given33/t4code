@@ -42,11 +42,6 @@ import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
-import {
-  canConfigureThreadBot,
-  openBotDutySheetForThread,
-  readThreadBot,
-} from "../state/proactiveBots";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
 import {
@@ -199,8 +194,6 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-        canConfigureBot: canConfigureThreadBot(thread),
-        isBot: readThreadBot(thread.environmentId, thread.id) !== null,
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -373,9 +366,6 @@ export function useThreadActionMenu(input: {
           }
           return;
         }
-        case "bot-duty":
-          openBotDutySheetForThread(thread);
-          return;
         case "copy-path": {
           const workspacePath =
             thread.worktreePath ??

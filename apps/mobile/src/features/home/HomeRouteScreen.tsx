@@ -1,4 +1,3 @@
-import { useChatThreads } from "./useChatThreads";
 import { AndroidHomeFabLayout } from "./AndroidHomeFab";
 import { environmentOrderAtom } from "../../state/use-environment-order";
 import { useAtomValue } from "@effect/atom-react";
@@ -89,7 +88,7 @@ export function HomeRouteScreen() {
     searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
     visible,
   );
-  const threads = useLaunchingThreads(useChatThreads(loadedThreads));
+  const threads = useLaunchingThreads(loadedThreads);
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();

@@ -1,7 +1,6 @@
 import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { T4Bot, T4BotAvatar, T4BotAvatarColor } from "@t3tools/contracts/t4/bot";
 import type { MentionCategoryMode } from "@t3tools/contracts/settings";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
 import { fileBasename } from "@t3tools/shared/path";
@@ -15,7 +14,6 @@ import {
   type ThreadSearchShell,
 } from "./state/threadSearch.ts";
 import { getThreadSortTimestamp } from "./state/threadSort.ts";
-import { botContextRelevanceRank, formatBotMachineBadge } from "./t4/proactiveBots.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -78,122 +76,6 @@ export interface ComposerThreadItem {
   readonly description: string;
   /** Found only by allowing for a typo in the query. */
   readonly matchedByTypo: boolean;
-  readonly isBot?: boolean;
-  readonly botSlug?: string;
-  readonly botAvatar?: T4BotAvatar | null;
-  readonly botAvatarText?: string | null;
-  readonly botAvatarColor?: T4BotAvatarColor;
-  readonly botRole?: string;
-}
-
-export interface ComposerBotCandidate {
-  readonly environmentId: EnvironmentId;
-  readonly environmentLabel: string;
-  readonly extraEnvironmentLabels?: ReadonlyArray<string>;
-  readonly repoCanonicalKeys?: ReadonlySet<string>;
-  readonly isCompanyRealm?: boolean;
-  readonly bot: T4Bot;
-}
-
-/**
- * On-duty T4 Specialist Bots pinned at the top of `@` mentions (even on bare `@` with zero query).
- * Enforces RealmGate isolation and ranks by current project / shared repo relevance -> global -> other.
- */
-export function matchComposerBotItems(
-  input: {
-    readonly bots: ReadonlyArray<ComposerBotCandidate>;
-    readonly environmentId: EnvironmentId;
-    readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
-    readonly excludeThreadId: ThreadId | null;
-    readonly currentProjectId?: ProjectId | null;
-    readonly currentCanonicalKey?: string | null;
-    readonly currentIsCompanyRealm?: boolean;
-    readonly query: string;
-  },
-  resolve: M = mSource,
-): ComposerThreadItem[] {
-  const query = foldSearchQuery(input.query);
-  const currentIsCompany = input.currentIsCompanyRealm === true;
-
-  const eligible = input.bots.filter((candidate) => {
-    if (!candidate.bot.enabled || !candidate.bot.slug) return false;
-    if (
-      candidate.environmentId === input.environmentId &&
-      candidate.bot.threadId === input.excludeThreadId
-    ) {
-      return false;
-    }
-    if (
-      candidate.environmentId !== input.environmentId &&
-      !input.linkedEnvironments.has(candidate.environmentId)
-    ) {
-      return false;
-    }
-    const candidateIsCompany = candidate.isCompanyRealm === true;
-    if (currentIsCompany !== candidateIsCompany) {
-      return false;
-    }
-    if (currentIsCompany && candidate.environmentId !== input.environmentId) {
-      return false;
-    }
-    if (query.length > 0) {
-      const normalizedQuery = query.replace(/^[@＠]+/u, "").trim();
-      const machines = [
-        candidate.environmentLabel,
-        ...(candidate.extraEnvironmentLabels ?? []),
-      ].join(" ");
-      const haystack = foldSearchQuery(
-        `${candidate.bot.name} ${candidate.bot.shortName ?? ""} @${candidate.bot.slug} ${candidate.bot.slug} ${candidate.bot.roleSubtitle} ${machines}`,
-      );
-      if (normalizedQuery.length > 0 && !haystack.includes(normalizedQuery)) return false;
-    }
-    return true;
-  });
-
-  const ranked = [...eligible].sort((left, right) => {
-    const leftRank = botContextRelevanceRank(left.bot, input.currentProjectId, {
-      currentCanonicalKey: input.currentCanonicalKey,
-      botCanonicalKeys: left.repoCanonicalKeys,
-    });
-    const rightRank = botContextRelevanceRank(right.bot, input.currentProjectId, {
-      currentCanonicalKey: input.currentCanonicalKey,
-      botCanonicalKeys: right.repoCanonicalKeys,
-    });
-    if (leftRank !== rightRank) return leftRank - rightRank;
-    const leftSameEnv = left.environmentId === input.environmentId ? 0 : 1;
-    const rightSameEnv = right.environmentId === input.environmentId ? 0 : 1;
-    if (leftSameEnv !== rightSameEnv) return leftSameEnv - rightSameEnv;
-    return right.bot.updatedAt.localeCompare(left.bot.updatedAt);
-  });
-
-  return ranked.slice(0, 6).map((candidate) => {
-    const machineBadge = formatBotMachineBadge(
-      candidate.environmentLabel,
-      candidate.extraEnvironmentLabels ?? [],
-    );
-    const basePrefix =
-      candidate.environmentId === input.environmentId &&
-      (candidate.extraEnvironmentLabels?.length ?? 0) === 0
-        ? `@${candidate.bot.slug}`
-        : `@${candidate.bot.slug} / ${machineBadge}`;
-    const description = candidate.bot.roleSubtitle
-      ? `${basePrefix} / ${candidate.bot.roleSubtitle}`
-      : `${basePrefix} / ${resolve(msg("Specialist"))}`;
-    return {
-      id: `bot:${candidate.environmentId}:${candidate.bot.threadId}`,
-      type: "thread" as const,
-      thread: { environmentId: candidate.environmentId, threadId: candidate.bot.threadId },
-      label: candidate.bot.name,
-      description,
-      matchedByTypo: false,
-      isBot: true,
-      ...(candidate.bot.slug ? { botSlug: candidate.bot.slug } : {}),
-      botAvatar: candidate.bot.avatar ?? null,
-      botAvatarText: candidate.bot.avatarText,
-      botAvatarColor: candidate.bot.avatarColor,
-      botRole: candidate.bot.roleSubtitle,
-    };
-  });
 }
 
 /**

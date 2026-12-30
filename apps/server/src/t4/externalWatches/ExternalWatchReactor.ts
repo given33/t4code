@@ -136,7 +136,7 @@ const buildWakePayload = Effect.fn("ExternalWatchReactor.buildWakePayload")(func
         ? "The CI workflow succeeded. Continue your workflow or report concisely to the user."
         : input.outcome === "failed"
           ? runId !== null
-            ? `The CI workflow failed. Inspect logs with \`gh run view ${runId} --log-failed\` and coordinate fixes (for example via \`t4_thread_dispatch\`) if needed.`
+            ? `The CI workflow failed. Inspect logs with \`gh run view ${runId} --log-failed\` and coordinate fixes if needed.`
             : "The CI workflow watch failed. Check GitHub Actions and report concisely to the user."
           : "The CI workflow watch ended without a final status. Check GitHub Actions directly and continue or inform the user.";
   const base = {

@@ -124,8 +124,14 @@ export function buildT4ThreadHeaderControls(input: {
   readonly actions: AppBarAction[];
   readonly menus: AppBarMenu[];
 } {
-  const { compactToolsMenu, workspaceMenuTitle, renameAction, filesAction, terminalMenu, threadMenu } =
-    input;
+  const {
+    compactToolsMenu,
+    workspaceMenuTitle,
+    renameAction,
+    filesAction,
+    terminalMenu,
+    threadMenu,
+  } = input;
   if (compactToolsMenu) {
     const unifiedItems: AppBarMenuItem[] = [
       ...(renameAction
@@ -190,7 +196,9 @@ export function buildT4ThreadHeaderControls(input: {
     };
   }
   return {
-    actions: [renameAction, filesAction].filter((action): action is AppBarAction => action !== null),
+    actions: [renameAction, filesAction].filter(
+      (action): action is AppBarAction => action !== null,
+    ),
     menus: [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null),
   };
 }
@@ -198,17 +206,13 @@ export function buildT4ThreadHeaderControls(input: {
 export function resolveT4ThreadHeaderTitle(input: {
   readonly title: string;
   readonly subtitle: string;
-  readonly botTitle?: ReactNode;
   readonly columnWidth: number;
   readonly hostResourcesTarget?: {
     readonly environmentId: EnvironmentId;
     readonly enabled: boolean;
   };
 }): (() => ReactNode) | undefined {
-  const { botTitle, hostResourcesTarget, title, subtitle, columnWidth } = input;
-  if (botTitle) {
-    return () => botTitle;
-  }
+  const { hostResourcesTarget, title, subtitle, columnWidth } = input;
   if (Platform.OS === "ios" && hostResourcesTarget) {
     return () => (
       <T4ThreadHeaderTitle

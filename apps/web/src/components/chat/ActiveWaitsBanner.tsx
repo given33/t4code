@@ -10,17 +10,14 @@ import {
 } from "@t3tools/client-runtime/t4/active-waits";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { T4ActiveWait, T4ActiveWaitUnwatchInput } from "@t3tools/contracts/t4/activeWait";
-import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT, useMessages, part, plural } from "gt-react";
-import { ClockIcon, GitBranchIcon, ShieldAlertIcon } from "lucide-react";
+import { GitBranchIcon, ShieldAlertIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { ensureLocalApi } from "~/localApi";
-import { useThreadShell } from "~/state/entities";
 import { activeWaitsEnvironment, threadActiveWaitsAtom } from "~/state/activeWaits";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { buildThreadRouteParams } from "../../threadRoutes";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -48,11 +45,10 @@ export interface ActiveWaitsBannerInput {
   readonly onUnwatchAll: () => Promise<void>;
 }
 
-const canOpen = (wait: T4ActiveWait) => wait.kind === "peer_thread" || wait.runUrl !== null;
+const canOpen = (wait: T4ActiveWait) => wait.runUrl !== null;
 
-function waitIcon(wait: T4ActiveWait | null, needsAttention: boolean): ReactNode {
-  if (needsAttention) return <ShieldAlertIcon />;
-  return wait?.kind === "ci_run" ? <GitBranchIcon /> : <ClockIcon />;
+function waitIcon(needsAttention: boolean): ReactNode {
+  return needsAttention ? <ShieldAlertIcon /> : <GitBranchIcon />;
 }
 
 function WaitActions(props: {
@@ -128,7 +124,7 @@ export function activeWaitsBannerItem(
     id: `active-waits:${input.subscriberThreadId}`,
     group: "attention" as const,
     variant: summary.needsAttention ? ("warning" as const) : ("info" as const),
-    icon: waitIcon(summary.primary, summary.needsAttention),
+    icon: waitIcon(summary.needsAttention),
   };
   const only = waits.length === 1 ? waits[0] : undefined;
   if (only !== undefined) {
@@ -155,7 +151,7 @@ export function activeWaitsBannerItem(
               {waits.map((wait) => (
                 <li key={wait.id} className="flex items-start gap-2">
                   <span className="mt-0.5 shrink-0 text-muted-foreground [&_svg]:size-3.5">
-                    {waitIcon(wait, summarizeThreadActiveWaits([wait]).needsAttention)}
+                    {waitIcon(summarizeThreadActiveWaits([wait]).needsAttention)}
                   </span>
                   <span className="min-w-0 flex-1 space-y-0.5">
                     <span className="block font-medium">{input.renderTitle(wait)}</span>
@@ -177,18 +173,9 @@ export function activeWaitsBannerItem(
   };
 }
 
-function ActiveWaitTitle(props: {
-  readonly environmentId: EnvironmentId;
-  readonly wait: T4ActiveWait;
-}) {
+function ActiveWaitTitle(props: { readonly wait: T4ActiveWait }) {
   const resolve = useMessages();
-  const { wait } = props;
-  const target = useThreadShell(
-    wait.kind === "peer_thread"
-      ? { environmentId: props.environmentId, threadId: wait.targetThreadId }
-      : null,
-  );
-  return formatActiveWaitTitle(wait, resolve, target?.title || null);
+  return formatActiveWaitTitle(props.wait, resolve);
 }
 
 export function useActiveWaitsBannerItem(
@@ -196,7 +183,6 @@ export function useActiveWaitsBannerItem(
 ): ComposerBannerStackItem | null {
   const gt = useGT();
   const resolve = useMessages();
-  const navigate = useNavigate();
   const environmentId = shell?.environmentId ?? null;
   const waits = useAtomValue(
     threadActiveWaitsAtom(
@@ -229,14 +215,9 @@ export function useActiveWaitsBannerItem(
       waits,
       canUnwatch,
       busy,
-      renderTitle: (wait) => <ActiveWaitTitle environmentId={environmentId} wait={wait} />,
+      renderTitle: (wait) => <ActiveWaitTitle wait={wait} />,
       onOpen: (wait) => {
-        if (wait.kind === "peer_thread") {
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams({ environmentId, threadId: wait.targetThreadId }),
-          });
-        } else if (wait.runUrl !== null) {
+        if (wait.runUrl !== null) {
           void ensureLocalApi().shell.openExternal(wait.runUrl);
         }
       },

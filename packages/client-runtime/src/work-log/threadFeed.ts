@@ -1,6 +1,5 @@
 import type { ThreadPendingApproval, ThreadPendingUserInput } from "../state/threadRequests.ts";
 import { getProjectionArrayReplacementIndex } from "../state/orchestrationV2Projection.ts";
-import { presentThreadTaskNotice } from "../t4/threadTaskNotice.ts";
 import type { CutOffRun, ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
 import { linkRequestTargetName } from "../linkRequest.ts";
 import {
@@ -1008,12 +1007,10 @@ export function formatItemFullDetail(
 
 export function formatItemCopyText(
   row: OrchestrationV2ProjectedTurnItem,
-  sourceItem: OrchestrationV2TurnItem,
+  item: OrchestrationV2TurnItem,
   resolve: M = mSource,
   options?: { readonly isRead?: boolean },
 ): string {
-  const item =
-    sourceItem.type === "notification" ? presentThreadTaskNotice(sourceItem, resolve) : sourceItem;
   if (item.type === "proposed_plan") {
     return `${item.markdown.trimEnd()}\n`;
   }
@@ -1183,8 +1180,7 @@ function toFeedActivity(
   resolve: M,
   locale: string | undefined,
 ): ThreadFeedActivity {
-  const item =
-    row.item.type === "notification" ? presentThreadTaskNotice(row.item, resolve) : row.item;
+  const item = row.item;
   const toolPresentation = itemToolPresentation(item, resolve);
   const summary = itemSummary(item, toolPresentation, resolve, locale);
   const detail = item.type === "notification" ? null : itemPreview(item, resolve, locale);

@@ -1,13 +1,16 @@
 import { NonNegativeInt, PositiveInt, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type T4ActiveWait, T4ActiveWaitError, type T4ActiveWaitEvent, type T4ActiveWaitUnwatchInput } from "@t3tools/contracts/t4/activeWait";
+import {
+  type T4ActiveWait,
+  T4ActiveWaitError,
+  type T4ActiveWaitEvent,
+  type T4ActiveWaitUnwatchInput,
+} from "@t3tools/contracts/t4/activeWait";
 import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
-import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
-import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import {
   decodeCursor,
   decodeSpec,
@@ -16,20 +19,7 @@ import {
 } from "../externalWatches/ExternalWatchStore.ts";
 import * as ExternalWatchService from "../externalWatches/ExternalWatchService.ts";
 import * as T4Sqlite from "../persistence/T4Sqlite.ts";
-import { activeStates } from "../threadTasks/ThreadTaskStore.ts";
-import * as ThreadTaskService from "../threadTasks/ThreadTaskService.ts";
 import * as ActiveWaitBus from "./ActiveWaitBus.ts";
-
-interface ThreadTaskWaitRow {
-  readonly id: string;
-  readonly subscriber_thread_id: ThreadId;
-  readonly target_thread_id: ThreadId;
-  readonly current_round: number;
-  readonly state: (typeof activeStates)[number];
-  readonly resume_hint: string | null;
-  readonly created_at: string;
-  readonly updated_at: string;
-}
 
 type ExternalWatchWaitRow = Pick<
   ExternalWatchRow,
@@ -59,11 +49,8 @@ const toWireError = (error: {
   readonly message: string;
 }) => new T4ActiveWaitError({ code: error.code, message: error.message });
 
-const needsAttention = (wait: T4ActiveWait) =>
-  wait.status === "waiting" || wait.status === "blocked";
-
 const compareActiveWaits = (a: T4ActiveWait, b: T4ActiveWait) => {
-  const attention = Number(needsAttention(b)) - Number(needsAttention(a));
+  const attention = Number(b.status === "waiting") - Number(a.status === "waiting");
   if (attention !== 0) return attention;
   if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
   if (a.id === b.id) return 0;
@@ -72,16 +59,8 @@ const compareActiveWaits = (a: T4ActiveWait, b: T4ActiveWait) => {
 
 const make = Effect.gen(function* () {
   const db = yield* T4Sqlite.T4Sqlite;
-  const store = yield* ProjectionStore.ProjectionStoreV2;
   const bus = yield* ActiveWaitBus.ActiveWaitBus;
-  const threadTasks = yield* ThreadTaskService.ThreadTaskService;
   const externalWatches = yield* ExternalWatchService.ExternalWatchService;
-
-  const resolveTitle = (threadId: ThreadId) =>
-    store.getThreadShell(threadId).pipe(
-      Effect.map((shell) => (shell && !shell.deletedAt ? shell.title : null)),
-      Effect.orElseSucceed(() => null),
-    );
 
   const toCiWait = Effect.fn("ActiveWaitService.toCiWait")(function* (row: ExternalWatchWaitRow) {
     const decoded = yield* Effect.all([
@@ -123,40 +102,16 @@ const make = Effect.gen(function* () {
     subscriberThreadId?: ThreadId,
   ) {
     const sql = yield* db.getClient.pipe(Effect.catch(storageError));
-    const [taskRows, watchRows] = yield* Effect.all([
-      subscriberThreadId === undefined
-        ? sql<ThreadTaskWaitRow>`SELECT id, subscriber_thread_id, target_thread_id, current_round, state,
-            resume_hint, created_at, updated_at FROM t4_thread_tasks WHERE state IN ${sql.in(activeStates)}`
-        : sql<ThreadTaskWaitRow>`SELECT id, subscriber_thread_id, target_thread_id, current_round, state,
-            resume_hint, created_at, updated_at FROM t4_thread_tasks
-            WHERE subscriber_thread_id=${subscriberThreadId} AND state IN ${sql.in(activeStates)}`,
+    const watchRows = yield* (
       subscriberThreadId === undefined
         ? sql<ExternalWatchWaitRow>`SELECT id, subscriber_thread_id, spec_json, cursor_json, resume_hint,
             created_at, updated_at FROM t4_external_watches WHERE state='active'`
         : sql<ExternalWatchWaitRow>`SELECT id, subscriber_thread_id, spec_json, cursor_json, resume_hint,
             created_at, updated_at FROM t4_external_watches
-            WHERE subscriber_thread_id=${subscriberThreadId} AND state='active'`,
-    ]).pipe(Effect.catch(storageError));
+            WHERE subscriber_thread_id=${subscriberThreadId} AND state='active'`
+    ).pipe(Effect.catch(storageError));
 
-    const titles = new Map<ThreadId, string | null>();
-    for (const row of taskRows) {
-      if (!titles.has(row.target_thread_id)) {
-        titles.set(row.target_thread_id, yield* resolveTitle(row.target_thread_id));
-      }
-    }
-
-    const waits: T4ActiveWait[] = taskRows.map((row) => ({
-      kind: "peer_thread",
-      id: T4ThreadTaskId.make(row.id),
-      subscriberThreadId: row.subscriber_thread_id,
-      targetThreadId: row.target_thread_id,
-      targetTitle: titles.get(row.target_thread_id) ?? null,
-      round: PositiveInt.make(Math.max(1, Number(row.current_round) || 1)),
-      status: row.state === "blocked" ? "blocked" : "running",
-      resumeHint: row.resume_hint,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    }));
+    const waits: T4ActiveWait[] = [];
     for (const row of watchRows) {
       const wait = yield* toCiWait(row);
       if (wait !== null) waits.push(wait);
@@ -210,22 +165,14 @@ const make = Effect.gen(function* () {
       });
     }
     if (kind === undefined || watchId === undefined) {
-      const tasks = yield* threadTasks
-        .unwatch(subscriber, { all: true })
-        .pipe(Effect.mapError(toWireError));
       const watches = yield* externalWatches
         .unwatch(subscriber, { all: true })
         .pipe(Effect.mapError(toWireError));
-      return { cancelled: NonNegativeInt.make(tasks.cancelled + watches.cancelled) };
+      return { cancelled: NonNegativeInt.make(watches.cancelled) };
     }
-    const result =
-      kind === "peer_thread"
-        ? yield* threadTasks
-            .unwatch(subscriber, { threadTaskId: T4ThreadTaskId.make(watchId) })
-            .pipe(Effect.mapError(toWireError))
-        : yield* externalWatches
-            .unwatch(subscriber, { watchId: T4ExternalWatchId.make(watchId) })
-            .pipe(Effect.mapError(toWireError));
+    const result = yield* externalWatches
+      .unwatch(subscriber, { watchId: T4ExternalWatchId.make(watchId) })
+      .pipe(Effect.mapError(toWireError));
     return { cancelled: NonNegativeInt.make(result.cancelled) };
   });
 
@@ -236,11 +183,7 @@ const make = Effect.gen(function* () {
     // Include pending wake outbox rows: a completed wait hands off to a pending wake before the
     // subscriber thread acquires its next activeRunId.
     const rows = yield* sql`SELECT 1 WHERE EXISTS (
-      SELECT 1 FROM t4_thread_tasks WHERE subscriber_thread_id=${threadId} AND state IN ${sql.in(activeStates)}
-    ) OR EXISTS (
       SELECT 1 FROM t4_external_watches WHERE subscriber_thread_id=${threadId} AND state='active'
-    ) OR EXISTS (
-      SELECT 1 FROM t4_thread_task_wakes WHERE subscriber_thread_id=${threadId} AND delivery_status='pending'
     ) OR EXISTS (
       SELECT 1 FROM t4_external_watch_wakes WHERE subscriber_thread_id=${threadId} AND delivery_status='pending'
     )`.pipe(Effect.catch(storageError));

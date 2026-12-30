@@ -66,7 +66,6 @@ import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-cr
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
-import { useT4ThreadBotDuty } from "./t4/t4ThreadBotDuty";
 import { vcsEnvironment } from "../../state/vcs";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { Platform, Pressable, View } from "react-native";
@@ -1640,20 +1639,7 @@ function ThreadRouteContent(
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
-  const botDuty = useT4ThreadBotDuty({
-    environmentId: environmentId ?? null,
-    selectedThread,
-    selectedThreadProject,
-    routeThreadIdentity,
-    inspectorPresentation: props.inspectorPresentation,
-    environmentLabel: selectedEnvironmentConnection?.environmentLabel,
-    threadStatusLabel,
-    canOperateThread,
-  });
   const activityItems: AppBarMenuItem[] = [];
-  if (botDuty.activityMenuItem) {
-    activityItems.push(botDuty.activityMenuItem);
-  }
   if (hasSubagents && !props.inspectorPresentation) {
     activityItems.push({
       id: "thread-agents",
@@ -1725,8 +1711,7 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
-              title={botDuty.titleOverride ?? selectedThread.title}
-              botTitle={botDuty.botTitle}
+              title={selectedThread.title}
               environmentId={selectedThread.environmentId}
               connected={routeConnectionState === "connected"}
               project={selectedThreadProject}
@@ -1843,7 +1828,6 @@ function ThreadRouteContent(
         onSubmitUserInput={requests.onSubmitUserInput}
         onDismissUserInput={requests.onDismissUserInput}
       />
-      {botDuty.botDutySheet}
     </>
   );
 }

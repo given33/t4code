@@ -1,5 +1,4 @@
 import { mobileHostedAppUrl } from "../../lib/appLinking";
-import { isBotRootThread } from "@t3tools/client-runtime/t4/proactive-bots";
 import {
   threadGroupRowLayout,
   type ThreadGroupDestination,
@@ -47,13 +46,7 @@ import {
   clearComposerDraftContent,
   useHasThreadComposerDraft,
 } from "../../state/use-composer-drafts";
-import {
-  pendingBotDutyAtom,
-  useEnvironmentSupportsProactiveBots,
-  useThreadBot,
-} from "../../state/proactiveBots";
 import { useThreadActiveWaitsBadgeKey } from "../../state/activeWaits";
-import { MobileBotAvatar } from "../bots/MobileBotAvatar";
 import { ActiveWaitsRowPill } from "./ActiveWaitsRowPill";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -1992,10 +1985,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   }, [gt, props.canGroupThreads, props.threadGroups, thread.group]);
   const hasUnsentDraft = useHasThreadComposerDraft(thread.environmentId, thread.id);
   const waitsBadgeKey = useThreadActiveWaitsBadgeKey(thread.environmentId, thread.id);
-  const supportsProactiveBots = useEnvironmentSupportsProactiveBots(thread.environmentId);
-  const threadBot = useThreadBot(thread.environmentId, thread.id);
-  const canConfigureBot =
-    !props.preview && canOperateThread && supportsProactiveBots && isBotRootThread(thread);
   const canMarkUnread = canMarkThreadUnread(thread);
   const secondaryMetaItems = useMemo<MenuAction[]>(
     () => [
@@ -2040,15 +2029,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     // submenu would lose its children there.
     const groupsUnderMore = Platform.OS === "ios";
     const organizeBase: MenuAction[] = [
-      ...(canConfigureBot
-        ? [
-            {
-              id: "bot-duty",
-              title: threadBot ? gt`Bot Settings` : gt`Convert to Bot`,
-              image: "cpu",
-            } satisfies MenuAction,
-          ]
-        : []),
       ...(groupsUnderMore ? [] : groupMenuItems),
       ...(canMoveWorkspace
         ? [
@@ -2181,8 +2161,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       m,
     );
   }, [
-    canConfigureBot,
-    threadBot,
     hasUnsentDraft,
     autoSettleMenuItems,
     canShareWithGuest,
@@ -2212,11 +2190,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ) => {
       if (nativeEvent.event === "discard-draft") {
         clearComposerDraftContent(rowIdentity);
-        return;
-      }
-      if (nativeEvent.event === "bot-duty") {
-        appAtomRegistry.set(pendingBotDutyAtom, { threadKey: rowIdentity });
-        onSelectThread(thread);
         return;
       }
       if (nativeEvent.event === "select") {
@@ -2316,7 +2289,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       gt,
       m,
       rowIdentity,
-      onSelectThread,
       onNewThreadOnBranch,
       onStartMultiSelect,
       thread,
@@ -2441,10 +2413,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const canUseMenu =
     canOperateThread || (triageOnly && TRIAGE_MENU_ACTION_IDS.has(swipeActions.primary));
 
-  const botRow = !props.preview ? threadBot : null;
-  const botBadgeLabel = botRow
-    ? gt({ context: "badge marking a specialist bot in a mixed thread list" })`Bot`
-    : null;
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const muteTitle =
     status === "ready" &&
@@ -2460,15 +2428,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       : rowAppearance.foregroundClassName;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
-    title: botRow ? botRow.name : thread.title,
+    title: thread.title,
     titleClassName: cn(
       "text-base",
       !recede && "font-t3-medium",
       titleColor,
       isRegeneratingTitle && "opacity-55",
     ),
-    botBadgeLabel,
-    botBadgeMuted: muteTitle && !selected,
     selected,
     project: props.project,
     projectDisplayName: props.projectDisplayName,
@@ -2576,7 +2542,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const replacesProjectIcon =
     selectionMode &&
     !grouped &&
-    !botRow &&
     Boolean(props.project) &&
     VISIBLE_ROW_LINES.some((line) => rowLayout[line].some((token) => token.id === "projectIcon"));
   const checkboxSize =
@@ -2624,7 +2589,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       layout={
         props.outline ? threadGroupRowLayout(props.outline.differences, rowLayout) : rowLayout
       }
-      hideProjectIcon={botRow !== null}
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
@@ -2680,23 +2644,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     />
   );
 
-  const cardContent = botRow ? (
-    <View className="flex-row items-center gap-2.5">
-      <MobileBotAvatar
-        name={botRow.name}
-        seed={botRow.threadId}
-        environmentId={thread.environmentId}
-        avatar={botRow.avatar}
-        avatarText={botRow.avatarText}
-        avatarColor={botRow.avatarColor}
-        statusTone={status === "working" || status === "preparing" ? "working" : null}
-        size="row"
-      />
-      <View className="min-w-0 flex-1">{cardLines}</View>
-    </View>
-  ) : (
-    cardLines
-  );
+  const cardContent = cardLines;
 
   // Keep one View around ThreadRowLines so sync/busy opacity changes do not remount its subtree mid-tap.
   // Not collapsable: without an opacity Android drops the native view, and a quick change back can
@@ -2876,29 +2824,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               : cn("min-h-[44px] py-2", THREAD_LIST_ROW_CONTENT_CLASS_NAME, sidebarPane && "px-3"),
           )}
         >
-          {selectionMode && !inFolder && !botRow && props.project ? (
+          {selectionMode && !inFolder && props.project ? (
             selectionCheckbox
           ) : (
             <>
               {selectionCheckbox}
-              {botRow ? (
-                <MobileBotAvatar
-                  name={botRow.name}
-                  seed={botRow.threadId}
-                  environmentId={thread.environmentId}
-                  avatar={botRow.avatar}
-                  avatarText={botRow.avatarText}
-                  avatarColor={botRow.avatarColor}
-                  statusTone={status === "working" || status === "preparing" ? "working" : null}
-                  size={
-                    (!inFolder && Boolean(providerNameLabel)) || Boolean(props.searchMatch)
-                      ? "row"
-                      : "xs"
-                  }
-                />
-              ) : !inFolder &&
-                props.project &&
-                !rowLayout.hidden.some((token) => token.id === "projectIcon") ? (
+              {!inFolder &&
+              props.project &&
+              !rowLayout.hidden.some((token) => token.id === "projectIcon") ? (
                 <View className={selected && snoozedRow ? undefined : "opacity-40"}>
                   <ProjectFavicon
                     environmentId={thread.environmentId}
@@ -2914,51 +2847,17 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             </>
           )}
           <View className="min-w-0 flex-1">
-            {botRow && botBadgeLabel ? (
-              <View className="flex-row items-center gap-1.5">
-                <Text
-                  className={cn(
-                    "shrink text-base",
-                    inFolder && !recede && "font-t3-medium",
-                    inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
-                    (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
-                  )}
-                  numberOfLines={1}
-                >
-                  {botRow.name}
-                </Text>
-                <View
-                  className={cn(
-                    "shrink-0 rounded-md px-1.5 py-0.5",
-                    selected ? "bg-white/20" : "bg-foreground/10",
-                  )}
-                >
-                  <Text
-                    className={cn(
-                      "font-t3-medium text-[10px] leading-tight",
-                      selected
-                        ? selectedThreadRowColors.foregroundClassName
-                        : rowAppearance.mutedForegroundClassName,
-                    )}
-                    numberOfLines={1}
-                  >
-                    {botBadgeLabel}
-                  </Text>
-                </View>
-              </View>
-            ) : (
-              <Text
-                className={cn(
-                  "text-base",
-                  inFolder && !recede && "font-t3-medium",
-                  inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
-                  (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
-                )}
-                numberOfLines={1}
-              >
-                {thread.title}
-              </Text>
-            )}
+            <Text
+              className={cn(
+                "text-base",
+                inFolder && !recede && "font-t3-medium",
+                inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
+                (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
+              )}
+              numberOfLines={1}
+            >
+              {thread.title}
+            </Text>
             {!inFolder && providerNameLabel ? (
               <Text
                 className={cn(
@@ -3148,8 +3047,6 @@ export interface ThreadRowItemContent {
   readonly environmentId: EnvironmentId;
   readonly title: string;
   readonly titleClassName: string;
-  readonly botBadgeLabel?: string | null;
-  readonly botBadgeMuted?: boolean;
   readonly selected?: boolean;
   readonly project:
     | (Pick<
@@ -3228,41 +3125,7 @@ export function threadRowItemNode(
   const { metrics, tone, project, pr, agents } = content;
   switch (token.id) {
     case "title":
-      return content.botBadgeLabel ? (
-        <View className="flex-row items-center gap-1.5">
-          <Text
-            className={cn("shrink", content.titleClassName)}
-            numberOfLines={token.form === "truncate" ? 1 : 2}
-            onTextLayout={metrics.onTitleTextLayout}
-          >
-            {content.title}
-          </Text>
-          <View
-            className={cn(
-              "shrink-0 rounded-md px-1.5 py-0.5",
-              content.selected
-                ? "bg-white/20"
-                : content.botBadgeMuted
-                  ? "bg-foreground/[0.08]"
-                  : "bg-foreground/12",
-            )}
-          >
-            <Text
-              className={cn(
-                "font-t3-medium text-[10px] leading-tight",
-                content.selected
-                  ? selectedThreadRowColors.foregroundClassName
-                  : content.botBadgeMuted
-                    ? content.tone.text
-                    : "text-foreground",
-              )}
-              numberOfLines={1}
-            >
-              {content.botBadgeLabel}
-            </Text>
-          </View>
-        </View>
-      ) : (
+      return (
         <Text
           className={content.titleClassName}
           numberOfLines={token.form === "truncate" ? 1 : 2}

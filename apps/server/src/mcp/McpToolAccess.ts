@@ -1,10 +1,10 @@
-import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
+import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
 import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts/orchestratorMcp";
-import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -24,9 +24,6 @@ import {
 } from "../orchestration-v2/DispatchModeLimit.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
-import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import { readOnlyConsultDenied, UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
-import * as RealmGate from "../t4/realm/RealmGate.ts";
 import {
   adoptedThreadOutsideLink,
   assertFullAccessNamingLink,
@@ -173,17 +170,6 @@ const requireThreadCaller = McpInvocationContext.McpInvocationContext.pipe(
   Effect.flatMap((scope) => McpInvocationContext.requireThreadScope(scope, "This tool")),
 );
 
-const assertTrustedCallerWrite = (caller: Caller, action: string) =>
-  UntrustedIngressGuard.pipe(
-    Effect.flatMap((guard) =>
-      guard.assertTrustedWrite({
-        threadId: caller.caller?.id ?? caller.scope.thread?.threadId,
-        activeRunId: caller.caller?.activeRunId ?? null,
-        action,
-      }),
-    ),
-  );
-
 export const reads = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
   declare(
     (params: P) => handle(params),
@@ -203,31 +189,11 @@ export const readsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A
 
 export const actsAsCaller = <P, A, E, R>(
   handle: (params: P, activeRunId: RunId | null) => Effect.Effect<A, E, R>,
-  options?: {
-    readonly allowInReadOnlyConsult?: boolean;
-    readonly allowUntrustedCaller?: boolean;
-  },
 ) =>
   declare(
     (params: P) =>
       requireThreadCaller.pipe(
         Effect.andThen(writingCaller),
-        Effect.tap((caller) =>
-          Effect.gen(function* () {
-            if (options?.allowInReadOnlyConsult !== true) {
-              const guard = yield* UntrustedIngressGuard;
-              const isConsult = yield* guard.isReadOnlyConsultCaller({
-                threadId: caller.caller?.id ?? caller.scope.thread?.threadId,
-              });
-              if (isConsult) {
-                return yield* readOnlyConsultDenied("thread_action");
-              }
-            }
-            if (options?.allowUntrustedCaller !== true) {
-              yield* assertTrustedCallerWrite(caller, "thread_action");
-            }
-          }),
-        ),
         Effect.flatMap(({ caller }) => handle(params, caller?.activeRunId ?? null)),
       ),
     undefined,
@@ -248,7 +214,6 @@ export const writes = <P, A, E, R>(
   declare(
     (params: P) =>
       orchestratingCaller.pipe(
-        Effect.tap((caller) => assertTrustedCallerWrite(caller, "environment_write")),
         Effect.tap((caller) =>
           options?.linkedCallers === "allowed"
             ? Effect.void
@@ -259,10 +224,7 @@ export const writes = <P, A, E, R>(
         ),
         Effect.flatMap(() => handle(params)),
       ),
-    () =>
-      orchestratingCaller.pipe(
-        Effect.tap((caller) => assertTrustedCallerWrite(caller, "environment_write")),
-      ),
+    () => orchestratingCaller,
   );
 
 /**
@@ -274,7 +236,6 @@ export const writesOwnerWork = <P, A, E, R>(
   handle: (params: P) => Effect.Effect<A, E, R>,
 ) => {
   const check = orchestratingCaller.pipe(
-    Effect.tap((caller) => assertTrustedCallerWrite(caller, what)),
     Effect.tap((caller) => assertNotLinked(caller, what)),
     Effect.tap((caller) => assertBroadestAccess(caller, what)),
   );
@@ -289,14 +250,10 @@ export const writesWithCapability = <P, A, E, R>(handle: (params: P) => Effect.E
   declare(
     (params: P) =>
       writingCaller.pipe(
-        Effect.tap((caller) => assertTrustedCallerWrite(caller, "external_capability_write")),
         Effect.tap((caller) => assertNotLinked(caller, "start work here that is not its link's")),
         Effect.flatMap(() => handle(params)),
       ),
-    () =>
-      writingCaller.pipe(
-        Effect.tap((caller) => assertTrustedCallerWrite(caller, "external_capability_write")),
-      ),
+    () => writingCaller,
   );
 
 export const writesThreads = <P, A, E, R>(
@@ -307,7 +264,6 @@ export const writesThreads = <P, A, E, R>(
     (params: P) =>
       Effect.gen(function* () {
         const caller = yield* writingCaller;
-        yield* assertTrustedCallerWrite(caller, "thread_write");
         for (const threadId of threads(params)) {
           if (threadId === undefined || threadId === caller.scope.thread?.threadId) continue;
           const target = yield* caller.threads
@@ -351,8 +307,7 @@ export const writesThreads = <P, A, E, R>(
           ),
         );
       }),
-    () =>
-      writingCaller.pipe(Effect.tap((caller) => assertTrustedCallerWrite(caller, "thread_write"))),
+    () => writingCaller,
   );
 
 const escalationDenied = (refusal: DispatchModeRefusal) =>
@@ -386,18 +341,8 @@ export const startsThreads = <P, A, E, R>(
 ) => {
   const started = Effect.fn("McpToolAccess.started")(function* (caller: Caller, params: P) {
     const requested = modes(params);
-    const guard = yield* UntrustedIngressGuard;
-    const threadId = caller.caller?.id ?? caller.scope.thread?.threadId;
-    if (yield* guard.isReadOnlyConsultCaller({ threadId })) {
-      return yield* readOnlyConsultDenied("start_thread");
-    }
-    const untrusted = yield* guard.isUntrustedCaller({
-      threadId,
-      activeRunId: caller.caller?.activeRunId ?? null,
-    });
-    const effectiveLimit: RuntimeMode = untrusted ? "approval-required" : caller.limits.runtimeMode;
     return {
-      runtimeMode: yield* resolveRuntimeMode(effectiveLimit, requested.runtimeMode),
+      runtimeMode: yield* resolveRuntimeMode(caller.limits.runtimeMode, requested.runtimeMode),
       interactionMode: yield* resolveInteractionMode(
         caller.limits.interactionMode,
         requested.interactionMode,
@@ -412,11 +357,7 @@ export const startsThreads = <P, A, E, R>(
         if (linked !== "stamped") yield* assertNotLinked(caller, linked.refused);
         return yield* handle(params, yield* started(caller, params));
       }),
-    (params: P) =>
-      writingCaller.pipe(
-        Effect.tap((caller) => assertTrustedCallerWrite(caller, "remote_thread_launch")),
-        Effect.flatMap((caller) => started(caller, params)),
-      ),
+    (params: P) => writingCaller.pipe(Effect.flatMap((caller) => started(caller, params))),
   );
 };
 
@@ -476,12 +417,10 @@ export const writesEnvironment = <P, A, E, R>(
   },
 ) => {
   const allow = (caller: Caller) =>
-    assertTrustedCallerWrite(caller, changesEnvironment).pipe(
-      Effect.andThen(
-        options?.linkedCallers === "allowed"
-          ? Effect.void
-          : assertNotLinked(caller, changesEnvironment),
-      ),
+    (options?.linkedCallers === "allowed"
+      ? Effect.void
+      : assertNotLinked(caller, changesEnvironment)
+    ).pipe(
       Effect.andThen(assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment)),
     );
   // Handlers check again under a thread lock, where nothing may wait for a wake's run.
@@ -495,7 +434,6 @@ export const writesEnvironment = <P, A, E, R>(
     // Linked work never reaches a link at all; that is checked as the call goes.
     () =>
       orchestratingCaller.pipe(
-        Effect.tap((caller) => assertTrustedCallerWrite(caller, changesEnvironment)),
         Effect.tap((caller) => assertFullAccess(caller, fullAccessRequired)),
       ),
   );
@@ -565,79 +503,6 @@ const THREAD_ONLY = new Set<unknown>([
  * environment, which checks the rest. The handler here never sees
  * `environmentId`, so it cannot leak into what it writes.
  */
-export const isInboundRelayScope = (scope: McpInvocationContext.McpInvocationScope): boolean =>
-  scope.client?.linked === true && scope.client.directTransport === false;
-
-export const assertProjectAllowedForScope = Effect.fn("McpToolAccess.assertProjectAllowedForScope")(
-  function* (scope: McpInvocationContext.McpInvocationScope, projectId: ProjectId) {
-    if (!isInboundRelayScope(scope)) return;
-    const realmGate = yield* RealmGate.RealmGate;
-    if ((yield* realmGate.projectRealm(projectId)) === "company") {
-      return yield* new OrchestratorMcpFailure({
-        code: "capability_denied",
-        message:
-          "Blocked by company RealmGate: company-isolated projects cannot be accessed over a relay connection.",
-      });
-    }
-  },
-);
-
-export const filterNonCompanyProjects = Effect.fn("McpToolAccess.filterNonCompanyProjects")(
-  function* <T>(
-    scope: McpInvocationContext.McpInvocationScope,
-    items: ReadonlyArray<T>,
-    getProjectId: (item: T) => ProjectId | null | undefined,
-  ): Effect.fn.Return<ReadonlyArray<T>> {
-    if (!isInboundRelayScope(scope)) return items;
-    const realmGate = yield* RealmGate.RealmGate;
-    const cache = new Map<ProjectId, string>();
-    const kept: Array<T> = [];
-    for (const item of items) {
-      const projectId = getProjectId(item);
-      if (projectId == null) continue;
-      let realm = cache.get(projectId);
-      if (realm === undefined) {
-        realm = yield* realmGate.projectRealm(projectId);
-        cache.set(projectId, realm);
-      }
-      if (realm !== "company") kept.push(item);
-    }
-    return kept;
-  },
-);
-
-const assertInboundRelayRealmAllowed = Effect.fn("McpToolAccess.assertInboundRelayRealmAllowed")(
-  function* (scope: McpInvocationContext.McpInvocationScope, params: unknown) {
-    if (!isInboundRelayScope(scope)) return;
-    if (!Predicate.isReadonlyObject(params)) return;
-    const projectIds = new Set<ProjectId>();
-    const rawProjectId =
-      typeof params.projectId === "string" && params.projectId.trim().length > 0
-        ? ProjectId.make(params.projectId)
-        : undefined;
-    if (rawProjectId !== undefined) projectIds.add(rawProjectId);
-
-    const threadIds = [params.threadId, params.targetThreadId].filter(
-      (value): value is string => typeof value === "string" && value.trim().length > 0,
-    );
-    if (threadIds.length > 0) {
-      const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
-      if (Option.isSome(threads)) {
-        for (const rawThreadId of threadIds) {
-          const shell = yield* threads.value
-            .getThreadShell(ThreadId.make(rawThreadId))
-            .pipe(Effect.orElseSucceed(() => null));
-          if (shell !== null) projectIds.add(shell.projectId);
-        }
-      }
-    }
-
-    for (const projectId of projectIds) {
-      yield* assertProjectAllowedForScope(scope, projectId);
-    }
-  },
-);
-
 const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record<string, Tool.Any>>(
   toolkit: Toolkit.Toolkit<Tools>,
   declarations: Handlers<Tools>,
@@ -660,12 +525,7 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
     const localHere = handlers[name] as (
       params: object,
     ) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>;
-    const guardedHere = Effect.fnUntraced(function* (params: object) {
-      const scope = yield* McpInvocationContext.McpInvocationContext;
-      yield* assertInboundRelayRealmAllowed(scope, params);
-      return yield* localHere(params);
-    });
-    handlers[name] = guardedHere;
+    handlers[name] = localHere;
     if (!takesLinkedEnvironment(tool)) continue;
     const forwarded = forwardedOf(declaration) as
       | Forwarded<object, unknown, Tool.Failure<Tools[keyof Tools]>, never>
@@ -678,7 +538,7 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const target = PeerForwarding.remoteTarget(scope, environmentId);
-        if (target === undefined) return yield* guardedHere(params);
+        if (target === undefined) return yield* localHere(params);
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
         yield* (remote as RemoteCheck<typeof params>)(params);
         if (Option.isNone(forwarding)) return yield* linksUnavailable;

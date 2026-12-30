@@ -1,7 +1,6 @@
 import { PositiveInt, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { T4ActiveWait } from "@t3tools/contracts/t4/activeWait";
 import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
-import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -11,20 +10,12 @@ import { activeWaitsBannerItem, type ActiveWaitsBannerInput } from "./ActiveWait
 const subscriberThreadId = ThreadId.make("subscriber");
 const at = "2026-12-01T10:00:00.000Z";
 
-const peer = (id: string, status: "running" | "blocked" = "running"): T4ActiveWait => ({
-  kind: "peer_thread",
-  id: T4ThreadTaskId.make(id),
-  subscriberThreadId,
-  targetThreadId: ThreadId.make(`target-${id}`),
-  targetTitle: `Target ${id}`,
-  round: PositiveInt.make(1),
-  status,
-  resumeHint: "Resumes when the peer replies",
-  createdAt: at,
-  updatedAt: at,
-});
-
-const ci = (id: string, runUrl: string | null = null): T4ActiveWait => ({
+const ci = (
+  id: string,
+  status: T4ActiveWait["status"] = "waiting",
+  runUrl: string | null = null,
+  resumeHint: string | null = null,
+): T4ActiveWait => ({
   kind: "ci_run",
   id: T4ExternalWatchId.make(id),
   subscriberThreadId,
@@ -32,8 +23,8 @@ const ci = (id: string, runUrl: string | null = null): T4ActiveWait => ({
   runId: PositiveInt.make(42),
   runUrl,
   workflowName: "Release",
-  status: "waiting",
-  resumeHint: null,
+  status,
+  resumeHint,
   createdAt: at,
   updatedAt: at,
 });
@@ -62,15 +53,15 @@ describe("activeWaitsBannerItem", () => {
     expect(activeWaitsBannerItem(input([]), m)).toBeNull();
   });
 
-  it("shows a single running peer wait as an info banner with its hint and actions", () => {
-    const wait = peer("1");
+  it("shows a single in-progress CI wait as an info banner with its hint and actions", () => {
+    const wait = ci("1", "in_progress", null, "Resumes when CI finishes");
     const item = activeWaitsBannerItem(input([wait]), m);
     expect(item).toMatchObject({
       id: `active-waits:${subscriberThreadId}`,
       group: "attention",
       variant: "info",
       title: "title:1",
-      description: "Resumes when the peer replies",
+      description: "Resumes when CI finishes",
     });
     const actions = item?.actions;
     expect(isValidElement(actions)).toBe(true);
@@ -79,7 +70,7 @@ describe("activeWaitsBannerItem", () => {
 
   it("warns when a CI run waits for approval and omits an empty hint", () => {
     const item = activeWaitsBannerItem(
-      input([ci("2", "https://github.com/acme/app/actions/runs/42")]),
+      input([ci("2", "waiting", "https://github.com/acme/app/actions/runs/42")]),
       m,
     );
     expect(item?.variant).toBe("warning");
@@ -87,14 +78,17 @@ describe("activeWaitsBannerItem", () => {
   });
 
   it("collapses several waits into a count title with Details and Unwatch all", () => {
-    const item = activeWaitsBannerItem(input([peer("1"), peer("2", "blocked")]), m);
+    const item = activeWaitsBannerItem(input([ci("1", "in_progress"), ci("2", "waiting")]), m);
     expect(item).toMatchObject({ variant: "warning", title: "Waiting on 2 tasks" });
     const actions = item?.actions as ReactElement<{ children: ReadonlyArray<unknown> }>;
     expect(actions.props.children.filter(Boolean)).toHaveLength(2);
   });
 
   it("keeps Details but hides Unwatch all without operate permission", () => {
-    const item = activeWaitsBannerItem(input([peer("1"), ci("2")], { canUnwatch: false }), m);
+    const item = activeWaitsBannerItem(
+      input([ci("1", "in_progress"), ci("2", "waiting")], { canUnwatch: false }),
+      m,
+    );
     const actions = item?.actions as ReactElement<{ children: ReadonlyArray<unknown> }>;
     expect(actions.props.children.filter(Boolean)).toHaveLength(1);
   });

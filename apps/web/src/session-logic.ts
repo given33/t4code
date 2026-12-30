@@ -47,7 +47,6 @@ import type {
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { ThreadRunSummary, ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
-import { presentThreadTaskNotice } from "@t3tools/client-runtime/t4/thread-task-notice";
 import {
   turnItemIsWithdrawnReply,
   turnItemIsWorkspacePreparation,
@@ -619,7 +618,6 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const attempt = resolveAttempt(item);
     const attemptMetadata = attempt === undefined ? {} : { attempt };
     if (item.type === "notification") {
-      const notice = presentThreadTaskNotice(item, input.resolve ?? mSource);
       entries.push({
         id: item.id,
         kind: "work",
@@ -628,10 +626,9 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: notice.summary,
+          label: item.summary,
           tone: "info",
           itemType: item.type,
-          structuredPayload: notice,
           projectedItem: row,
         },
         ...attemptMetadata,

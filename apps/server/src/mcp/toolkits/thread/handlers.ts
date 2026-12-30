@@ -29,8 +29,8 @@ import {
   unavailable,
 } from "../../threadAccess.ts";
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
-import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
+import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
@@ -227,22 +227,13 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     Effect.gen(function* () {
       const { caller } = yield* readCaller();
       const scope = yield* McpInvocationContext.McpInvocationContext;
-      const targetProjectId = input.projectId ?? caller?.projectId;
-      if (targetProjectId !== undefined) {
-        yield* McpToolAccess.assertProjectAllowedForScope(scope, targetProjectId);
-      }
       const threadSearch = yield* ThreadSearch.ThreadSearch;
       const { matches } = yield* threadSearch
-        .searchThreads({ ...input, projectId: targetProjectId })
+        .searchThreads({ ...input, projectId: input.projectId ?? caller?.projectId })
         .pipe(Effect.mapError(unavailable));
-      const allowedMatches = yield* McpToolAccess.filterNonCompanyProjects(
-        scope,
-        matches,
-        (match) => match.projectId,
-      );
       return {
         currentThreadId: scope.thread?.threadId ?? null,
-        matches: allowedMatches.map((match) => ({
+        matches: matches.map((match) => ({
           ...match,
           link: McpInvocationContext.threadLinkFor(scope, match.threadId, match.title),
         })),
@@ -396,30 +387,28 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
-  t3_submit_output: McpToolAccess.actsAsCaller(
-    (input) =>
-      Effect.gen(function* () {
-        const { scope, threads } = yield* readCaller();
-        if (scope.thread === undefined) return yield* unavailable();
-        return yield* threads
-          .submitRunOutput({
-            threadId: scope.thread.threadId,
-            commandId: yield* newCommandId(),
-            json: input.json,
-          })
-          .pipe(
-            Effect.mapError((error) =>
-              error._tag === "ThreadManagementRunOutputRejectedError"
-                ? new OrchestratorMcpFailure({
-                    code: "invalid_request",
-                    // The agent wrote the value, so it is told what in it did not fit.
-                    message: rejectionText(error),
-                  })
-                : unavailable(),
-            ),
-          );
-      }),
-    { allowInReadOnlyConsult: true, allowUntrustedCaller: true },
+  t3_submit_output: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { scope, threads } = yield* readCaller();
+      if (scope.thread === undefined) return yield* unavailable();
+      return yield* threads
+        .submitRunOutput({
+          threadId: scope.thread.threadId,
+          commandId: yield* newCommandId(),
+          json: input.json,
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "ThreadManagementRunOutputRejectedError"
+              ? new OrchestratorMcpFailure({
+                  code: "invalid_request",
+                  // The agent wrote the value, so it is told what in it did not fit.
+                  message: rejectionText(error),
+                })
+              : unavailable(),
+          ),
+        );
+    }),
   ),
   t3_queue: McpToolAccess.either(
     (input) => input.action === "list" || input.action === "read",

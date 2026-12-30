@@ -41,7 +41,6 @@ const makePhases = (
   new Map(entries.map(([id, phase]) => [EnvironmentId.make(id), phase]));
 
 const state = vi.hoisted(() => ({
-  specialist: false,
   reply: null as unknown,
   remote: null as unknown,
   cached: null as unknown,
@@ -50,17 +49,6 @@ const state = vi.hoisted(() => ({
   > | null,
   catalogAtom: null as Atom.Writable<TestCatalogState> | null,
   phasesAtom: null as Atom.Writable<ReadonlyMap<EnvironmentId, TestConnectionPhase>> | null,
-}));
-vi.mock(import("../../state/proactiveBots"), () => ({
-  useThreadBot: (environmentId, threadId) =>
-    state.specialist && environmentId === "remote" && threadId === "older-thread"
-      ? ({
-          name: "Reviewer",
-          avatar: { kind: "monogram" },
-          avatarText: "RV",
-          avatarColor: "blue",
-        } as never)
-      : null,
 }));
 vi.mock(import("../../state/threads"), async () => {
   const { Atom: EffectAtom } = await import("effect/reactivity");
@@ -188,7 +176,6 @@ function setup() {
   >(AsyncResult.initial());
   const registry = AtomRegistry.make();
   state.reply = reply;
-  state.specialist = false;
   state.cached = null;
   registry.set(state.linkedLinksAtom!, AsyncResult.success({ links: [] }));
   registry.set(state.catalogAtom!, {
@@ -221,39 +208,6 @@ function setup() {
   };
   return { reply, registry };
 }
-
-it("shows the specialist's own name and avatar only on its home environment", async () => {
-  const { registry, reply } = setup();
-  using _registry = { [Symbol.dispose]: () => registry.dispose() };
-  state.specialist = true;
-  const environmentId = EnvironmentId.make("environment");
-  const threadId = ThreadId.make("older-thread");
-  registry.set(
-    reply,
-    AsyncResult.success({
-      [threadId]: { title: "Local essay", projectId: ProjectId.make("essay-project") },
-    }),
-  );
-  await using screen = await render(
-    <RegistryContext value={registry}>
-      <MarkdownThreadLink
-        environmentId={environmentId}
-        link={{ environmentId: EnvironmentId.make("remote"), threadId }}
-        label="Original name"
-      />
-      <MarkdownThreadLink
-        environmentId={environmentId}
-        link={{ environmentId, threadId }}
-        label={null}
-      />
-    </RegistryContext>,
-  );
-  const specialist = screen.getByRole("link", { name: "Thread, Reviewer" });
-  await expect.element(specialist.getByText("RV", { exact: true })).toBeVisible();
-  await expect.element(specialist.getByRole("img")).not.toBeInTheDocument();
-  const local = screen.getByRole("link", { name: "Thread, Local essay" });
-  await expect.element(local.getByRole("img", { name: "Essays project icon" })).toBeVisible();
-});
 
 it("resolves an unloaded thread with its icon and the correct destination", async () => {
   const { reply, registry } = setup();

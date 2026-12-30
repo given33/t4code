@@ -239,12 +239,15 @@ export function normalizeAcpRegistryLiveConfiguration(
           name: model.name,
           description: model.description ?? null,
         }))
-      : flattenSelectChoices(modelOption.options).map((model) => ({
-          id: model.value,
-          name: model.name,
-          description: model.description ?? null,
-          ...(model.groupName ? { group: model.groupName } : {}),
-        }));
+      : modelOption.options.flatMap((entry) => {
+          const group = "value" in entry ? undefined : entry.name;
+          return ("value" in entry ? [entry] : entry.options).map((model) => ({
+            id: model.value,
+            name: model.name,
+            description: model.description ?? null,
+            ...(group ? { group } : {}),
+          }));
+        });
   const boundedCurrentModelId =
     currentModelId === undefined
       ? null

@@ -56,23 +56,20 @@ describe("Duo list clearance", () => {
 });
 
 describe("workspace root navigation", () => {
-  it("pairs Settings, chats, bots, issues and pull requests with a detail column, and keeps Usage one page", () => {
-    expect(workspaceUsesColumns("bots")).toBe(true);
+  it("pairs Settings, chats, issues and pull requests with a detail column, and keeps Usage one page", () => {
     expect(workspaceUsesColumns("usage")).toBe(false);
     expect(workspaceUsesColumns("workflows")).toBe(false);
     expect(workspaceUsesColumns("usage", true)).toBe(true);
     expect(workspaceUsesColumns("threads")).toBe(true);
     expect(workspaceUsesColumns("pullRequests")).toBe(true);
     expect(workspaceTabOf("Thread")).toBe("threads");
-    expect(workspaceTabOf("Thread", "bots")).toBe("bots");
-    expect(workspaceTabOf("PullRequest", "bots")).toBe("pullRequests");
-    expect(workspaceTabOf("Issue", "bots")).toBe("issues");
+    expect(workspaceTabOf("PullRequest")).toBe("pullRequests");
+    expect(workspaceTabOf("Issue")).toBe("issues");
   });
 
   it("resolves saved custom tab order and fills missing registered tabs", () => {
     expect(resolveWorkspaceTabOrder(undefined)).toEqual([
       "threads",
-      "bots",
       "pullRequests",
       "issues",
       "usage",
@@ -81,7 +78,6 @@ describe("workspace root navigation", () => {
       "usage",
       "issues",
       "threads",
-      "bots",
       "pullRequests",
     ]);
   });
@@ -115,12 +111,6 @@ describe("workspace root navigation", () => {
       scrollOffset: 240,
       searchMode: "active",
     });
-    state = workspaceTabsReducer(state, { type: "select", tab: "bots" });
-    state = workspaceTabsReducer(state, { type: "search" });
-    state = workspaceTabsReducer(state, { type: "query", query: "gmail" });
-    expect(state.tabs.bots).toMatchObject({ query: "gmail", searchMode: "active" });
-    state = workspaceTabsReducer(state, { type: "cancel" });
-    expect(state.tabs.bots).toMatchObject({ query: "", searchMode: "resting" });
   });
 
   it("clear keeps search active without losing the position cancel restores", () => {
@@ -282,13 +272,6 @@ vi.mock("../../../components/ui/useAndroidControlSizing", () => ({
   useAndroidControlSizing: () => ({ fabClearance: 64, scale: 1, fabSize: 56 }),
 }));
 vi.mock("../../home/HomeRouteScreen", () => ({ HomeRouteScreen: () => null }));
-vi.mock("../../bots/BotsScreen", () => ({ BotsScreen: () => null }));
-vi.mock("../../../state/atom-registry", () => ({
-  appAtomRegistry: { set: () => undefined },
-}));
-vi.mock("../../../state/proactiveBots", () => ({
-  mobileHireBotSheetOpenAtom: {},
-}));
 vi.mock("../../pull-requests/PullRequestFilterMenuContext", () => ({
   PullRequestFilterMenuProvider: ({ children }: { children: ReactNode }) =>
     createElement("div", null, children),

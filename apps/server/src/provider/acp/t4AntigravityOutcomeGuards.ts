@@ -1,6 +1,8 @@
 import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import type { AcpPromptOutcomeWatchOptions } from "@t3tools/provider-acp/server/adapter";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -179,4 +181,76 @@ export function makeLocationRetryGate(input: {
   };
 }
 
+export const makeAntigravityOutcomeGuard = Effect.fnUntraced(function* (
+  profileRoot: string,
+  before: number | undefined,
+  options?: AcpPromptOutcomeWatchOptions & {
+    readonly onAccountRestricted?: () => Effect.Effect<void>;
+  },
+) {
+  const gate = makeLocationRetryGate({
+    profileRoot,
+    watchStartedAtMs: DateTime.toEpochMillis(yield* DateTime.now),
+    isOutcomeResume: options?.isOutcomeResume === true,
+    previousOutcomeFailure: options?.previousOutcomeFailure,
+  });
+  return Effect.fnUntraced(function* <T extends { readonly failure: FailureSummary }>(
+    now: DateTime.Utc | undefined,
+    step: { readonly reachedModel: boolean; readonly sessionReachedModel: boolean } | undefined,
+    after: number | undefined,
+    classify: (allowLocationRetry: boolean) => T | undefined,
+  ) {
+    const reachedModel = step?.reachedModel === true;
+    const failure = classify(
+      gate.allows(now, {
+        reachedModel,
+        sessionRecentlyActive:
+          step?.sessionReachedModel === true && recentSessionActivity(before, after),
+      }),
+    );
+    gate.record(now, reachedModel, failure?.failure);
+    if (failure?.failure.code === "TOS_VIOLATION" && options?.onAccountRestricted)
+      yield* options.onAccountRestricted();
+    return failure;
+  });
+});
+
 export const RECENT_SESSION_ACTIVITY_WINDOW_MS = RECENT_PROFILE_SUCCESS_WINDOW_MS;
+
+export function antigravityApiFailure(
+  httpStatus: string,
+  message: string,
+  status: string | undefined,
+  resetAt: string | null,
+  reachedModel: boolean,
+  allowTransientLocationRetry: boolean,
+) {
+  const rateLimited = httpStatus === "429" || status === "RESOURCE_EXHAUSTED";
+  // A 404 before the selected model has ever answered is an unknown or unentitled model;
+  // after the turn (or this session on the same model) already reached the model, it is a
+  // transient edge error that can resume cleanly.
+  const transientNotFound = httpStatus === "404" && reachedModel;
+  const transientServerError = Number(httpStatus) >= 500;
+  const locationUnsupported = isLocationUnsupported(httpStatus, status, message);
+  const transientLocationError = allowTransientLocationRetry && locationUnsupported;
+  const failure = makeProviderFailure({
+    class: rateLimited ? "usage_limit" : "provider_error",
+    message: message.trim(),
+    code: locationUnsupported ? "FAILED_PRECONDITION" : (status ?? null),
+    retryable: rateLimited || transientNotFound || transientServerError || transientLocationError,
+    resetAt,
+  });
+  if (transientLocationError) return transientLocationResume(failure);
+  return transientNotFound || transientServerError
+    ? { failure, threadDisposition: "reusable" as const, resumeWith: "continue" }
+    : { failure, threadDisposition: "reusable" as const };
+}
+
+function recentSessionActivity(before: number | undefined, after: number | undefined) {
+  return (
+    before !== undefined &&
+    after !== undefined &&
+    after >= before &&
+    after - before <= RECENT_SESSION_ACTIVITY_WINDOW_MS
+  );
+}

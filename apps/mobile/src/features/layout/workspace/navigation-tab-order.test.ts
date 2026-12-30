@@ -23,13 +23,12 @@ describe("navigation tab order", () => {
     expect(navigationCustomizationAvailable(4)).toBe(true);
   });
 
-  it("fills missing sections (inserting Bots right after Threads) and drops removed placeholders, duplicates, and Settings", () => {
+  it("fills missing sections and drops removed placeholders, duplicates, and Settings", () => {
     expect(
       resolveNavigationTabOrder(["usage", "home", "inbox", "settings", "usage", null]),
-    ).toEqual(["usage", "threads", "bots", "pullRequests", "issues"]);
+    ).toEqual(["usage", "threads", "pullRequests", "issues"]);
     expect(resolveNavigationTabOrder(["threads", "pullRequests", "issues", "usage"])).toEqual([
       "threads",
-      "bots",
       "pullRequests",
       "issues",
       "usage",
@@ -81,16 +80,11 @@ describe("navigation tab order", () => {
   it("removes hidden sections from navigation and restores their saved positions", () => {
     const order = moveNavigationTab(undefined, "usage", 0);
     const hidden = toggleNavigationTabVisibility([], "usage");
-    expect(enabledNavigationTabs(order, hidden)).toEqual([
-      "threads",
-      "bots",
-      "pullRequests",
-      "issues",
-    ]);
+    expect(enabledNavigationTabs(order, hidden)).toEqual(["threads", "pullRequests", "issues"]);
     expect(toggleNavigationTabVisibility(hidden, "usage")).toEqual([]);
-    const hiddenBots = toggleNavigationTabVisibility(["pullRequests", "issues"], "bots");
-    expect(visibleNavigationTabs(undefined, hiddenBots)).toEqual(["threads", "usage"]);
-    expect(toggleNavigationTabVisibility(hiddenBots, "bots")).toEqual(["pullRequests", "issues"]);
+    const hiddenPulls = toggleNavigationTabVisibility(["issues"], "pullRequests");
+    expect(visibleNavigationTabs(undefined, hiddenPulls)).toEqual(["threads", "usage"]);
+    expect(toggleNavigationTabVisibility(hiddenPulls, "pullRequests")).toEqual(["issues"]);
     expect(visibleNavigationTabs(order, [], 5)).toEqual(order);
     expect(enabledNavigationTabs(undefined, ["home", "inbox", "settings"])).toEqual(
       NAVIGATION_TAB_ORDER,
@@ -98,7 +92,7 @@ describe("navigation tab order", () => {
   });
 
   it("falls back when the selected section is hidden, including when all are hidden", () => {
-    expect(resolveSelectedNavigationTab(undefined, ["threads"], "threads")).toBe("bots");
+    expect(resolveSelectedNavigationTab(undefined, ["threads"], "threads")).toBe("pullRequests");
     expect(resolveSelectedNavigationTab(undefined, ["threads"], "usage")).toBe("usage");
     expect(
       resolveSelectedNavigationTab(undefined, NAVIGATION_TAB_ORDER, "threads"),

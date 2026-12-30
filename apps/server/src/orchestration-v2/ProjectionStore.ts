@@ -18,10 +18,6 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { type GuestShareListResult, pendingGuestMessageCount } from "@t3tools/contracts/guestShare";
 import {
-  isQuietRunForShellWithBotWake,
-  quietShellRunToolsSql,
-} from "../t4/bots/botQuietWake.ts";
-import {
   queryFallbackRestoreCandidates,
   queryFallbackRestoreWakeMs,
   type ProjectionFallbackRestoreCandidate,
@@ -2924,14 +2920,33 @@ function isBackgroundWakeRunForShell(
 }
 
 /**
- * A scheduled task run that completed and said nothing, or a Bot sentinel/alarm wake run
- * explicitly concluded via `t4_bot_no_update` without user steers, attachments, or visible tool replies.
+ * A scheduled task run that completed and said nothing: no text, attachment, steer, output,
+ * sent message or rendered page.
  */
 export function isQuietRunForShell(
   run: OrchestrationV2ThreadProjection["runs"][number],
   projection: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
 ): boolean {
-  return isQuietRunForShellWithBotWake(run, projection, isToolReply);
+  return (
+    run.status === "completed" &&
+    run.output === undefined &&
+    projection.messages.some(
+      (message) => message.id === run.userMessageId && message.scheduledTaskId !== undefined,
+    ) &&
+    !projection.messages.some(
+      (message) =>
+        message.runId === run.id &&
+        message.id !== run.userMessageId &&
+        (message.text.trim() !== "" || message.attachments.length > 0),
+    ) &&
+    !projection.turnItems.some(
+      (item) =>
+        item.runId === run.id &&
+        item.type === "dynamic_tool" &&
+        item.status === "completed" &&
+        isToolReply(item),
+    )
+  );
 }
 
 /** A tool call that showed the user a message or page, which counts as the run's reply. */
@@ -13444,8 +13459,41 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     // NULL when the run is not a quiet candidate, else a JSON array of its possible tool replies.
     // A sent message or rendered page always sets inline_work_output, and the markers keep
     // ordinary tool bodies off this path.
-    const quietShellRunTools = (alias: string) =>
-      quietShellRunToolsSql(sql, alias, trimmedMessageText);
+    const quietShellRunTools = (alias: string) => {
+      const run = sql.literal(alias);
+      return sql`CASE
+        WHEN NOT (
+          ${run}.status = 'completed'
+          AND json_extract(${run}.payload_json, '$.output') IS NULL
+          AND EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_messages prompt
+            WHERE prompt.message_id = json_extract(${run}.payload_json, '$.userMessageId')
+              AND json_extract(prompt.payload_json, '$.scheduledTaskId') IS NOT NULL
+          )
+        ) THEN NULL
+        WHEN EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_messages said
+          WHERE said.run_id = ${run}.run_id
+            AND said.message_id <> json_extract(${run}.payload_json, '$.userMessageId')
+            AND (
+              ${trimmedMessageText("said")} <> ''
+              OR coalesce(json_array_length(said.payload_json, '$.attachments'), 0) > 0
+            )
+        ) THEN NULL
+        ELSE (
+          SELECT json_group_array(json_object(
+            'toolName', json_extract(shown.payload_json, '$.toolName'),
+            'output', json(shown.payload_json -> '$.output')
+          ))
+          FROM orchestration_v2_projection_turn_items shown
+          WHERE shown.run_id = ${run}.run_id
+            AND shown.inline_work_output = 1
+            AND shown.type = 'dynamic_tool'
+            AND shown.status = 'completed'
+            AND (shown.payload_json LIKE '%sentMessage%' OR shown.payload_json LIKE '%htmlRender%')
+        )
+      END`;
+    };
 
     // Migrations 98, 138 and 150 index these exact expressions, so reads take them from the index
     // instead of parsing every active thread's payload. Changing one here needs a matching index change.

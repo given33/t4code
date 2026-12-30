@@ -51,18 +51,6 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
-import { useEnvironmentMachines, useEnvironments } from "../../state/environments";
-import { botRenameInput } from "@t3tools/client-runtime/t4/proactive-bots";
-import { useAtomCommand } from "~/state/use-atom-command";
-import {
-  proactiveBotsEnvironment,
-  useBotDutyStatus,
-  useThreadBot,
-  useThreadBotOpenInbox,
-} from "../../state/proactiveBots";
-import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { BotAvatarBadge } from "../t4/bots/BotAvatarBadge";
-import { BotDutyHeaderTrigger } from "../t4/bots/BotDutySheet";
 import { ProjectTodosHeaderTrigger } from "../t4/todo/ProjectTodosSheet";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -149,9 +137,7 @@ export const ChatHeader = memo(function ChatHeader({
     canShareWithGuestAtom(originThreadEnvironmentId ?? activeThreadEnvironmentId),
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const activeBot = useThreadBot(activeThreadEnvironmentId, activeThreadId);
-  const displayHeaderTitle = activeBot?.name ?? activeThreadTitle;
-  const renameBot = useAtomCommand(proactiveBotsEnvironment.upsert, { reportFailure: false });
+  const displayHeaderTitle = activeThreadTitle;
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -159,7 +145,6 @@ export const ChatHeader = memo(function ChatHeader({
     threadId: ThreadId;
     environmentId: EnvironmentId;
     title: string;
-    bot: typeof activeBot;
   } | null>(null);
   if (
     renaming !== null &&
@@ -229,7 +214,6 @@ export const ChatHeader = memo(function ChatHeader({
       environmentId: activeThreadEnvironmentId,
       threadId: activeThreadId,
       title: displayHeaderTitle,
-      bot: activeBot,
     });
   };
   const closeRename = () => {
@@ -248,15 +232,10 @@ export const ChatHeader = memo(function ChatHeader({
       return;
     }
     if (resolution.action === "noop") return;
-    const save = renaming?.bot
-      ? renameBot({
-          environmentId: activeThreadEnvironmentId,
-          input: botRenameInput(renaming.bot, resolution.title),
-        })
-      : updateThreadMetadata({
-          environmentId: activeThreadEnvironmentId,
-          input: { threadId: activeThreadId, title: resolution.title },
-        });
+    const save = updateThreadMetadata({
+      environmentId: activeThreadEnvironmentId,
+      input: { threadId: activeThreadId, title: resolution.title },
+    });
     void save.then((result) => {
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
@@ -332,18 +311,7 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
-  const activeBotInbox = useThreadBotOpenInbox(activeThreadEnvironmentId, activeThreadId);
-  const { environments } = useEnvironments();
-  const machineById = useEnvironmentMachines();
-  const stationedEnvLabel =
-    environments.find((env) => env.environmentId === activeThreadEnvironmentId)?.label ?? null;
-  const stationedMachineKind = machineById.get(activeThreadEnvironmentId) ?? "desktop";
-  const showProjectBreadcrumb = activeProject !== null && activeBot === null;
-  const botStatus = useBotDutyStatus(
-    activeThreadEnvironmentId,
-    activeBot,
-    activeBotInbox.filter((item) => item.level !== "digest").length,
-  );
+  const showProjectBreadcrumb = activeProject !== null;
   const projectLabel = activeProject ? (
     <>
       <ProjectFavicon
@@ -452,7 +420,7 @@ export const ChatHeader = memo(function ChatHeader({
             <input
               autoFocus
               dir="auto"
-              aria-label={renaming?.bot ? gt`Bot name` : gt`Thread title`}
+              aria-label={gt`Thread title`}
               className="min-w-0 flex-1 rounded-sm bg-transparent text-sm font-medium text-foreground outline-none ring-1 ring-inset ring-ring/50 focus:ring-ring"
               defaultValue={renamingTitle}
               onBlur={(event) => {
@@ -486,33 +454,9 @@ export const ChatHeader = memo(function ChatHeader({
               }
               label={<div dir={textDirection(displayHeaderTitle)}>{displayHeaderTitle}</div>}
             >
-              {activeBot ? (
-                <BotAvatarBadge
-                  name={activeBot.name}
-                  seed={activeBot.threadId}
-                  environmentId={activeThreadEnvironmentId}
-                  avatar={activeBot.avatar}
-                  avatarText={activeBot.avatarText}
-                  avatarColor={activeBot.avatarColor}
-                  status={botStatus}
-                  size="inline"
-                  className="mr-0.5"
-                />
-              ) : null}
               <h2 className="min-w-0" dir={textDirection(displayHeaderTitle)}>
                 <WorkspaceBreadcrumbText>{displayHeaderTitle}</WorkspaceBreadcrumbText>
               </h2>
-              {activeBot?.slug ? (
-                <span className="hidden max-w-36 truncate font-mono text-xs text-muted-foreground lg:block">
-                  @{activeBot.slug}
-                </span>
-              ) : null}
-              {activeBot && stationedEnvLabel ? (
-                <Badge variant="outline" size="sm" className="ml-1 shrink-0">
-                  <EnvironmentMachineIcon kind={stationedMachineKind} className="size-3" />
-                  <span>{stationedEnvLabel}</span>
-                </Badge>
-              ) : null}
               <ChevronDownIcon
                 aria-hidden
                 data-thread-title-chevron
@@ -563,18 +507,7 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
-      {activeBot && isServerThread && originTitle === null ? (
-        <BotDutyHeaderTrigger
-          environmentId={activeThreadEnvironmentId}
-          projectId={activeProject?.id ?? null}
-          projectHint={
-            activeProject?.repositoryIdentity?.canonicalKey ?? activeProject?.title ?? null
-          }
-          threadId={activeThreadId}
-          threadTitle={activeThreadTitle}
-        />
-      ) : null}
-      {!activeBot && activeProject !== null && !activeProject.isScratch ? (
+      {activeProject !== null && !activeProject.isScratch ? (
         <ProjectTodosHeaderTrigger
           environmentId={activeThreadEnvironmentId}
           projectId={activeProject.id}

@@ -8,7 +8,6 @@ import {
   formatActiveWaitTitle,
   summarizeThreadActiveWaits,
 } from "@t3tools/client-runtime/t4/active-waits";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { T4ActiveWait, T4ActiveWaitUnwatchInput } from "@t3tools/contracts/t4/activeWait";
 import { useGT, useMessages, part, plural } from "gt-react-native";
 import { useState } from "react";
@@ -20,21 +19,18 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { activeWaitsEnvironment, useThreadActiveWaits } from "../../state/activeWaits";
-import { useThreadShell } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
 const INLINE_LIMIT = 2;
 
 function waitSymbol(wait: T4ActiveWait): AppSymbolName {
   if (summarizeThreadActiveWaits([wait]).needsAttention) return "exclamationmark.triangle";
-  return wait.kind === "ci_run" ? "arrow.triangle.branch" : "clock";
+  return "arrow.triangle.branch";
 }
 
-const canOpen = (wait: T4ActiveWait) => wait.kind === "peer_thread" || wait.runUrl !== null;
+const canOpen = (wait: T4ActiveWait) => wait.runUrl !== null;
 
 function ActiveWaitRow(props: {
-  readonly environmentId: EnvironmentId;
   readonly wait: T4ActiveWait;
   readonly canUnwatch: boolean;
   readonly busy: boolean;
@@ -44,13 +40,8 @@ function ActiveWaitRow(props: {
   const gt = useGT();
   const m = useMessages();
   const { wait } = props;
-  const target = useThreadShell(
-    wait.kind === "peer_thread"
-      ? { environmentId: props.environmentId, threadId: wait.targetThreadId }
-      : null,
-  );
   const needsAttention = summarizeThreadActiveWaits([wait]).needsAttention;
-  const title = formatActiveWaitTitle(wait, m, target?.title || null);
+  const title = formatActiveWaitTitle(wait, m);
   return (
     <View className="flex-row items-start gap-2">
       <View className="pt-0.5">
@@ -89,10 +80,9 @@ function ActiveWaitRow(props: {
   );
 }
 
-/** What this thread waits on (peer threads, CI runs), with a way to stop waiting. */
+/** What this thread waits on (CI runs), with a way to stop waiting. */
 export function ActiveWaitsCard({ thread }: { readonly thread: EnvironmentThreadShell }) {
   const gt = useGT();
-  const openThread = useOpenLinkedThread();
   const waits = useThreadActiveWaits(thread.environmentId, thread.id);
   const canUnwatch = useAtomValue(
     activeWaitsEnvironment.unwatch.permissionAtom(thread.environmentId),
@@ -115,9 +105,7 @@ export function ActiveWaitsCard({ thread }: { readonly thread: EnvironmentThread
   };
 
   const open = (wait: T4ActiveWait) => {
-    if (wait.kind === "peer_thread") {
-      openThread({ environmentId: thread.environmentId, threadId: wait.targetThreadId });
-    } else if (wait.runUrl !== null) {
+    if (wait.runUrl !== null) {
       void tryOpenWebLink(wait.runUrl);
     }
   };
@@ -148,7 +136,6 @@ export function ActiveWaitsCard({ thread }: { readonly thread: EnvironmentThread
       {visible.map((wait) => (
         <ActiveWaitRow
           key={wait.id}
-          environmentId={thread.environmentId}
           wait={wait}
           canUnwatch={canUnwatch}
           busy={busy}

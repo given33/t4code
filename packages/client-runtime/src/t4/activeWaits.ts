@@ -87,67 +87,36 @@ export function createActiveWaitsEnvironmentAtoms<R, E>(
   };
 }
 
-export type ActiveWaitAttentionKind = "ci_approval" | "peer_blocked";
+export type ActiveWaitAttentionKind = "ci_approval";
 
 export interface ThreadActiveWaitsSummary {
   readonly count: number;
-  readonly peerCount: number;
   readonly ciCount: number;
   readonly needsAttention: boolean;
   readonly attentionKind: ActiveWaitAttentionKind | null;
   readonly primary: T4ActiveWait | null;
 }
 
-const attentionKindOf = (wait: T4ActiveWait): ActiveWaitAttentionKind | null => {
-  if (wait.kind === "ci_run") return wait.status === "waiting" ? "ci_approval" : null;
-  return wait.status === "blocked" ? "peer_blocked" : null;
-};
-
 export function summarizeThreadActiveWaits(
   waits: ReadonlyArray<T4ActiveWait>,
 ): ThreadActiveWaitsSummary {
-  let peerCount = 0;
-  let ciCount = 0;
-  let ciApproval: T4ActiveWait | null = null;
-  let peerBlocked: T4ActiveWait | null = null;
-  for (const wait of waits) {
-    if (wait.kind === "peer_thread") peerCount += 1;
-    else ciCount += 1;
-    const kind = attentionKindOf(wait);
-    if (kind === "ci_approval") ciApproval ??= wait;
-    else if (kind === "peer_blocked") peerBlocked ??= wait;
-  }
-  const attentionKind: ActiveWaitAttentionKind | null = ciApproval
-    ? "ci_approval"
-    : peerBlocked
-      ? "peer_blocked"
-      : null;
+  const ciApproval = waits.find((wait) => wait.status === "waiting") ?? null;
+  const attentionKind: ActiveWaitAttentionKind | null = ciApproval ? "ci_approval" : null;
   return {
     count: waits.length,
-    peerCount,
-    ciCount,
+    ciCount: waits.length,
     needsAttention: attentionKind !== null,
     attentionKind,
-    primary: ciApproval ?? peerBlocked ?? waits[0] ?? null,
+    primary: ciApproval ?? waits[0] ?? null,
   };
 }
 
-function activeWaitCiLabel(wait: Extract<T4ActiveWait, { kind: "ci_run" }>): string {
+function activeWaitCiLabel(wait: T4ActiveWait): string {
   if (wait.workflowName) return wait.workflowName;
   return wait.runId ? `${wait.repository} #${wait.runId}` : wait.repository;
 }
 
-export function formatActiveWaitTitle(
-  wait: T4ActiveWait,
-  resolve: M = mSource,
-  liveTargetTitle?: string | null,
-): string {
-  if (wait.kind === "peer_thread") {
-    const target = liveTargetTitle ?? wait.targetTitle ?? wait.targetThreadId;
-    return wait.status === "blocked"
-      ? resolve(msg`Peer blocked: ${{ target }} / Round ${{ round: wait.round }}`)
-      : resolve(msg`Waiting on ${{ target }} / Round ${{ round: wait.round }}`);
-  }
+export function formatActiveWaitTitle(wait: T4ActiveWait, resolve: M = mSource): string {
   const label = activeWaitCiLabel(wait);
   if (wait.status === "waiting") return resolve(msg`CI waiting for approval: ${{ label }}`);
   if (wait.status === "discovering") return resolve(msg`Looking for CI run: ${{ label }}`);
@@ -159,9 +128,7 @@ export function formatActiveWaitBadge(
   resolve: M = mSource,
 ): string {
   if (summary.attentionKind === "ci_approval") return resolve(msg("CI approval"));
-  if (summary.attentionKind === "peer_blocked") return resolve(msg("Peer blocked"));
   if (summary.count === 1 && summary.ciCount === 1) return resolve(msg("Waiting on CI"));
-  if (summary.count === 1 && summary.peerCount === 1) return resolve(msg("Waiting on peer"));
   return resolve(
     msg`${plural({ count: summary.count }, { one: part`Waiting (${{ count: summary.count }})`, other: part`Waiting (${{ count: summary.count }})` })}`,
   );

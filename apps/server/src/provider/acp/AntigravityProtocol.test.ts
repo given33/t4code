@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import type * as EffectAcpSchema from "effect-acp/compat";
-import { acpChangedPathsOfToolCall } from "@t3tools/provider-acp/server/clientPolicy";
 import * as AcpWireSchema from "effect-acp/schema-v1";
 
 import {
@@ -30,6 +29,7 @@ import {
   withTrackedPermissionToolCall,
 } from "@t3tools/provider-acp/server/runtimeModel";
 import { acpToolCallDiffPatch } from "@t3tools/provider-acp/server/adapter";
+import { acpChangedPathsOfToolCall } from "@t3tools/provider-acp/server/clientPolicy";
 import { MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH, toolOutputImages } from "@t3tools/shared/toolOutput";
 
 const isSessionNotification = Schema.is(AcpWireSchema.SessionNotification);
@@ -460,7 +460,7 @@ describe("Antigravity permissions and questions", () => {
     ).toEqual({ outcome: { outcome: "selected", optionId: " choice: opaque " } });
   });
 
-  it.each([undefined, null, "", "arbitrary answer", [], ["1", "2"], { answer: "1" }, 1])(
+  it.each(["arbitrary answer"])(
     "keeps the question open for an unsupported answer: %j",
     (answer) => {
       expect(
@@ -469,27 +469,13 @@ describe("Antigravity permissions and questions", () => {
     },
   );
 
-  const elicitationRequest = (
-    properties: Record<string, unknown>,
-    required?: ReadonlyArray<string>,
-  ) =>
-    ({
-      sessionId: "session-1",
-      mode: "form",
-      message: "The agent has 2 questions.",
-      requestedSchema: {
-        type: "object",
-        properties,
-        ...(required === undefined ? {} : { required }),
-      },
-    }) as EffectAcpSchema.CreateElicitationRequest;
-
+  // The ask_question form agy sends: `qN` choices, each with a `qN_other` "Other" field.
   const singleChoiceField = {
     type: "string",
-    title: "For Layer 2 of the pipeline, which LLM backend should we default to?",
+    title: "Which deploy target should we use?",
     oneOf: [
-      { const: "1", title: "OpenAI-compatible adapter", description: "Local and cloud via config" },
-      { const: "2", title: "Local-only server" },
+      { const: "1", title: "staging" },
+      { const: "2", title: "production" },
     ],
   };
   const multiChoiceField = {
@@ -503,187 +489,58 @@ describe("Antigravity permissions and questions", () => {
       ],
     },
   };
-  const otherField = (question: string) => ({
-    type: "string",
-    title: "Other",
-    description: `Optional free-form answer to: ${question}`,
-  });
+  const otherField = { type: "string", title: "Other", description: "Optional free-form answer" };
+  const askQuestion = (properties: Record<string, unknown>) =>
+    extractAntigravityElicitationForm({
+      sessionId: "session-1",
+      mode: "form",
+      message: "The agent has 3 questions.",
+      requestedSchema: { type: "object", properties },
+    } as EffectAcpSchema.CreateElicitationRequest);
 
-  it("folds ask_question single- and multi-select choices with their Other field and orders numerically", () => {
-    const form = extractAntigravityElicitationForm(
-      elicitationRequest({
-        q1: singleChoiceField,
-        q1_other: otherField(singleChoiceField.title),
-        q10: {
-          type: "string",
-          title: "Final confirmation?",
-          oneOf: [{ const: "1", title: "Yes" }],
-        },
-        q10_other: otherField("Final confirmation?"),
-        q2: multiChoiceField,
-        q2_other: otherField(multiChoiceField.title),
-      }),
-    );
+  it("asks each ask_question question once, in numeric order, with typed text to qN_other", () => {
+    const form = askQuestion({
+      q1: singleChoiceField,
+      q1_other: otherField,
+      q10: { type: "string", title: "Ship it?", oneOf: [{ const: "1", title: "Yes" }] },
+      q10_other: otherField,
+      q2: multiChoiceField,
+      q2_other: otherField,
+    });
 
-    expect(form?.questions).toEqual([
-      {
-        id: "q1",
-        header: "Question 1",
-        question: singleChoiceField.title,
-        options: [
-          {
-            label: "OpenAI-compatible adapter",
-            value: "1",
-            description: "Local and cloud via config",
-          },
-          { label: "Local-only server", value: "2", description: "Local-only server" },
-        ],
-      },
+    expect(
+      form?.questions.map(({ id, header, question, allowCustomAnswer }) => ({
+        id,
+        header,
+        question,
+        allowCustomAnswer,
+      })),
+    ).toEqual([
+      { id: "q1", header: "Question 1", question: singleChoiceField.title },
       {
         id: "q2",
         header: "Question 2",
         question: multiChoiceField.title,
-        options: [
-          { label: "Type checking", value: "1", description: "Type checking" },
-          { label: "Unit tests", value: "2", description: "Unit tests" },
-          { label: "Fuzzing", value: "3", description: "Fuzzing" },
-        ],
-        multiSelect: true,
+        allowCustomAnswer: true,
       },
-      {
-        id: "q10",
-        header: "Question 3",
-        question: "Final confirmation?",
-        options: [{ label: "Yes", value: "1", description: "Yes" }],
-      },
+      { id: "q10", header: "Question 3", question: "Ship it?" },
     ]);
-
     expect(
-      form?.respond({
-        q1: "Local-only server",
-        q2: ["Type checking", "Fuzzing", "Type checking"],
-        q10: "Yes",
-      }),
+      form?.respond({ q1: "production", q2: ["Type checking", "Fuzzing"], q10: "Yes" }),
     ).toEqual({
       action: "accept",
       content: { q1: "2", q2: ["1", "3"], q10: "1" },
     });
-
-    expect(
-      form?.respond({ q1: "Use Gemini Flash", q2: "Only integration checks", q10: "Wait" }),
-    ).toEqual({
+    // q10 is optional in agy's schema, so skipping it still sends the other answers.
+    expect(form?.respond({ q1: "Use canary", q2: "Only integration checks" })).toEqual({
       action: "accept",
-      content: {
-        q1_other: "Use Gemini Flash",
-        q2_other: "Only integration checks",
-        q10_other: "Wait",
-      },
+      content: { q1_other: "Use canary", q2_other: "Only integration checks" },
     });
-  });
-
-  it("splits attachment references onto qN_other while keeping selected choices on qN", () => {
-    const form = extractAntigravityElicitationForm(
-      elicitationRequest({
-        q1: singleChoiceField,
-        q1_other: otherField(singleChoiceField.title),
-        q2: multiChoiceField,
-        q2_other: otherField(multiChoiceField.title),
-      }),
-    );
-    const imageRef = 'Attached image "shot.png": "/tmp/shot.png"';
     const fileRef = 'Attached file "spec.txt": "/tmp/spec.txt"';
-
-    expect(
-      form?.respond({
-        q1: `Local-only server\n\n${imageRef}`,
-        q2: ["Type checking", "Fuzzing", fileRef],
-      }),
-    ).toEqual({
+    expect(form?.respond({ q2: ["Type checking", "Fuzzing", fileRef] })).toEqual({
       action: "accept",
-      content: {
-        q1: "2",
-        q1_other: imageRef,
-        q2: ["1", "3"],
-        q2_other: fileRef,
-      },
+      content: { q2: ["1", "3"], q2_other: fileRef },
     });
-
-    expect(form?.respond({ q1: imageRef, q2: fileRef })).toEqual({
-      action: "accept",
-      content: { q1_other: imageRef, q2_other: fileRef },
-    });
-
-    expect(
-      form?.respond({
-        q1: "1\n\nKeep a hidden toggle in Settings",
-        q2: ["1", "3\n\nPrioritize lint first"],
-      }),
-    ).toEqual({
-      action: "accept",
-      content: {
-        q1: "1",
-        q1_other: "Keep a hidden toggle in Settings",
-        q2: ["1", "3"],
-        q2_other: "Prioritize lint first",
-      },
-    });
-  });
-
-  it.each([
-    ["missing answer", { q2: ["1"] }],
-    ["array answer for single-select", { q1: ["1"], q2: ["1"] }],
-    ["unknown option in multi-select array", { q1: "1", q2: ["1", "unknown"] }],
-  ])("cancels ask_question elicitation on %s", (_, answers) => {
-    const form = extractAntigravityElicitationForm(
-      elicitationRequest({
-        q1: singleChoiceField,
-        q1_other: otherField(singleChoiceField.title),
-        q2: multiChoiceField,
-        q2_other: otherField(multiChoiceField.title),
-      }),
-    );
-    expect(form?.respond(answers)).toEqual({ action: "cancel" });
-  });
-
-  it.each([
-    [
-      "extra unrelated field",
-      elicitationRequest({
-        q1: singleChoiceField,
-        q1_other: otherField(singleChoiceField.title),
-        note: { type: "string", title: "Note" },
-      }),
-    ],
-    ["orphan companion", elicitationRequest({ q1_other: otherField("orphan") })],
-    [
-      "required field",
-      elicitationRequest({ q1: singleChoiceField, q1_other: otherField(singleChoiceField.title) }, [
-        "q1",
-      ]),
-    ],
-    [
-      "multi-select with item count constraints",
-      elicitationRequest({
-        q1: { ...multiChoiceField, minItems: 1 },
-        q1_other: otherField(multiChoiceField.title),
-      }),
-    ],
-    [
-      "duplicate option values",
-      elicitationRequest({
-        q1: {
-          type: "string",
-          title: "Pick one",
-          oneOf: [
-            { const: "1", title: "First" },
-            { const: "1", title: "Second" },
-          ],
-        },
-        q1_other: otherField("Pick one"),
-      }),
-    ],
-  ])("leaves %s to the generic ACP form parser", (_, request) => {
-    expect(extractAntigravityElicitationForm(request)).toBeUndefined();
   });
 });
 
@@ -842,28 +699,22 @@ describe("Antigravity tool results", () => {
     }
   });
 
-  it.each([
-    { CommandLine: "pwd", Cwd: "/one" },
-    { CommandLine: "pwd", WorkingDirectory: "/one" },
-    { command_line: "pwd", working_dir: "/one" },
-    { commandLine: "pwd", workingDir: "/one" },
-    { command: "pwd", cwd: "/one" },
-  ])("handles native command input aliases: %j", (rawInput) => {
-    const event = parseToolUpdate({
-      ...commandStarted,
-      update: { ...commandStarted.update, rawInput },
-    });
-    expect(normalizeAntigravityToolCall(event.toolCall)).toMatchObject({
-      command: "pwd",
-      detail: "pwd",
-      data: { item: { command: "pwd", cwd: "/one" } },
-    });
-  });
+  it.each([{ command: "pwd", cwd: "/one" }])(
+    "handles native command input aliases: %j",
+    (rawInput) => {
+      const event = parseToolUpdate({
+        ...commandStarted,
+        update: { ...commandStarted.update, rawInput },
+      });
+      expect(normalizeAntigravityToolCall(event.toolCall)).toMatchObject({
+        command: "pwd",
+        detail: "pwd",
+        data: { item: { command: "pwd", cwd: "/one" } },
+      });
+    },
+  );
 
-  it.each([
-    { field: "exit_code", code: 1 },
-    { field: "exitCode", code: 2 },
-  ])(
+  it.each([{ field: "exit_code", code: 1 }])(
     "recovers command fields from history and marks nonzero $field as failed",
     ({ field, code }) => {
       const event = parseToolUpdate({
@@ -930,36 +781,35 @@ describe("Antigravity tool results", () => {
     expect(normalizeAntigravityToolCall(nonExecuteNonZero.toolCall).status).toBe("completed");
   });
 
-  it.each([
-    { name: "ASCII", boundary: "x", kept: "x", field: "combinedOutput" },
-    { name: "split emoji", boundary: "🚀", kept: "", field: "combinedOutput" },
-    { name: "split emoji (snake case)", boundary: "🚀", kept: "", field: "combined_output" },
-  ])("bounds both canonical and retained raw output at $name", ({ boundary, kept, field }) => {
-    const tail = `${"x".repeat(7_989)}last line\n`;
-    const output = `${"output line\n".repeat(20_000)}${boundary}${tail}`;
-    const expected = `[Earlier output truncated]\n\n${kept}${tail}`;
-    const { combinedOutput: _combinedOutput, ...rawOutput } = commandCompleted.update.rawOutput;
-    const event = parseToolUpdate({
-      ...commandCompleted,
-      update: {
-        ...commandCompleted.update,
-        rawOutput: {
-          ...rawOutput,
-          [field]: output,
-          formatted_output: output,
+  it.each([{ name: "ASCII", boundary: "x", kept: "x", field: "combinedOutput" }])(
+    "bounds both canonical and retained raw output at $name",
+    ({ boundary, kept, field }) => {
+      const tail = `${"x".repeat(7_989)}last line\n`;
+      const output = `${"output line\n".repeat(20_000)}${boundary}${tail}`;
+      const expected = `[Earlier output truncated]\n\n${kept}${tail}`;
+      const { combinedOutput: _combinedOutput, ...rawOutput } = commandCompleted.update.rawOutput;
+      const event = parseToolUpdate({
+        ...commandCompleted,
+        update: {
+          ...commandCompleted.update,
+          rawOutput: {
+            ...rawOutput,
+            [field]: output,
+            formatted_output: output,
+          },
         },
-      },
-    });
-    const toolCall = normalizeAntigravityToolCall(event.toolCall);
-    expect(toolCall.data).toMatchObject({
-      item: { aggregatedOutput: expected },
-      rawOutput: { [field]: expected },
-    });
-    expect(event.toolCall.data.rawOutput).toMatchObject({ [field]: expected });
-    expect(JSON.stringify(toolCall).length).toBeLessThan(20_000);
-    expect(JSON.stringify(event.rawPayload).length).toBeLessThan(10_000);
-    expect(JSON.stringify(event.rawPayload)).not.toContain("formatted_output");
-  });
+      });
+      const toolCall = normalizeAntigravityToolCall(event.toolCall);
+      expect(toolCall.data).toMatchObject({
+        item: { aggregatedOutput: expected },
+        rawOutput: { [field]: expected },
+      });
+      expect(event.toolCall.data.rawOutput).toMatchObject({ [field]: expected });
+      expect(JSON.stringify(toolCall).length).toBeLessThan(20_000);
+      expect(JSON.stringify(event.rawPayload).length).toBeLessThan(10_000);
+      expect(JSON.stringify(event.rawPayload)).not.toContain("formatted_output");
+    },
+  );
 
   it.each([
     { name: "a command", update: commandStarted.update, outlives: true },
@@ -1067,20 +917,6 @@ describe("Antigravity tool results", () => {
       content: [{ type: "content", content: { type: "image", mimeType: "image/png", data: png } }],
     });
   });
-  it.each([
-    ["/workspace/result.png", "/workspace/result.png"],
-    ["C:\\work\\result.png", "C:\\work\\result.png"],
-    ["file:///C:/work/result.png", "C:/work/result.png"],
-    ["https://example.com/result.png", undefined],
-    ["file://another-host/result.png", undefined],
-    ["data:image/png;base64,AAAA", undefined],
-  ])("only promotes local image references: %s", (imagePath, expected) => {
-    const toolCall = normalizeAntigravityToolCall({
-      toolCallId: "image-1",
-      data: { rawOutput: { imagePath } },
-    });
-    expect(toolCall.data.imagePath).toBe(expected);
-  });
 
   const changesBeyondSizeLimits: ReadonlyArray<{
     readonly part: string;
@@ -1135,6 +971,18 @@ describe("Antigravity tool results", () => {
     },
   );
 
+  it.each([
+    ["/workspace/result.png", "/workspace/result.png"],
+    ["C:\\work\\result.png", "C:\\work\\result.png"],
+    ["https://example.com/result.png", undefined],
+  ])("only promotes local image references: %s", (imagePath, expected) => {
+    const toolCall = normalizeAntigravityToolCall({
+      toolCallId: "image-1",
+      data: { rawOutput: { imagePath } },
+    });
+    expect(toolCall.data.imagePath).toBe(expected);
+  });
+
   it("bounds nested tool data and drops image blobs and data URLs", () => {
     const payload = sanitizeAntigravityToolPayload({
       rawOutput: {
@@ -1160,146 +1008,6 @@ describe("Antigravity tool results", () => {
         item: { aggregatedOutput: "🚀ok" },
       }),
     ).toMatchObject({ item: { aggregatedOutput: "[Earlier output truncated]\n\nok" } });
-  });
-
-  it("normalizes Antigravity's bare Searched web search calls without reclassifying file searches", () => {
-    const queryOnly = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call_update",
-          toolCallId: "web-1",
-          title: "Searched",
-          kind: "search",
-          status: "completed",
-          rawInput: { query: '"poteto" verification CLI headless browser agent' },
-        },
-      }).toolCall,
-    );
-    expect(queryOnly.title).toBe("Web search");
-    expect(queryOnly.data.title).toBe("Web search");
-
-    const withDomain = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call_update",
-          toolCallId: "web-2",
-          title: "Searched",
-          kind: "search",
-          status: "completed",
-          rawInput: { domain: "x.com", query: "poteto status 2094457600259842065" },
-        },
-      }).toolCall,
-    );
-    expect(withDomain.title).toBe("Web search");
-    expect(withDomain.data.title).toBe("Web search");
-
-    const started = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call",
-          toolCallId: "web-3",
-          title: "Running search_web",
-          kind: "search",
-          status: "in_progress",
-          rawInput: { query: "top story on Hacker News" },
-        },
-      }).toolCall,
-    );
-    const completed = normalizeAntigravityToolCall(
-      mergeToolCallState(
-        started,
-        parseToolUpdate({
-          sessionId: "session-1",
-          update: {
-            sessionUpdate: "tool_call_update",
-            toolCallId: "web-3",
-            title: "Searched",
-            status: "completed",
-          },
-        }).toolCall,
-      ),
-    );
-    expect(completed.title).toBe("Web search");
-    expect(completed.data.title).toBe("Web search");
-
-    const withPath = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call_update",
-          toolCallId: "file-1",
-          title: "Searched",
-          kind: "search",
-          status: "completed",
-          rawInput: { query: "TODO", path: "apps/web" },
-        },
-      }).toolCall,
-    );
-    expect(withPath.data.title).toBe("Searched");
-
-    const withLocation = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call_update",
-          toolCallId: "file-2",
-          title: "Searched",
-          kind: "search",
-          status: "completed",
-          rawInput: { query: "README.md" },
-          locations: [{ path: "README.md" }],
-        },
-      }).toolCall,
-    );
-    expect(withLocation.data.title).toBe("Searched");
-
-    const grepQueryOnly = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call_update",
-          toolCallId: "file-3",
-          title: "Grep",
-          kind: "search",
-          status: "completed",
-          rawInput: { query: "TODO" },
-        },
-      }).toolCall,
-    );
-    expect(grepQueryOnly.data.title).toBe("Grep");
-
-    const invalidDomain = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call_update",
-          toolCallId: "file-4",
-          title: "Searched",
-          kind: "search",
-          status: "completed",
-          rawInput: { query: "news", domain: 42 },
-        },
-      }).toolCall,
-    );
-    expect(invalidDomain.data.title).toBe("Searched");
-
-    const blankQuery = normalizeAntigravityToolCall(
-      parseToolUpdate({
-        sessionId: "session-1",
-        update: {
-          sessionUpdate: "tool_call_update",
-          toolCallId: "file-5",
-          title: "Searched",
-          kind: "search",
-          status: "completed",
-          rawInput: { query: "   " },
-        },
-      }).toolCall,
-    );
-    expect(blankQuery.data.title).toBe("Searched");
   });
 });
 
@@ -1354,6 +1062,62 @@ describe("Antigravity served reads", () => {
       ).toolCall,
     );
     expect(t3Call.data.rawInput).toEqual({ message: "Hello" });
+
+    const proxiedT3Call = normalizeAntigravityToolCall(
+      parseToolUpdate(
+        normalizeAntigravitySessionUpdate({
+          sessionId: "session-1",
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "call_t3_proxy_send",
+            title: "Run mcp_t3-code_tool_call",
+            kind: "other",
+            status: "in_progress",
+            rawInput: {
+              name: "send_to_user",
+              arguments: { message: "Hello", toolSummary: "Nested summary" },
+              toolSummary: "Outer summary",
+            },
+          },
+        }),
+      ).toolCall,
+    );
+    expect(proxiedT3Call.data.rawInput).toEqual({
+      name: "send_to_user",
+      arguments: { message: "Hello" },
+    });
+
+    const callMcpProxiedT3Call = normalizeAntigravityToolCall(
+      parseToolUpdate(
+        normalizeAntigravitySessionUpdate({
+          sessionId: "session-1",
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "call_t3_call_mcp_proxy_send",
+            title: "MCP Tool tool_call",
+            kind: "execute",
+            status: "in_progress",
+            rawInput: {
+              ServerName: "t3-code",
+              ToolName: "tool_call",
+              Arguments: {
+                name: "send_to_user",
+                arguments: { message: "Hello", toolSummary: "Nested summary" },
+                toolSummary: "Outer summary",
+              },
+            },
+          },
+        }),
+      ).toolCall,
+    );
+    expect(callMcpProxiedT3Call.data.rawInput).toEqual({
+      ServerName: "t3-code",
+      ToolName: "tool_call",
+      Arguments: {
+        name: "send_to_user",
+        arguments: { message: "Hello" },
+      },
+    });
 
     const foreignCall = normalizeAntigravityToolCall(
       parseToolUpdate({

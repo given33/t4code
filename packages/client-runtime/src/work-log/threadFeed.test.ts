@@ -22,7 +22,6 @@ import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/provi
 import { v2Projection } from "../state/orchestrationV2TestFixtures.ts";
 import { mergeOlderHistoryIntoProjection } from "../state/threadHistoryMerge.ts";
 import { summarizeToolGroup } from "./presentation.ts";
-import { workEntryIconName } from "./entryIcon.ts";
 import { threadMessageJumpStep } from "../threadMessageJump.ts";
 import { getQuestionAnswerHistory } from "./userInput.ts";
 import * as DateTime from "effect/DateTime";
@@ -65,34 +64,6 @@ it.each(["info", "warning", "error", undefined] as const)(
     expect(activity?.summary).toBe(item.message);
   },
 );
-
-it("shows a redirected peer round as an update even in history recorded as a failure", () => {
-  const summary = `Thread task task_${"a".repeat(64)}, round 4: redirected.`;
-  const old = {
-    ...base("peer", "2026-08-29T00:00:00.000Z", 1),
-    type: "notification",
-    source: { kind: "system" },
-    outcome: "failed",
-    summary,
-  } as const;
-  const activity = (item: OrchestrationV2TurnItem) =>
-    buildThreadFeed([projected(item, 0)]).flatMap((entry) =>
-      entry.type === "activity-group" ? entry.activities : [],
-    )[0]!;
-  const redirected = activity(old);
-  expect(redirected.summary).toContain("switched requests in round 4");
-  expect(redirected.status).not.toBe("failure");
-  expect(workEntryIconName(redirected.workEntry)).not.toBe("circle-alert");
-  expect(formatItemCopyText(projected(old, 0), old)).toBe(redirected.summary);
-  expect(old.summary).toBe(summary);
-  const failed = activity({
-    ...old,
-    source: { kind: "system", threadTask: { round: 5, outcome: "failed" } },
-  });
-  expect(failed.summary).toBe("Collaboration round 5 failed");
-  expect(workEntryIconName(failed.workEntry)).toBe("circle-alert");
-  expect(activity({ ...old, source: { kind: "monitor" } }).summary).toBe(summary);
-});
 
 it("shows a captured MCP app for a failed deferred write", () => {
   const mcpApp = {

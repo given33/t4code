@@ -13,10 +13,7 @@ import { WorkspaceEmptyDetail } from "../WorkspaceEmptyDetail";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
-import { BotsScreen } from "../../bots/BotsScreen";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
-import { appAtomRegistry } from "../../../state/atom-registry";
-import { mobileHireBotSheetOpenAtom } from "../../../state/proactiveBots";
 import { ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
@@ -111,24 +108,13 @@ function WorkspaceRoot() {
                       <AppBar
                         embedded
                         title={
-                          tab === "bots"
-                            ? gt`Bots`
-                            : tab === "issues"
-                              ? gt({ context: "screen title, list of issues" })`Issues`
-                              : gt`Pull requests`
+                          tab === "issues"
+                            ? gt({ context: "screen title, list of issues" })`Issues`
+                            : gt`Pull requests`
                         }
                       />
-                      <WorkspaceEmptyDetail
-                        tab={tab}
-                        onStartNewBot={
-                          tab === "bots"
-                            ? () => appAtomRegistry.set(mobileHireBotSheetOpenAtom, true)
-                            : undefined
-                        }
-                      />
+                      <WorkspaceEmptyDetail tab={tab} />
                     </>
-                  ) : tab === "bots" ? (
-                    <BotsScreen />
                   ) : tab === "issues" ? (
                     <IssuesScreen
                       renderFrame={(filters, list) => (

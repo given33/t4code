@@ -1,17 +1,16 @@
-import { projectsWithRepository } from "@t3tools/shared/repositoryProjects";
 import {
   CommandId,
   MessageId,
   NodeId,
   RuntimeRequestId,
-  EnvironmentId,
-  ProjectId,
-  RunId,
-  ThreadId,
+  type EnvironmentId,
+  type ProjectId,
+  type RunId,
+  type ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
 import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
-import {
+import type {
   OrchestrationV2RemoteTaskChild,
   OrchestrationV2Subagent,
 } from "@t3tools/contracts/orchestrationV2";
@@ -19,15 +18,14 @@ import {
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
   OrchestratorMcpFailure,
-  OrchestratorMcpDelegateTaskInput,
-  OrchestratorMcpTaskCancelResult,
-  OrchestratorMcpThreadRun,
-  OrchestratorMcpThreadSendInput,
-  OrchestratorMcpThreadSendResult,
-  OrchestratorMcpThreadTimelineItem,
+  type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpTaskCancelResult,
+  type OrchestratorMcpThreadRun,
+  type OrchestratorMcpThreadSendInput,
+  type OrchestratorMcpThreadSendResult,
+  type OrchestratorMcpThreadTimelineItem,
 } from "@t3tools/contracts/orchestratorMcp";
-import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-
+import { type ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -37,12 +35,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
-import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
 import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentProjection";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { projectsWithRepository } from "@t3tools/shared/repositoryProjects";
 
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { type ProjectListRow, ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
@@ -60,7 +58,6 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as RealmGate from "../t4/realm/RealmGate.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import {
@@ -151,33 +148,12 @@ export class RemoteDelegation extends Context.Service<
       task: OrchestrationV2Subagent,
     ) => Effect.Effect<OrchestratorMcpThreadRun["status"] | null>;
     /**
-     * Records and follows an already-launched remote thread (such as a cross-machine
-     * `t4_bot_ask` target) as a delegated task on the calling parent thread.
-     */
-    readonly trackExternalTask: (
-      scope: ThreadScope,
-      input: {
-        readonly environmentId: EnvironmentId;
-        readonly environmentLabel?: string | undefined;
-        readonly remoteThreadId: ThreadId;
-        readonly remoteRunId: RunId | null;
-        readonly title: string;
-        readonly task: string;
-        readonly queued?: boolean | undefined;
-        readonly sharedThread?: boolean | undefined;
-        readonly expectsOutput?: boolean | undefined;
-        readonly clientRequestId?: string | undefined;
-      },
-    ) => Effect.Effect<{ readonly taskId: NodeId } | undefined, OrchestratorMcpFailure>;
-    /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
      */
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("t3/peer/RemoteDelegation") {}
-
-const encodeOutputJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 /** The other side refused because the thread there runs above this caller's modes. */
 const isModeRefusal = (error: OrchestratorMcpFailure) =>
@@ -203,7 +179,6 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-  const realmGate = yield* RealmGate.RealmGate;
   const random = yield* SecureRandom.SecureRandom;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
@@ -228,34 +203,7 @@ const make = Effect.gen(function* () {
     parentProjectId: ProjectId,
     requested: ProjectId | undefined,
   ) {
-    const callerIsCompany = (yield* realmGate.projectRealm(parentProjectId)) === "company";
-    const listRemoteProjects = Effect.gen(function* () {
-      const candidates: Array<ProjectListRow> = [];
-      let cursor: number | null = 0;
-      while (cursor !== null) {
-        const listed: Tool.Success<typeof ProjectToolkit.tools.t3_project_list> =
-          yield* forwarding.call(scope, ProjectToolkit.tools.t3_project_list, environmentId, {
-            cursor,
-            limit: 100,
-          });
-        candidates.push(...listed.projects);
-        cursor = listed.nextCursor;
-      }
-      return candidates;
-    });
-    if (requested !== undefined) {
-      if (callerIsCompany) {
-        const target = (yield* listRemoteProjects).find((project) => project.id === requested);
-        if (!target || realmGate.classifyIdentity(target.repositoryIdentity) !== "company") {
-          return yield* new OrchestratorMcpFailure({
-            code: "capability_denied",
-            message:
-              "Company-isolated projects can only delegate work to a company-realm project on a directly connected machine.",
-          });
-        }
-      }
-      return requested;
-    }
+    if (requested !== undefined) return requested;
     const here = yield* projects.getById(parentProjectId).pipe(
       Effect.map(Option.getOrUndefined),
       Effect.orElseSucceed(() => undefined),
@@ -274,22 +222,19 @@ const make = Effect.gen(function* () {
         message: "Pass target.projectId: this thread's project has no repository to match there.",
       });
     }
-    const candidates = yield* listRemoteProjects;
-    const matches = projectsWithRepository(candidates, identity);
-    if (matches.length === 1) {
-      if (
-        callerIsCompany &&
-        realmGate.classifyIdentity(matches[0]!.repositoryIdentity) !== "company"
-      ) {
-        return yield* new OrchestratorMcpFailure({
-          code: "capability_denied",
-          message:
-            "Company-isolated projects can only delegate work to a company-realm project on a directly connected machine.",
+    const rows: Array<ProjectListRow> = [];
+    let cursor: number | null = 0;
+    while (cursor !== null) {
+      const listed: Tool.Success<typeof ProjectToolkit.tools.t3_project_list> =
+        yield* forwarding.call(scope, ProjectToolkit.tools.t3_project_list, environmentId, {
+          cursor,
+          limit: 100,
         });
-      }
-      return matches[0]!.id;
+      rows.push(...listed.projects);
+      cursor = listed.nextCursor;
     }
-
+    const matches = projectsWithRepository(rows, identity);
+    if (matches.length === 1) return matches[0]!.id;
     return yield* new OrchestratorMcpFailure({
       code: "invalid_request",
       message:
@@ -732,33 +677,6 @@ const make = Effect.gen(function* () {
     reason?: string,
   ) => {
     const runId = remote.runId;
-    if (remote.sharedThread === true) {
-      if (runId === undefined) return Effect.void;
-      return forwarding
-        .readThread(scope, remote.environmentId, {
-          threadId: remote.threadId,
-          limit: 1,
-          runLimit: 50,
-        })
-        .pipe(
-          Effect.flatMap((read) => {
-            const matched = read.recentRuns.find((run) => run.runId === runId);
-            const stillActive =
-              read.thread.activeRunId === runId ||
-              (matched !== undefined && !isTerminal(matched.status));
-            return stillActive
-              ? forwarding
-                  .interruptThread(scope, remote.environmentId, {
-                    threadId: remote.threadId,
-                    runId,
-                    ...(reason === undefined ? {} : { reason }),
-                    clientRequestId: `${key}:${remote.threadId}`,
-                  })
-                  .pipe(Effect.asVoid)
-              : Effect.void;
-          }),
-        );
-    }
     if (runId === undefined) return stopThere(scope, remote, key, reason);
     return forwarding
       .readThread(scope, remote.environmentId, {
@@ -1138,21 +1056,19 @@ const make = Effect.gen(function* () {
         ((task.status === "cancelled" || task.status === "interrupted") &&
           remote.stoppedThere !== true)
       ) {
-        if (remote.sharedThread !== true) {
-          const count = remote.stopCount === undefined ? "stop" : `stop-${remote.stopCount}`;
-          // Named for its run too: a follow-up task shares the thread there and counts its own stops.
-          const key = remote.runId === undefined ? count : `${count}:${remote.runId}`;
-          yield* stopTaskThere(scope, remote, key).pipe(
-            // Its thread there now runs above what this side may touch, say
-            // because the parent here was lowered since; no retry changes that.
-            Effect.catchIf(isModeRefusal, (error) =>
-              Effect.logWarning("A linked environment refused to stop a delegated task", {
-                taskId,
-                reason: error.message,
-              }),
-            ),
-          );
-        }
+        const count = remote.stopCount === undefined ? "stop" : `stop-${remote.stopCount}`;
+        // Named for its run too: a follow-up task shares the thread there and counts its own stops.
+        const key = remote.runId === undefined ? count : `${count}:${remote.runId}`;
+        yield* stopTaskThere(scope, remote, key).pipe(
+          // Its thread there now runs above what this side may touch, say
+          // because the parent here was lowered since; no retry changes that.
+          Effect.catchIf(isModeRefusal, (error) =>
+            Effect.logWarning("A linked environment refused to stop a delegated task", {
+              taskId,
+              reason: error.message,
+            }),
+          ),
+        );
         yield* complete(
           parentThreadId,
           taskId,
@@ -1197,7 +1113,6 @@ const make = Effect.gen(function* () {
           // tasks to wake it for the answer, which a task here waits for too.
           // An older peer ignores this and reports the run alone.
           untilDelegatedWorkSettled: true,
-          ...(remote.expectsOutput === true ? { untilOutput: true } : {}),
         },
         canonicalJsonDigest([...questions].toSorted()),
       )
@@ -1288,19 +1203,11 @@ const make = Effect.gen(function* () {
           owner?.result == null
             ? yield* lastReply(scope, remote, runId, status === "failed", status === "completed")
             : { text: owner.result, executedModel: owner.executedModel };
-        const fallbackOutput =
-          remote.expectsOutput === true && waited.output !== undefined
-            ? yield* encodeOutputJson(waited.output).pipe(Effect.orElseSucceed(() => undefined))
-            : undefined;
-        const resolvedText =
-          reply.text !== undefined && reply.text.trim().length > 0
-            ? reply.text
-            : (fallbackOutput ?? reply.text ?? noReply);
         yield* complete(
           parentThreadId,
           taskId,
           terminalStatus(status),
-          resolvedText,
+          reply.text ?? noReply,
           "ran-out",
           undefined,
           { runId, executedModel: reply.executedModel },
@@ -1381,20 +1288,20 @@ const make = Effect.gen(function* () {
         input.clientRequestId ?? (yield* random.uuidV4())
       }`;
       if (task.result !== null) {
-        // Shared long-lived Bot threads must not receive a whole-thread stop once this task already finished.
-        const recordStopped = complete(
-          task.threadId,
-          task.id,
-          terminalStatus(task.status),
-          task.result,
-          "stopped",
-          remote.stopCount,
+        // Best effort: the result stands whether or not the stop gets there.
+        yield* stopThere(there, remote, key, reason).pipe(
+          Effect.andThen(
+            complete(
+              task.threadId,
+              task.id,
+              terminalStatus(task.status),
+              task.result,
+              "stopped",
+              remote.stopCount,
+            ),
+          ),
+          Effect.ignoreCause({ log: true }),
         );
-        yield* (
-          remote.sharedThread === true
-            ? recordStopped
-            : stopThere(there, remote, key, reason).pipe(Effect.andThen(recordStopped))
-        ).pipe(Effect.ignoreCause({ log: true }));
         return {
           taskId: task.id,
           status:
@@ -1504,100 +1411,7 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  const trackExternalTask: RemoteDelegation["Service"]["trackExternalTask"] = Effect.fn(
-    "RemoteDelegation.trackExternalTask",
-  )(function* (scope, input) {
-    const parentThreadId = scope.thread.threadId;
-    const parent = yield* threads
-      .getThreadRecords(parentThreadId, ["runs", "subagents"], {
-        runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
-        includeLatestExecutedRun: true,
-      })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    const parentRun = parent === undefined ? null : followUpOwnerRun(parent.runs);
-    if (parent === undefined || parentRun === null || parentRun.rootNodeId === null) {
-      return undefined;
-    }
-    const link = yield* links.get(input.environmentId).pipe(
-      Effect.map(Option.getOrUndefined),
-      Effect.orElseSucceed(() => undefined),
-    );
-    const key =
-      input.clientRequestId ??
-      `${input.environmentId}:${input.remoteThreadId}:${input.remoteRunId ?? "latest"}`;
-    const commandId = CommandId.make(
-      `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-bot-ask:${encodeURIComponent(key)}`,
-    );
-    const recorded = yield* threads
-      .dispatch({
-        type: "delegated_task.remote.request",
-        commandId,
-        parentThreadId,
-        parentRunId: parentRun.id,
-        parentNodeId: parentRun.rootNodeId,
-        task: input.task,
-        title: input.title,
-        driver: ProviderDriverKind.make("remote"),
-        modelSelection: parent.thread.modelSelection,
-        remoteChild: {
-          environmentId: input.environmentId,
-          threadId: input.remoteThreadId,
-          label: link?.label ?? input.environmentLabel ?? input.environmentId,
-          title: input.title,
-          ...(input.remoteRunId === null ? {} : { runId: input.remoteRunId }),
-          ...(input.sharedThread === true ? { sharedThread: true } : {}),
-          ...(input.expectsOutput === true ? { expectsOutput: true } : {}),
-        },
-        completionWake: "always",
-        ...(input.queued === true ? { queued: true } : {}),
-      })
-      .pipe(
-        Effect.tapError((cause) =>
-          Effect.logWarning("remote-delegation.track-external-failed", {
-            parentThreadId,
-            cause,
-          }),
-        ),
-        Effect.mapError(
-          () =>
-            new OrchestratorMcpFailure({
-              code: "orchestration_error",
-              message:
-                "The specialist Bot task was started remotely, but tracking it here failed. Read the remote thread for its answer instead of dispatching it again.",
-            }),
-        ),
-      );
-    const taskEvent = recorded.storedEvents.find(
-      (stored) => stored.event.type === "subagent.updated",
-    );
-    const taskId =
-      taskEvent?.event.type === "subagent.updated"
-        ? taskEvent.event.payload.id
-        : yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(
-            Effect.map(
-              ({ subagents }) =>
-                subagents.findLast(
-                  (task) =>
-                    task.remoteChild?.environmentId === input.environmentId &&
-                    task.remoteChild.threadId === input.remoteThreadId &&
-                    (input.remoteRunId === null || task.remoteChild.runId === input.remoteRunId),
-                )?.id,
-            ),
-            Effect.orElseSucceed(() => undefined),
-          );
-    if (taskId === undefined) return undefined;
-    yield* followOne(parentThreadId, taskId).pipe(Effect.forkIn(followers));
-    return { taskId };
-  });
-
-  return RemoteDelegation.of({
-    delegate,
-    followUp,
-    cancel,
-    runStatus,
-    trackExternalTask,
-    start,
-  });
+  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

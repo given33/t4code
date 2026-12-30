@@ -4,14 +4,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
-import {
-  CheckIcon,
-  FolderIcon,
-  FolderPlusIcon,
-  ListFilterIcon,
-  SettingsIcon,
-  UserRoundPlusIcon,
-} from "lucide-react";
+import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -33,7 +26,6 @@ import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
 import { ADD_PROJECT_SCOPE_ITEM_VALUE, reduceSidebarProjectScopeMenuState } from "../Sidebar.logic";
-import { useBotSheetStore } from "../t4/bots/botSheetStore";
 import { useVirtualizedCombobox, VirtualizedComboboxList } from "../VirtualizedComboboxList";
 import { Button } from "../ui/button";
 import {
@@ -48,11 +40,6 @@ import { TooltipScrollDismissArea } from "../ui/tooltip";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
 const ALL_PROJECTS_SCOPE_VALUE = "all";
-const NEW_BOT_ITEM_VALUE = "new-bot";
-
-function isCreationAction(key: string) {
-  return key === ADD_PROJECT_SCOPE_ITEM_VALUE || key === NEW_BOT_ITEM_VALUE;
-}
 
 const EMPTY_PROJECT_GROUP_MAP: ReadonlyMap<string, SidebarProjectSnapshot> = new Map();
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
@@ -87,7 +74,6 @@ export interface SidebarProjectScopeMenuProps {
   readonly projectScopeKeys: readonly string[];
   readonly showProjectEnvironments: boolean;
   readonly primaryEnvironmentId: EnvironmentId | null;
-  readonly hireEnvironmentId: EnvironmentId | null;
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly onSetProjectScopeKeys: (keys: readonly string[]) => void;
@@ -110,7 +96,6 @@ export function SidebarProjectScopeMenu({
   projectScopeKeys,
   showProjectEnvironments,
   primaryEnvironmentId,
-  hireEnvironmentId,
   environmentMachineById,
   keybindings,
   onSetProjectScopeKeys,
@@ -156,20 +141,17 @@ export function SidebarProjectScopeMenu({
 
   // Keeping string keys available while closed lets Base UI track selectedIndex before open
   // without allocating row maps or search sets.
-  const projectKeys = useOrderWhileOpen(
-    scopeGroups.map((project) => project.projectKey),
-    identityKey,
-    hasPopupContent,
-  );
-  const orderedKeys: readonly string[] = [
+  const baseKeys: readonly string[] = [
     ADD_PROJECT_SCOPE_ITEM_VALUE,
-    ...(hireEnvironmentId ? [NEW_BOT_ITEM_VALUE] : []),
     ALL_PROJECTS_SCOPE_VALUE,
-    ...projectKeys,
+    ...scopeGroups.map((project) => project.projectKey),
   ];
   const projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot> = hasPopupContent
     ? new Map(scopeGroups.map((project) => [project.projectKey, project] as const))
     : EMPTY_PROJECT_GROUP_MAP;
+
+  // Pinning from a row keeps rows in place while the menu is open.
+  const orderedKeys = useOrderWhileOpen(baseKeys, identityKey, hasPopupContent);
 
   const projectScopeKeySet: ReadonlySet<string> = hasPopupContent
     ? new Set(projectScopeKeys)
@@ -189,6 +171,9 @@ export function SidebarProjectScopeMenu({
     !hasPopupContent || normalizedQuery.length === 0
       ? orderedKeys
       : orderedKeys.filter((key) => {
+          if (key === ALL_PROJECTS_SCOPE_VALUE || key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
+            return false;
+          }
           const project = projectGroupByScopeKey.get(key);
           return (
             project !== undefined &&
@@ -198,7 +183,6 @@ export function SidebarProjectScopeMenu({
 
   const labelForKey = (key: string) => {
     if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
-    if (key === NEW_BOT_ITEM_VALUE) return gt`New Bot`;
     if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
     return projectGroupByScopeKey.get(key)?.displayName ?? key;
   };
@@ -220,10 +204,9 @@ export function SidebarProjectScopeMenu({
   };
 
   const commitKeySelection = (key: string) => {
-    if (isCreationAction(key)) {
+    if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
       dispatchMenu({ type: "open-changed", open: false });
-      if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) onOpenAddProject();
-      else if (hireEnvironmentId) useBotSheetStore.getState().openHireDialog(hireEnvironmentId);
+      onOpenAddProject();
       return;
     }
     if (key === ALL_PROJECTS_SCOPE_VALUE) {
@@ -273,7 +256,8 @@ export function SidebarProjectScopeMenu({
         }
         if (!key) return;
         if (
-          projectGroupByScopeKey.has(key) &&
+          key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
+          key !== ALL_PROJECTS_SCOPE_VALUE &&
           eventDetails.event instanceof MouseEvent &&
           eventDetails.event.shiftKey
         ) {
@@ -287,7 +271,6 @@ export function SidebarProjectScopeMenu({
     >
       <ComboboxTrigger
         ref={triggerRef}
-        data-bot-hire-environment={hireEnvironmentId ?? undefined}
         render={
           <SidebarHeaderIconButton
             label={
@@ -399,9 +382,7 @@ export function SidebarProjectScopeMenu({
           aria-label={gt`Projects`}
           renderItem={(key, index) => {
             const label = labelForKey(key);
-            if (isCreationAction(key)) {
-              const Icon =
-                key === ADD_PROJECT_SCOPE_ITEM_VALUE ? FolderPlusIcon : UserRoundPlusIcon;
+            if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
               return (
                 <ComboboxItem
                   key={key}
@@ -411,11 +392,11 @@ export function SidebarProjectScopeMenu({
                   hideIndicator
                   value={key}
                 >
-                  <Icon className="size-4 shrink-0" />
+                  <FolderPlusIcon className="size-4 shrink-0" />
                   <span dir="auto" className="min-w-0 truncate text-sm">
                     {label}
                   </span>
-                  {/* Keep creation actions as tall as project rows. */}
+                  {/* Keeps "Add project" as tall as the project rows. */}
                   <span className="ml-auto size-7 shrink-0 sm:size-6" />
                 </ComboboxItem>
               );

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   OrchestratorMcpFailure,
   OrchestratorMcpThreadInterruptInput,
@@ -7,12 +7,10 @@ import {
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadWaitInput,
   OrchestratorMcpThreadWaitResult,
-  OrchestratorMcpEnvironmentLinksResult,
+  type OrchestratorMcpEnvironmentLinksResult,
 } from "@t3tools/contracts/orchestratorMcp";
-import { PeerLinkError } from "@t3tools/contracts/peerLink";
+import type { PeerLinkError } from "@t3tools/contracts/peerLink";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { isDirectPeerTransport } from "@t3tools/contracts/t4/realm";
-
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -35,8 +33,6 @@ import {
   validateThreadWaitTimeoutMs,
 } from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import * as RealmGate from "../t4/realm/RealmGate.ts";
-import { readOnlyConsultDenied, UntrustedIngressGuard } from "../t4/bots/UntrustedIngressGuard.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 
@@ -133,8 +129,6 @@ const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const crypto = yield* Digest.Digest;
   const threads = yield* ThreadManagement.ThreadManagementService;
-  const realmGate = yield* RealmGate.RealmGate;
-  const untrustedGuard = yield* UntrustedIngressGuard;
   const environment = yield* ServerEnvironment.ServerEnvironment;
 
   /**
@@ -194,52 +188,10 @@ const make = Effect.gen(function* () {
     questionCursor?: string,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
-    const callerIsConsult =
-      caller !== undefined &&
-      (yield* untrustedGuard.isReadOnlyConsultCaller({
-        threadId: caller.id,
-      }));
-    if (callerIsConsult) {
-      return yield* readOnlyConsultDenied(toolName);
-    }
-    const callerUntrusted =
-      caller !== undefined &&
-      (yield* untrustedGuard.isUntrustedCaller({
-        threadId: caller.id,
-        activeRunId: caller.activeRunId ?? null,
-      }));
-    if (callerUntrusted && toolName.startsWith("t4_bot_")) {
-      return yield* new OrchestratorMcpFailure({
-        code: "capability_denied",
-        message: "Untrusted external wakes cannot invoke Specialist Bot tools on another machine.",
-      });
-    }
-    const effectiveLimits = callerUntrusted
-      ? { ...limits, runtimeMode: "approval-required" as const }
-      : limits;
-    const callerIsCompany =
-      caller !== undefined && (yield* realmGate.projectRealm(caller.projectId)) === "company";
-    if (callerIsCompany && toolName.startsWith("t4_bot_")) {
-      return yield* new OrchestratorMcpFailure({
-        code: "capability_denied",
-        message:
-          "Company-isolated projects cannot list or invoke Specialist Bots on another machine.",
-      });
-    }
-    if (callerIsCompany && (toolName === "t3_project_clone" || toolName === "t3_project_create")) {
-      return yield* new OrchestratorMcpFailure({
-        code: "capability_denied",
-        message:
-          "Company-isolated projects cannot clone or register repositories on another machine.",
-      });
-    }
     const encoded = (yield* Schema.encodeUnknownEffect(parameters as Schema.Encoder<unknown>)(
       params,
     ).pipe(Effect.mapError(unavailable))) as Record<string, unknown>;
     const { environmentId: _target, ...args } = encoded;
-    if (callerUntrusted && isRuntimeMode(args.runtimeMode)) {
-      args.runtimeMode = "approval-required";
-    }
     yield* assertWithinLinkAccess(environmentId, args.runtimeMode);
     // A pending upload lives here, so it cannot go with the call.
     if (Array.isArray(args.attachments) && args.attachments.length > 0) {
@@ -265,9 +217,8 @@ const make = Effect.gen(function* () {
       tool: toolName,
       questionCursor,
       arguments: args,
-      limits: effectiveLimits,
+      limits,
       ...(sender === undefined ? {} : { sender }),
-      ...(callerIsCompany ? { directOnly: true } : {}),
       success: success as Schema.Decoder<A>,
     });
   });
@@ -358,29 +309,19 @@ const make = Effect.gen(function* () {
 
   const listLinks: PeerForwarding["Service"]["links"] = Effect.fn("PeerForwarding.listLinks")(
     function* (scope) {
-      const { caller } = yield* forwardingCaller(scope);
+      yield* forwardingCaller(scope);
       yield* requireEnabled;
-      const callerIsCompany =
-        caller !== undefined && (yield* realmGate.projectRealm(caller.projectId)) === "company";
       const listed = yield* links.list.pipe(Effect.mapError(linkStorageFailure));
       return {
         environmentId: scope.environmentId,
-        links: listed.map((link) => {
-          const blockedByRealm =
-            callerIsCompany &&
-            link.status === "reachable" &&
-            !isDirectPeerTransport(link.activeTransport);
-          return {
-            environmentId: link.environmentId,
-            label: link.label,
-            status: blockedByRealm ? "unreachable" : link.status,
-            access: link.access,
-            expiresAt: DateTime.formatIso(link.expiresAt),
-            lastError: blockedByRealm
-              ? "Blocked by company RealmGate (requires direct Tailscale or LAN route)."
-              : link.lastError,
-          };
-        }),
+        links: listed.map((link) => ({
+          environmentId: link.environmentId,
+          label: link.label,
+          status: link.status,
+          access: link.access,
+          expiresAt: DateTime.formatIso(link.expiresAt),
+          lastError: link.lastError,
+        })),
         notListed: notListedHint((yield* environment.getDescriptor).label),
       };
     },

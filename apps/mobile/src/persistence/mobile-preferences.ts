@@ -135,13 +135,6 @@ const WorkspaceSelections = Schema.Struct({
       key: Schema.optional(Schema.String),
     }),
   ),
-  bots: Schema.optional(
-    Schema.Struct({
-      environmentId: Schema.String,
-      threadId: Schema.String,
-      key: Schema.optional(Schema.String),
-    }),
-  ),
   pullRequests: Schema.optional(
     Schema.Struct({
       environmentId: Schema.String,

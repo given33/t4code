@@ -1,5 +1,4 @@
 import * as ProjectTodoService from "../src/t4/todo/ProjectTodoService.ts";
-import * as ThreadTaskService from "../src/t4/threadTasks/ThreadTaskService.ts";
 import * as T4PluginService from "../src/t4/plugins/T4PluginService.ts";
 import * as ThreadLifecycleService from "../src/t4/lifecycle/ThreadLifecycleService.ts";
 import * as ExternalWatchService from "../src/t4/externalWatches/ExternalWatchService.ts";
@@ -77,7 +76,6 @@ import * as EventSink from "../src/orchestration-v2/EventSink.ts";
 import * as LegacyV1ThreadImporter from "../src/orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../src/orchestration-v2/ProviderAdapterRegistry.ts";
-import * as BotService from "../src/t4/bots/BotService.ts";
 import * as ThreadLaunchService from "../src/orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadViewers from "../src/orchestration-v2/ThreadViewers.ts";
@@ -369,7 +367,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
     }),
     Layer.mock(ThreadInspector.ThreadInspector)({}),
     Layer.mock(ThreadLifecycleService.ThreadLifecycleService)({}),
-    Layer.mock(ThreadTaskService.ThreadTaskService)({}),
     Layer.succeed(
       ServerRuntimeStartup.ServerRuntimeStartup,
       ServerRuntimeStartup.ServerRuntimeStartup.of({
@@ -809,7 +806,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   return Layer.mergeAll(
     ThreadLaunchService.layer,
     layerThreadWorktreeRestore,
-    Layer.mock(BotService.BotService)({}),
     VcsStatusBroadcaster.layer.pipe(
       Layer.provide(
         Layer.succeed(

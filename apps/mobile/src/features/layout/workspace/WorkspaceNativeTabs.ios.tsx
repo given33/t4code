@@ -277,9 +277,7 @@ export function WorkspaceNativeTabs(props: {
               selectedIcon:
                 !settings && tab === "threads"
                   ? { type: "sfSymbol", name: "text.bubble.fill" }
-                  : !settings && tab === "bots"
-                    ? { type: "sfSymbol", name: "person.2.fill" }
-                    : undefined,
+                  : undefined,
               overrideScrollViewContentInsetAdjustmentBehavior: false,
             }}
           >

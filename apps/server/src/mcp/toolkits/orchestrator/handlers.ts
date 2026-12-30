@@ -13,10 +13,6 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as ToolFailures from "../../ToolFailures.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
-import {
-  UntrustedIngressGuard,
-  untrustedIngressDenied,
-} from "../../../t4/bots/UntrustedIngressGuard.ts";
 
 // A linked machine with Thread groups on answers with groups; this machine's setting still decides.
 const withoutGroup = <T extends { readonly group?: unknown }>({ group: _, ...thread }: T) => thread;
@@ -35,49 +31,19 @@ const handlers = {
       return yield* service.capabilities(scope, input);
     }),
   ),
-  delegate_task: McpToolAccess.actsAsCaller(
-    (input, activeRunId) =>
-      Effect.gen(function* () {
-        const scope = yield* McpInvocationContext.McpInvocationContext;
-        const guard = yield* UntrustedIngressGuard;
-        const untrusted = yield* guard.isUntrustedCaller({
-          threadId: scope.thread?.threadId,
-          activeRunId,
-        });
-        let effectiveInput = input;
-        if (untrusted) {
-          if (
-            input.target?.environmentId !== undefined &&
-            PeerForwarding.remoteTarget(scope, input.target.environmentId) !== undefined
-          ) {
-            return yield* untrustedIngressDenied("remote_delegate_task");
-          }
-          if (
-            input.runtimeMode !== undefined &&
-            input.runtimeMode !== "inherit" &&
-            input.runtimeMode !== "approval-required"
-          ) {
-            return yield* new OrchestratorMcpFailure({
-              code: "runtime_mode_escalation_denied",
-              message:
-                "Untrusted Ingress Guard clamps delegated subagents to approval-required mode.",
-            });
-          }
-          effectiveInput = { ...input, runtimeMode: "approval-required" };
-        }
-        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        return yield* service.delegateTask(scope, effectiveInput);
-      }),
-    { allowUntrustedCaller: true },
+  delegate_task: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      return yield* service.delegateTask(scope, input);
+    }),
   ),
-  task_status: McpToolAccess.actsAsCaller(
-    ({ taskId }) =>
-      Effect.gen(function* () {
-        const scope = yield* McpInvocationContext.McpInvocationContext;
-        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        return yield* service.taskStatus(scope, taskId);
-      }),
-    { allowUntrustedCaller: true },
+  task_status: McpToolAccess.actsAsCaller(({ taskId }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      return yield* service.taskStatus(scope, taskId);
+    }),
   ),
   task_cancel: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
@@ -153,13 +119,7 @@ const handlers = {
               message: "A new scheduled task needs `prompt` and `schedule`.",
             });
           }
-          const { scope, caller } = yield* readCaller();
-          const guard = yield* UntrustedIngressGuard;
-          yield* guard.assertTrustedWrite({
-            threadId: caller?.id ?? scope.thread?.threadId,
-            activeRunId: caller?.activeRunId ?? null,
-            action: "schedule_task",
-          });
+          const { scope } = yield* readCaller();
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           return yield* service.scheduleTask(scope, { ...input, prompt, schedule }, modes);
         }),
@@ -215,15 +175,9 @@ const handlers = {
       return yield* service.requestSecret(scope, input);
     }),
   ),
-  create_threads: McpToolAccess.actsAsCaller((input, activeRunId) =>
+  create_threads: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
-      const guard = yield* UntrustedIngressGuard;
-      yield* guard.assertTrustedWrite({
-        threadId: scope.thread?.threadId,
-        activeRunId,
-        action: "create_threads",
-      });
       const service = yield* OrchestratorMcpService.OrchestratorMcpService;
       return yield* service.createThreads(scope, input);
     }),

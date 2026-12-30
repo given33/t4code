@@ -23,7 +23,6 @@ import { CommandPalette } from "../components/CommandPaletteHost";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { QuickTodoCaptureHost } from "../components/t4/commandPalette";
-import { GlobalBotDutySheetHost, HireBotDialogHost } from "../components/t4/bots/BotDutySheet";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
@@ -240,8 +239,6 @@ function RootRouteBranch() {
       {isElectron ? <DesktopHostRequestNotice /> : null}
       <AddProjectToMachineDialogHost />
       <UseInAnotherAppDialogHost />
-      <GlobalBotDutySheetHost />
-      <HireBotDialogHost />
       <QuickTodoCaptureHost />
       <SyncedDraftsCoordinator />
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}

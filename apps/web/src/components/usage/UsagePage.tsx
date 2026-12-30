@@ -97,7 +97,6 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { UsageLimitsSection } from "./UsageLimits";
-import { BotDailyReport } from "./t4/BotDailyReport";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageProviderChart } from "./UsageProviderChart";
 import {
@@ -603,7 +602,6 @@ export function UsagePage() {
                 onSelectModel={selectUsageModel}
               />
             )}
-            <BotDailyReport environments={selectedEnvironments} />
           </WorkspacePageContainer>
         </ScrollArea>
       </div>

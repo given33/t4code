@@ -58,7 +58,6 @@ export function SettingsNavigationRouteScreen() {
             const isHidden = userHidden.includes(tab);
             const isSharedPartner =
               !isHidden && isSharedSlotTab(tab) && effectiveHidden.includes(tab);
-            const isAutoHiddenBot = tab === "bots" && !isHidden && effectiveHidden.includes(tab);
             const sharedPartnerTab = tab === "pullRequests" ? "issues" : "pullRequests";
             return (
               <View key={tab} className="flex-row items-center gap-3 px-4 py-3">
@@ -72,13 +71,11 @@ export function SettingsNavigationRouteScreen() {
                   <Text className="text-xs text-foreground-muted">
                     {isHidden
                       ? gt({ context: "navigation tab visibility status" })`Hidden`
-                      : isAutoHiddenBot
-                        ? gt`Auto-hidden (no bots)`
-                        : isSharedPartner
-                          ? gt`Shared with ${{ tab: m(WORKSPACE_TAB_LABELS[sharedPartnerTab]) }}`
-                          : enabled.indexOf(tab) < capacity
-                            ? gt`Tab ${{ position: enabled.indexOf(tab) + 1 }}`
-                            : gt`In Settings`}
+                      : isSharedPartner
+                        ? gt`Shared with ${{ tab: m(WORKSPACE_TAB_LABELS[sharedPartnerTab]) }}`
+                        : enabled.indexOf(tab) < capacity
+                          ? gt`Tab ${{ position: enabled.indexOf(tab) + 1 }}`
+                          : gt`In Settings`}
                   </Text>
                 </View>
                 <IconButton

@@ -68,14 +68,16 @@ import {
   antigravitySubagentOutput,
   classifyAntigravitySubagentToolCall,
   createAntigravityPromptSteerBoundary,
-  extractAntigravityElicitationForm,
   extractAntigravityUserInputQuestion,
   isAntigravityForwardedChildToolUpdate,
   makeAntigravityReadRepair,
   makeAntigravityUpdateStepsPlans,
   makeAntigravityUserInputResponse,
-  normalizeAntigravityToolCall,
 } from "../../provider/acp/AntigravityProtocol.ts";
+import {
+  normalizeAntigravityToolCall,
+  extractAntigravityElicitationForm,
+} from "../../provider/acp/t4/antigravityProtocol.ts";
 import {
   antigravityPromptFailure,
   diagnoseAntigravityExit,

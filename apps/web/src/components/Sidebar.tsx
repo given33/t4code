@@ -292,19 +292,10 @@ import {
   SidebarEnvironmentFilter,
   useEnabledEnvironmentLabelById,
 } from "./sidebar/t4/SidebarEnvironmentFilter";
-import { SidebarBotsRosterView, useSidebarBotItems } from "./sidebar/t4/SidebarBotsRosterView";
 import {
-  useSidebarBotRoots,
   useSidebarDraftPromotion,
   useSidebarSearchDismiss,
 } from "./sidebar/t4/useSidebarT4Extensions";
-import {
-  canConfigureThreadBot,
-  openBotDutySheetForThread,
-  readThreadBot,
-  useBotHireEnvironment,
-  useScopedBotsIndex,
-} from "../state/proactiveBots";
 import { splitTopCompletedThreads } from "@t3tools/client-runtime/t4/top-shelves";
 import { promoteDraftThreadsFirst } from "@t3tools/client-runtime/t4/synced-drafts";
 import {
@@ -1380,13 +1371,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     excludedEnvironmentIds.size === 0
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
-  const {
-    botsByThreadKey,
-    pendingRosterHosts,
-    retryingHosts,
-    allBots: allScopedBots,
-  } = useScopedBotsIndex();
-  const botRoots = useSidebarBotRoots(botsByThreadKey, pendingRosterHosts, environments.length > 0);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const baseListedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1396,10 +1380,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
-  const listedThreads =
-    botRoots.size === 0
-      ? baseListedThreads
-      : baseListedThreads.filter((thread) => !botRoots.has(threadShellKey(thread)));
+  const listedThreads = baseListedThreads;
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1462,7 +1443,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ? chosenProjectScope
     : resolveProjectScope(widenedProjectScopeKeys);
   const environmentScopeIds = revealWidensEnvironmentScope ? [] : chosenEnvironmentScopeIds;
-  const hireEnvironmentId = useBotHireEnvironment(environmentScopeIds[0] ?? primaryEnvironmentId);
   const scopedEnvironmentIds = revealWidensEnvironmentScope ? null : chosenScopedEnvironmentIds;
   const projectScopeKey =
     projectScopeKeys.length === 0 && environmentScopeIds.length === 0 && excludedIds.length === 0
@@ -1744,20 +1724,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     outline.section === "pinned"
       ? (pinnedThreadsByGroup.get(outline.group.id) ?? EMPTY_THREADS)
       : outline.members;
-  // Ranked across environments as the palette ranks them, so one
-  // environment's list does not sit above another's better matches; rows
-  // lock in place once multi-environment responses settle or the user navigates.
-  const botItems = useSidebarBotItems({
-    allBots: allScopedBots,
-    scopedEnvironmentIds,
-    scopedProjectKeys,
-    excludedEnvironmentIds,
-    searchQuery: threadSearchQuery,
-    resolveProjectTitle: (envId, projId) =>
-      projectDisplayNameByKey.get(`${envId}:${projId}`) ??
-      projectByKey.get(`${envId}:${projId}`)?.title,
-    resolveCanonicalKey: (key) => projectByKey.get(key)?.repositoryIdentity?.canonicalKey,
-  });
   const searchCandidates = isSearchingThreads
     ? filterSearchableThreads(searchableThreads)
     : searchableThreads;
@@ -2005,10 +1971,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     navigateToThread(ref);
     if (match) openThreadFindOnQuery(scopedThreadKey(ref), findForMessageMatch(match, query));
   });
-  const activateBot = (ref: ScopedThreadRef) => {
-    if (isSearchingThreads) clearThreadSearch();
-    void navigateToThread(ref);
-  };
   const handleThreadSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape" && !showThreadList) {
@@ -2020,12 +1982,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     const count = searchResultKeys.length;
     if (count === 0) {
-      if (event.key === "Enter" && isSearchingThreads && botItems.length === 1) {
-        event.preventDefault();
-        const { record } = botItems[0]!;
-        activateBot(scopeThreadRef(record.environmentId, record.bot.threadId));
-        return;
-      }
       if (event.key === "Enter" && isSearchingThreads)
         useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
       return;
@@ -3695,8 +3651,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-                canConfigureBot: canConfigureThreadBot(thread),
-                isBot: readThreadBot(thread.environmentId, thread.id) !== null,
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
@@ -3789,9 +3743,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }
             return;
           }
-          case "bot-duty":
-            openBotDutySheetForThread(thread);
-            return;
           case "rename":
             startThreadRename(threadRef, thread.title);
             return;
@@ -4064,9 +4015,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }}
           >
             <SidebarThreadHeader
-              hasProjects={
-                projects.length > 0 || excludedIds.length > 0 || hireEnvironmentId !== null
-              }
+              hasProjects={projects.length > 0 || excludedIds.length > 0}
               projectScope={
                 <SidebarProjectScopeMenu
                   triggerRef={projectScopeTriggerRef}
@@ -4078,7 +4027,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   projectScopeKeys={projectScopeKeys}
                   showProjectEnvironments={showProjectEnvironments}
                   primaryEnvironmentId={primaryEnvironmentId}
-                  hireEnvironmentId={hireEnvironmentId}
                   environmentMachineById={environmentMachineById}
                   keybindings={keybindings}
                   onSetProjectScopeKeys={setProjectScopeKeys}
@@ -4108,18 +4056,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               environmentScopeIds={environmentScopeIds}
               threads={baseListedThreads}
               onScopeChange={setEnvironmentScopeIds}
-            />
-            <SidebarBotsRosterView
-              items={botItems}
-              retryingHosts={retryingHosts
-                .filter(
-                  ({ environmentId }) =>
-                    !excludedEnvironmentIds.has(environmentId) &&
-                    (!scopedEnvironmentIds || scopedEnvironmentIds.has(environmentId)),
-                )
-                .map(({ label }) => label)}
-              routeRowThreadKey={routeRowThreadKey}
-              onActivate={activateBot}
             />
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
@@ -4217,7 +4153,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   onFileDropThreads={handleFileDrop}
                 />
               </DndContext>
-            ) : botItems.length && !threadSearch.failed ? null : (
+            ) : (
               <p
                 role="status"
                 className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"

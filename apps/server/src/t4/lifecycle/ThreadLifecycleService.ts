@@ -1,7 +1,22 @@
-import { authScopeRequiredResponse, AuthSourceControlWriteScope, EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
-import { CommandId, NonNegativeInt, ThreadId, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import {
+  authScopeRequiredResponse,
+  AuthSourceControlWriteScope,
+  EnvironmentAuthorizationError,
+} from "@t3tools/contracts/auth";
+import {
+  CommandId,
+  NonNegativeInt,
+  ThreadId,
+  trimAsciiWhitespace,
+} from "@t3tools/contracts/baseSchemas";
 import { OrchestrationV2ProviderSessionJson } from "@t3tools/contracts/orchestrationV2";
-import { type T4InspectKillResult, type T4KillDispatchedTarget, type T4KillWarning, T4LifecycleError, type T4SafeKillInput, type T4SafeKillResult } from "@t3tools/contracts/t4/threadLifecycle";
+import {
+  type T4InspectKillResult,
+  type T4KillWarning,
+  T4LifecycleError,
+  type T4SafeKillInput,
+  type T4SafeKillResult,
+} from "@t3tools/contracts/t4/threadLifecycle";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -380,26 +395,10 @@ const make = Effect.gen(function* () {
       }),
     );
 
-    const activeDispatchedTargets: T4KillDispatchedTarget[] = [];
-    for (const wait of waitsResult) {
-      if (wait.kind === "peer_thread") {
-        activeDispatchedTargets.push({
-          taskId: wait.id,
-          targetThreadId: wait.targetThreadId,
-          targetTitle: wait.targetTitle,
-        });
-      }
-    }
     if (waitsResult.length > 0) {
       warnings.push({
         kind: "active_waits",
         summary: `${waitsResult.length} active ${waitsResult.length === 1 ? "wait" : "waits"} will be cancelled.`,
-      });
-    }
-    if (activeDispatchedTargets.length > 0) {
-      warnings.push({
-        kind: "dispatched_targets",
-        summary: `${activeDispatchedTargets.length} dispatched peer ${activeDispatchedTargets.length === 1 ? "thread is" : "threads are"} still running.`,
       });
     }
 
@@ -486,9 +485,7 @@ const make = Effect.gen(function* () {
       }
     }
 
-    const requiresConfirmation = warnings.some(
-      (warning) => warning.kind !== "shared_worktree" && warning.kind !== "dispatched_targets",
-    );
+    const requiresConfirmation = warnings.some((warning) => warning.kind !== "shared_worktree");
 
     const result: T4InspectKillResult = {
       threadId,
@@ -501,7 +498,6 @@ const make = Effect.gen(function* () {
       dirtyFileCount: NonNegativeInt.make(dirtyFileCount),
       hasUnmergedCommits,
       activeWaitCount: NonNegativeInt.make(waitsResult.length),
-      activeDispatchedTargets,
       warnings,
       requiresConfirmation,
     };
@@ -573,42 +569,6 @@ const make = Effect.gen(function* () {
         .unwatch({ subscriberThreadId: input.threadId, all: true })
         .pipe(Effect.orElseSucceed(() => ({ cancelled: NonNegativeInt.make(0) })));
       cancelledWaits = unwatched.cancelled;
-    }
-
-    let interruptedTargets = 0;
-    if (
-      input.interruptDispatchedTargets === true &&
-      inspection.activeDispatchedTargets.length > 0
-    ) {
-      const seenTargets = new Set<ThreadId>();
-      for (const target of inspection.activeDispatchedTargets) {
-        if (seenTargets.has(target.targetThreadId)) continue;
-        seenTargets.add(target.targetThreadId);
-        const targetShell = yield* projections
-          .getThreadShell(target.targetThreadId)
-          .pipe(Effect.orElseSucceed(() => null));
-        if (
-          targetShell !== null &&
-          targetShell.deletedAt === null &&
-          targetShell.activeRunId !== null
-        ) {
-          const targetUuid = yield* random.uuidV4();
-          const stopped = yield* orchestrator
-            .dispatch({
-              type: "thread.stop",
-              threadId: target.targetThreadId,
-              commandId: CommandId.make(
-                `t4-safe-kill:stop-target:${target.targetThreadId}:${targetUuid}`,
-              ),
-            })
-            .pipe(
-              Effect.provideService(DispatchModeLimit, undefined),
-              Effect.as(true),
-              Effect.orElseSucceed(() => false),
-            );
-          if (stopped) interruptedTargets += 1;
-        }
-      }
     }
 
     // 2. Archive or delete thread atomically via Orchestrator.
@@ -783,7 +743,6 @@ const make = Effect.gen(function* () {
       worktreeRemoved,
       worktreeKeptReason,
       cancelledWaits: NonNegativeInt.make(cancelledWaits),
-      interruptedTargets: NonNegativeInt.make(interruptedTargets),
     };
     return result;
   });

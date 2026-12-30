@@ -1,19 +1,16 @@
-import { renderBotWinkfoldSvg } from "@t3tools/client-runtime/t4/bot-avatar";
-import { groupIconSvg } from "@t3tools/client-runtime/thread-group-editor";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 import { useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
-import Svg, { Rect, SvgXml, Text } from "react-native-svg";
+import Svg, { Rect, Text } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
-import { AVATAR_SURFACE_CLASSES, type BotChipIcon } from "../lib/botAvatar";
 import { countGlyphs, projectIconColorClassNames, type ProjectIconGlyph } from "../lib/projectIcon";
 
 const TILE_SIZE = 48;
 
-type ChipGlyph = ProjectIconGlyph | Exclude<BotChipIcon, { readonly kind: "favicon" }>;
+type ChipGlyph = ProjectIconGlyph;
 
 interface PendingTile {
   readonly key: string;
@@ -113,56 +110,28 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
       pointerEvents="none"
       style={{ position: "absolute", left: -TILE_SIZE * 4, top: 0, opacity: 0 }}
     >
-      {glyph.kind === "winkfold" ? (
-        <SvgXml
-          xml={renderBotWinkfoldSvg({
-            avatarId: glyph.avatarId,
-            bgColor: glyph.bgColor,
-            size: TILE_SIZE,
-            rounded: true,
-          })}
-          override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
-        />
-      ) : glyph.kind === "lucide-icon" ? (
-        <SvgXml
-          xml={groupIconSvg(glyph.icon)}
-          override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
-        />
-      ) : (
-        <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
-          {glyph.kind === "emoji" ? (
-            <Text
-              x={TILE_SIZE / 2}
-              y={TILE_SIZE * 0.8}
-              textAnchor="middle"
-              fontSize={TILE_SIZE * 0.8}
-            >
-              {glyph.emoji}
-            </Text>
-          ) : (
-            <MonogramTile glyph={glyph} />
-          )}
-        </Svg>
-      )}
+      <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
+        {glyph.kind === "emoji" ? (
+          <Text
+            x={TILE_SIZE / 2}
+            y={TILE_SIZE * 0.8}
+            textAnchor="middle"
+            fontSize={TILE_SIZE * 0.8}
+          >
+            {glyph.emoji}
+          </Text>
+        ) : (
+          <MonogramTile glyph={glyph} />
+        )}
+      </Svg>
     </View>
   );
 }
 
-function MonogramTile({
-  glyph,
-}: {
-  readonly glyph: Extract<ChipGlyph, { kind: "monogram" | "bot-monogram" }>;
-}) {
-  const classNames =
-    glyph.kind === "monogram"
-      ? projectIconColorClassNames(glyph.color)
-      : AVATAR_SURFACE_CLASSES[glyph.color];
-  const background = useResolveClassNames(
-    "surface" in classNames ? classNames.surface : classNames.background,
-  );
-  const foreground = useResolveClassNames(
-    `${glyph.kind === "monogram" ? "font-mono" : "font-t3-bold"} ${classNames.text}`,
-  );
+function MonogramTile({ glyph }: { readonly glyph: Extract<ChipGlyph, { kind: "monogram" }> }) {
+  const classNames = projectIconColorClassNames(glyph.color);
+  const background = useResolveClassNames(classNames.background);
+  const foreground = useResolveClassNames(`font-mono ${classNames.text}`);
   const fontSize = TILE_SIZE * (countGlyphs(glyph.text) === 1 ? 0.6 : 0.515625);
   return (
     <>

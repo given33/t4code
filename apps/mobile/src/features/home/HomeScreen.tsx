@@ -1,5 +1,4 @@
 import { projectFilterMenuIconsAtom } from "./project-menu-icons";
-import { useAggregatedProactiveBots } from "../../state/proactiveBots";
 import { useNeedsDecisionFilter } from "./t4/useNeedsDecisionFilter";
 import {
   createListedThreadGroupsCache,
@@ -492,13 +491,11 @@ export function HomeScreen(props: HomeScreenProps) {
   const handleRenameThread = props.onRenameThread;
   const handleDeleteThread = props.onDeleteThread;
   const handleUnsettleThread = props.onUnsettleThread;
-  const proactiveBotsSummary = useAggregatedProactiveBots(selectedEnvironmentIds);
   const { needsDecisionOnly, setNeedsDecisionOnly, needsDecisionCount, ...needsDecision } =
     useNeedsDecisionFilter({
       threads: props.threads,
       environmentIds: selectedEnvironmentIdSet,
       projectRefs: scopedProjectRefs,
-      actionableBotThreadKeys: proactiveBotsSummary.actionableThreadKeys,
     });
   const [noticeClearance, setNoticeClearance] = useState(0);
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);

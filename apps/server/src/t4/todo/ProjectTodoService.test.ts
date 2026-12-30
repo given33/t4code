@@ -1,4 +1,3 @@
-import { T4_BOT_TASK_THREAD_TAG } from "@t3tools/contracts/t4/bot";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { IsoDateTime, PositiveInt, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -26,7 +25,6 @@ const PROJECT_A = ProjectId.make("project-a");
 const PROJECT_B = ProjectId.make("project-b");
 const DELETED_PROJECT = ProjectId.make("project-deleted");
 const THREAD_A1 = ThreadId.make("thread-a1");
-const CHILD = ThreadId.make("bot-worker");
 const THREAD_B1 = ThreadId.make("thread-b1");
 
 function makeMockProject(id: ProjectId): Project {
@@ -60,18 +58,6 @@ const mockProjects = new Map<ProjectId, Project>([
 const mockThreads = new Map<ThreadId, OrchestrationV2ThreadShell>([
   [THREAD_A1, makeMockThreadShell(THREAD_A1, PROJECT_A)],
   [THREAD_B1, makeMockThreadShell(THREAD_B1, PROJECT_B)],
-  [
-    CHILD,
-    {
-      ...makeMockThreadShell(CHILD, PROJECT_A),
-      tags: [T4_BOT_TASK_THREAD_TAG],
-      lineage: {
-        relationshipToParent: "subagent",
-        parentThreadId: THREAD_A1,
-        rootThreadId: THREAD_A1,
-      },
-    },
-  ],
 ]);
 
 const layerMockCore = layerProjectsAndThreads(mockProjects, mockThreads);
@@ -79,65 +65,6 @@ const layerMockCore = layerProjectsAndThreads(mockProjects, mockThreads);
 const layerMemoryService = ProjectTodoService.layer.pipe(
   Layer.provideMerge(T4Sqlite.layerMemory),
   Layer.provide(layerMockCore),
-);
-
-it.effect("binds Bot-authored dated commitments only at creation and respects unlink", () =>
-  Effect.gen(function* () {
-    const todos = yield* ProjectTodoService.ProjectTodoService;
-    const sql = yield* (yield* T4Sqlite.T4Sqlite).getClient;
-    yield* sql`INSERT INTO t4_bots(thread_id,project_id,name,created_at,updated_at)
-      VALUES(${THREAD_A1},${PROJECT_A},'Owner','a','a')`;
-    const input = {
-      projectId: PROJECT_A,
-      id: ProjectTodoId.make("deferred"),
-      title: "Follow through",
-      dueDate: "2031-06-01",
-    };
-    yield* sql`UPDATE t4_bots SET project_id=${PROJECT_B},assigned_project_ids_json=${JSON.stringify([PROJECT_B, PROJECT_A])}`;
-    const worker = { createdBy: "agent", sourceThreadId: CHILD } as const;
-    const childTodo = yield* todos.create(
-      { ...input, id: ProjectTodoId.make("delegated") },
-      worker,
-    );
-    expect(childTodo.item.linkedThreadId).toBe(THREAD_A1);
-    expect(childTodo.item.sourceThreadId).toBe(CHILD);
-    const unlinked = yield* todos.update({
-      projectId: PROJECT_A,
-      id: childTodo.item.id,
-      linkedThreadId: null,
-      expectedRevision: childTodo.item.revision,
-    });
-    const relinked = yield* todos.update(
-      {
-        projectId: PROJECT_A,
-        id: childTodo.item.id,
-        linkedThreadId: CHILD,
-        expectedRevision: unlinked.item.revision,
-      },
-      worker,
-    );
-    expect(relinked.item.linkedThreadId).toBe(THREAD_A1);
-    const actor = { createdBy: "agent", sourceThreadId: THREAD_A1 } as const;
-    const result = yield* todos.create(input, actor);
-    expect(result.item.linkedThreadId).toBe(THREAD_A1);
-    yield* todos.update({
-      projectId: PROJECT_A,
-      id: input.id,
-      linkedThreadId: null,
-      expectedRevision: result.item.revision,
-    });
-    expect((yield* todos.create(input, actor)).item.linkedThreadId).toBeNull();
-    expect(
-      (yield* todos.create(
-        { ...input, id: ProjectTodoId.make("ordinary"), projectId: PROJECT_B },
-        { ...actor, sourceThreadId: THREAD_B1 },
-      )).item.linkedThreadId,
-    ).toBeNull();
-    expect(
-      (yield* todos.create({ ...input, id: ProjectTodoId.make("note"), kind: "note" }, actor)).item
-        .linkedThreadId,
-    ).toBeNull();
-  }).pipe(Effect.provide(layerMemoryService)),
 );
 
 it.effect(

@@ -104,9 +104,9 @@ import {
 import { contextBoundaryOrdinal } from "./contextBoundary.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as BotTurnHooks from "../t4/bots/BotTurnHooks.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import { checkOutput, outputRequestProblem, wasCutOwingOutput } from "./runOutput.ts";
+import { routineSpan } from "@t3tools/shared/observability";
 
 /** The run without lost work of runs the wait is not for, which is only recorded on it. */
 function withOwnLostWork(
@@ -162,8 +162,6 @@ export function withCreationProvenance(
         initialMessage: _initialMessage,
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
-        parentSubagent: _parentSubagent,
-        tags: _tags,
         ...rest
       } = command;
       return { ...rest, ...creation };
@@ -639,7 +637,7 @@ export interface ThreadManagementServiceShape {
     readonly projectId: ProjectId;
     readonly instanceId: ProviderInstanceId;
   }) => Effect.Effect<boolean>;
-  /** Receipt replays start no work; skip enablement checks with the same command id so settings cannot reject accepted retries. Rejected receipts return false. */
+  /** Receipt replays start no work; skip enablement checks with the same command id so settings cannot reject accepted retries. */
   readonly hasReceipt: (commandId: CommandId) => Effect.Effect<boolean>;
   /** Only accepted commands made a message and a run; dispatch replays a rejected one. */
   readonly hasAcceptedReceipt: (commandId: CommandId) => Effect.Effect<boolean>;
@@ -699,7 +697,6 @@ export interface ThreadManagementServiceShape {
     void,
     Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
   >;
-  readonly getLatestEventSequence: Orchestrator.OrchestratorV2["Service"]["getLatestEventSequence"];
   readonly getThreadEventSequence: Orchestrator.OrchestratorV2["Service"]["getThreadEventSequence"];
   readonly recoverDelegatedTask: Orchestrator.OrchestratorV2["Service"]["recoverDelegatedTask"];
   readonly cancelDelegatedTask: Orchestrator.OrchestratorV2["Service"]["cancelDelegatedTask"];
@@ -794,7 +791,6 @@ const isRuntimeRequestId = Schema.is(RuntimeRequestId);
 
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
-  const botTurnHooks = yield* BotTurnHooks.BotTurnHooks;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -846,7 +842,7 @@ const make = Effect.gen(function* () {
   const hasReceipt: ThreadManagementServiceShape["hasReceipt"] = (commandId) =>
     receipts.getByCommandId(commandId).pipe(
       Effect.orElseSucceed(() => Option.none()),
-      Effect.map((receipt) => Option.isSome(receipt) && receipt.value.status === "accepted"),
+      Effect.map(Option.isSome),
     );
 
   const hasAcceptedReceipt: ThreadManagementServiceShape["hasAcceptedReceipt"] = (commandId) =>
@@ -857,6 +853,7 @@ const make = Effect.gen(function* () {
 
   const ensureLegacyTranscript = Effect.fn(
     "orchestrationV2.threadManagement.ensureLegacyTranscript",
+    { attributes: routineSpan },
   )(function* (threadId: ThreadId) {
     yield* legacyImporter.ensureTranscript(threadId).pipe(
       Effect.tapError((cause) =>
@@ -1818,18 +1815,11 @@ const make = Effect.gen(function* () {
         return last;
       });
       const progress = delegatedTaskProgress(records);
-      const checkBotInboxHold = () =>
-        botTurnHooks.hasOpenBotInboxHold({
-          threadId: input.threadId,
-          runIds: records.runs.map((r) => r.id),
-          sinceIso: DateTime.formatIso(anchorRun.requestedAt),
-        });
       // A thread rolled back past all its work, with nothing left running, has no answer to wait for.
       if (
         progress.resultRun === undefined &&
         records.runs.every((run) => isTerminalRunStatus(run.status))
       ) {
-        if (yield* checkBotInboxHold()) return { resultRun: undefined, runs: records.runs };
         return { resultRun: latestRun(records), runs: records.runs };
       }
       if (progress.state !== "result_available" || progress.resultRun === undefined)
@@ -1847,16 +1837,7 @@ const make = Effect.gen(function* () {
       }
       const availableReport = Effect.fnUntraced(function* () {
         const chosen = yield* reportingRun(resultRun);
-        if (yield* checkBotInboxHold()) return undefined;
-        if (
-          input.untilOutput === true &&
-          chosen.status === "completed" &&
-          chosen.outputSchema !== undefined &&
-          chosen.output === undefined
-        ) {
-          return undefined;
-        }
-        return chosen;
+        return owesOutput(chosen) ? undefined : chosen;
       });
       if (dropped.size === 0) {
         const pending = yield* orchestrator
@@ -2008,8 +1989,6 @@ const make = Effect.gen(function* () {
             (input.runId === undefined && stored.event.payload.ordinal < selectedRun.ordinal) ||
             stored.event.payload.restartContinuationOfRunId !== undefined,
         ),
-        // Bot inbox decisions can unblock delegated work without a new thread event.
-        Stream.merge(untilDelegatedWorkSettled ? botTurnHooks.botStateChanges : Stream.empty),
       ),
       Stream.merge(
         Stream.fromQueue(continuations).pipe(
@@ -3030,7 +3009,6 @@ const make = Effect.gen(function* () {
     stopWorkflow,
     forceStopThread,
     awaitBackgroundTasks,
-    getLatestEventSequence: orchestrator.getLatestEventSequence,
     getThreadEventSequence: orchestrator.getThreadEventSequence,
     recoverDelegatedTask: orchestrator.recoverDelegatedTask,
     cancelDelegatedTask: orchestrator.cancelDelegatedTask,

@@ -9,9 +9,6 @@ import { expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 vi.mock("../../state/entities", () => ({ useProjects: () => [] }));
-vi.mock("../../state/proactiveBots", () => ({
-  useMobileScopedBotsIndex: () => ({ allBots: [], botsByThreadKey: new Map() }),
-}));
 vi.mock("../../state/orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("../../state/projects", () => ({ environmentProjects: {} }));
 vi.mock("../../state/threads", async () => {

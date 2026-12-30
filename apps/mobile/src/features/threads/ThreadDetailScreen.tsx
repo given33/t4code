@@ -1,4 +1,3 @@
-import { useThreadDetailBotFeed } from "./t4/useThreadDetailBotFeed";
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { QuoteMediaContext, type QuoteMediaHandler } from "../../state/mediaActions";
 import type { ComposerMediaSource } from "../../lib/composerImages";
@@ -43,7 +42,6 @@ import {
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 import { ActiveWaitsCard } from "./ActiveWaitsCard";
-import { BotInboxThreadCard } from "./t4/BotInboxCard";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -550,23 +548,14 @@ function ThreadTimelineFeed(
     feedProps.queuedMessages.length === 0 &&
     pendingAcknowledgments.length === 0 &&
     hasPendingMergeBack(feedProps.threadId, structure?.projection.contextTransfers);
-  const botFeed = useThreadDetailBotFeed({
-    feedProps,
-    threadKey,
-    feed,
-    timelineVisibleTurnItems,
-  });
   return (
     <ThreadFeed
       {...feedProps}
-      introduction={botFeed.introduction}
-      feed={botFeed.feed}
+      feed={feed}
       cutOffRun={cutOffRun(
         feedProps.historyControls?.hasMoreHistory ? timelineVisibleTurnItems[0]?.item : undefined,
         structure?.projection.runs ?? [],
       )}
-      renderBeforeRow={botFeed.renderBeforeRow}
-      footer={botFeed.footer}
       mergeBackPending={mergeBackPending}
     />
   );
@@ -2255,10 +2244,6 @@ function ThreadDetailBody(
                       }
                     >
                       <ThreadHandoffCard thread={props.selectedThread} />
-                      <BotInboxThreadCard
-                        thread={props.selectedThread}
-                        heightStyle={approvalHeightStyle}
-                      />
                       <ActiveWaitsCard thread={props.selectedThread} />
                     </View>
                     <UsageLimitRecoveryCard

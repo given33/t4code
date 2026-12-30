@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_LABEL_MAX_CHARS,
-  type ComposerContextId,
+  ComposerContextId,
   type ComposerContextKind,
   type ComposerContextRecord,
   type ElementContextDetails,
@@ -93,21 +93,8 @@ export function sanitizeComposerContextLabel(label: string, kind: ComposerContex
 }
 
 /** One record per thread, so re-attaching a renamed thread reuses its chip. */
-export function threadContextRecord(
-  ref: ScopedThreadRef,
-  title: string,
-  options?: {
-    readonly isBot?: boolean;
-    readonly botSlug?: string;
-    readonly botRole?: string;
-  },
-): ThreadContextRecord {
+export function threadContextRecord(ref: ScopedThreadRef, title: string): ThreadContextRecord {
   const label = sanitizeComposerContextLabel(title, "thread");
-  const rawSlug = options?.botSlug?.trim().replace(/^[@＠]+/u, "") ?? "";
-  const cleanSlug = rawSlug ? sanitizeComposerContextLabel(rawSlug, "bot") : undefined;
-  const cleanRole = options?.botRole?.trim()
-    ? sanitizeComposerContextLabel(options.botRole, "role")
-    : undefined;
   return {
     version: 1,
     kind: "thread",
@@ -116,9 +103,6 @@ export function threadContextRecord(
     environmentId: ref.environmentId,
     threadId: ref.threadId,
     title: label,
-    ...(options?.isBot ? { isBot: true } : {}),
-    ...(cleanSlug ? { botSlug: cleanSlug } : {}),
-    ...(cleanRole ? { botRole: cleanRole } : {}),
   };
 }
 
@@ -510,17 +494,6 @@ export function formatComposerContextProviderPayload(record: KnownComposerContex
     case "skill":
       return `name: ${record.name}`;
     case "thread":
-      if (record.isBot === true) {
-        return [
-          "specialistBot: true",
-          `title: ${record.title}`,
-          ...(record.botSlug ? [`slug: @${record.botSlug}`] : []),
-          ...(record.botRole ? [`role: ${record.botRole}`] : []),
-          `threadId: ${record.threadId}`,
-          `environmentId: ${record.environmentId}`,
-          `The user mentioned this on-duty T4 Specialist Bot. Use t4_bot_list() if you need to discover other available specialists or confirm disambiguation across machines. When the user asks for a read-only opinion, review, or quick status answer from this specialist (without cluttering its main chat), prefer t4_bot_consult(${JSON.stringify({ environmentId: record.environmentId, target: record.botSlug ? `@${record.botSlug}` : record.threadId, question: "<question>" })}). When the user asks this specialist to execute mutating work or take a stateful handoff (local or across linked machines), use t4_bot_ask(${JSON.stringify({ environmentId: record.environmentId, target: record.botSlug ? `@${record.botSlug}` : record.threadId, task: "<task>" })}) and follow its \`next\` so completion wakes you automatically (defaults to an isolated task under the specialist; pass delivery:"bot_thread" only when requested to write into its 1v1 chat). If the user only asks to inspect its past history, use t3_thread_read(${JSON.stringify({ threadId: record.threadId, environmentId: record.environmentId })}).`,
-        ].join("\n");
-      }
       return [
         `title: ${record.title}`,
         `threadId: ${record.threadId}`,
@@ -614,7 +587,11 @@ export function projectComposerContextForProvider(input: {
 }
 
 const ENVELOPE_CLOSE = `</${CONTEXT_ENVELOPE_TAG}>`;
-const PROVIDER_MARKER = /\[([A-Z][^[\]:;\n]*): ([^[\];\n]*); ref=([^[\]\s]+)\]/g;
+const PROVIDER_MARKER = /\[([A-Z][^[\]:;\n]*): ((?:&lt;|[^[\];\n])*); ref=([^[\]\s]+)\]/g;
+const ESCAPED_ENVELOPE_TAG = new RegExp(
+  String.raw`&lt;(?=/?(?:${CONTEXT_ENVELOPE_TAG}|${CONTEXT_ENTRY_TAG})\b)`,
+  "gi",
+);
 const MARKER_ENVELOPE_PREFIX = `\n\n<${CONTEXT_ENVELOPE_TAG} version="1">\n<${CONTEXT_ENTRY_TAG} kind="`;
 
 /**
@@ -625,7 +602,9 @@ export function composerContextProviderTextForDisplay(text: string): string {
   let result = "";
   let cursor = 0;
   for (const match of text.matchAll(PROVIDER_MARKER)) {
-    if (match.index < cursor) continue;
+    if (match.index < cursor || match[2]!.replace(ESCAPED_ENVELOPE_TAG, "").includes("&lt;")) {
+      continue;
+    }
     const markerEnd = match.index + match[0].length;
     if (!text.startsWith(MARKER_ENVELOPE_PREFIX, markerEnd)) continue;
     const kindEnd = text.indexOf('"', markerEnd + MARKER_ENVELOPE_PREFIX.length);
@@ -634,7 +613,7 @@ export function composerContextProviderTextForDisplay(text: string): string {
     }
     const close = text.indexOf(ENVELOPE_CLOSE, kindEnd);
     if (close === -1) continue;
-    result += `${text.slice(cursor, match.index)}[${match[1]}: ${match[2]}]`;
+    result += `${text.slice(cursor, match.index)}[${match[1]}: ${match[2]!.replace(ESCAPED_ENVELOPE_TAG, "<")}]`;
     cursor = close + ENVELOPE_CLOSE.length;
   }
   return result + text.slice(cursor);
@@ -682,5 +661,39 @@ export function remapComposerContextAttachments(
         ? { ...record, attachmentId: ids.get(record.attachmentId) ?? record.attachmentId }
         : record,
     ),
+  };
+}
+
+/** Imports with fresh identities so a pasted record cannot overwrite an existing snapshot. */
+export function reidentifyComposerContext(
+  text: string,
+  records: readonly ComposerContextRecord[],
+  createId: () => string,
+) {
+  const ids = new Map(
+    records.map((record) => [record.contextId, ComposerContextId.make(createId())]),
+  );
+  return {
+    text: replaceComposerContextReferences(text, (ref) =>
+      formatComposerContextReference({
+        ...ref,
+        contextId: ids.get(ref.contextId) ?? ref.contextId,
+      }),
+    ),
+    context: {
+      version: 1 as const,
+      records: records.map((record) => ({
+        ...record,
+        contextId: ids.get(record.contextId)!,
+        ...(record.kind === "preview-annotation" &&
+        "screenshotContextId" in record &&
+        record.screenshotContextId
+          ? {
+              screenshotContextId:
+                ids.get(record.screenshotContextId) ?? record.screenshotContextId,
+            }
+          : {}),
+      })),
+    },
   };
 }

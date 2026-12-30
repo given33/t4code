@@ -6,12 +6,10 @@ import {
 } from "@t3tools/client-runtime/thread-pull-requests";
 import {
   fileMentionQuery,
-  matchComposerBotItems,
   matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@t3tools/client-runtime/composerThreadItems";
-import { classifyIdentitiesRealm } from "@t3tools/contracts/t4/realm";
 import {
   composerSearchQuery,
   settleComposerSearch,
@@ -48,7 +46,6 @@ import {
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
-import { useScopedBotsIndex } from "~/state/proactiveBots";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
   pullRequestEnvironment,
@@ -153,34 +150,11 @@ export function useComposerMenuItems({
   const settledPullRequestTextQuery =
     pullRequestTextQuery === debouncedPullRequestTextQuery ? pullRequestTextQuery : null;
   const isPathTrigger = composerTriggerKind === "path";
+  const projects = useProjects();
   const shouldSearchThreads = isPathTrigger && mentionMenu.threads !== "off";
   const fileQuery = fileMentionQuery(mentionMenu.files, isPathTrigger ? pathTriggerQuery : null);
   const shouldSearchFiles = fileQuery !== null;
   const environmentThreadShells = useVisibleThreadShells(shouldSearchThreads);
-  const projects = useProjects();
-  const { allBots, botsByThreadKey } = useScopedBotsIndex();
-  const currentProject =
-    projects.find(
-      (p) =>
-        p.environmentId === environmentId &&
-        (p.id === pullRequestProjectId || (gitCwd !== null && p.workspaceRoot === gitCwd)),
-    ) ?? null;
-  const currentIsCompanyRealm =
-    currentProject !== null &&
-    classifyIdentitiesRealm([currentProject.repositoryIdentity]) === "company";
-  const botCandidates = allBots.map((record) => ({
-    environmentId: record.environmentId,
-    environmentLabel: record.environmentLabel,
-    extraEnvironmentLabels: record.extraEnvironmentLabels,
-    repoCanonicalKeys: record.repoCanonicalKeys,
-    isCompanyRealm: record.bot.assignedProjectIds.some((projId) => {
-      const proj = projects.find(
-        (p) => p.environmentId === record.environmentId && p.id === projId,
-      );
-      return proj !== undefined && classifyIdentitiesRealm([proj.repositoryIdentity]) === "company";
-    }),
-    bot: record.bot,
-  }));
   // Mounts older settled threads matching the mention, here and on linked machines, which shells
   // may leave out.
   const { isPending: isThreadSearchPending } = useThreadSearch(
@@ -272,26 +246,12 @@ export function useComposerMenuItems({
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
       return [
-        ...matchComposerBotItems(
-          {
-            bots: botCandidates,
-            environmentId,
-            linkedEnvironments,
-            excludeThreadId: activeThreadId,
-            currentProjectId: currentProject?.id ?? pullRequestProjectId,
-            currentCanonicalKey: currentProject?.repositoryIdentity?.canonicalKey ?? null,
-            currentIsCompanyRealm,
-            query: pathTriggerQuery,
-          },
-          messages,
-        ),
         ...matchComposerThreadItems(
           {
             shells: environmentThreadShells,
             environmentId,
             linkedEnvironments,
             excludeThreadId: activeThreadId,
-            excludeThreadKeys: new Set(botsByThreadKey.keys()),
             query: pathTriggerQuery,
             now,
             mode: mentionMenu.threads,

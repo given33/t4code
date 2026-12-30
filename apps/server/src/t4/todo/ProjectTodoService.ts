@@ -1,5 +1,3 @@
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { T4_BOT_TASK_THREAD_TAG } from "@t3tools/contracts/t4/bot";
 import {
   buildProjectTodoBodyPreview,
   isValidProjectTodoDueDate,
@@ -309,32 +307,6 @@ const make = Effect.gen(function* () {
       return shell;
     },
   );
-
-  const botOwner = Effect.fn("ProjectTodoService.botOwner")(function* (
-    sql: SqlClient.SqlClient,
-    source: OrchestrationV2ThreadShell,
-  ) {
-    if (
-      source.linkOrigin ||
-      source.delegatedFrom ||
-      source.archivedAt ||
-      source.handoff?.state === "departed"
-    )
-      return null;
-    const parent =
-      source.tags?.includes(T4_BOT_TASK_THREAD_TAG) &&
-      source.lineage.relationshipToParent === "subagent" &&
-      !source.lineage.sideChat
-        ? source.lineage.parentThreadId
-        : null;
-    const [row] = yield* sql<{ thread_id: ThreadId }>`SELECT thread_id FROM t4_bots
-      WHERE thread_id=${parent ?? source.id} AND enabled=1
-        AND (thread_id=${source.id} OR project_id=${source.projectId} OR assigned_project_ids_json='[]'
-          OR EXISTS(SELECT 1 FROM json_each(assigned_project_ids_json) WHERE value=${source.projectId}))`.pipe(
-      Effect.mapError(toOperationError("resolveBotOwner")),
-    );
-    return row?.thread_id ?? null;
-  });
 
   const selectRowById = Effect.fn("ProjectTodoService.selectRowById")(function* (
     sql: SqlClient.SqlClient,
@@ -674,20 +646,11 @@ const make = Effect.gen(function* () {
 
     const sourceThreadId =
       actor.sourceThreadId !== undefined ? actor.sourceThreadId : (input.sourceThreadId ?? null);
-    const source =
-      sourceThreadId === null
-        ? null
-        : yield* requireSameProjectThread(input.projectId, sourceThreadId, "sourceThreadId");
+    if (sourceThreadId !== null) {
+      yield* requireSameProjectThread(input.projectId, sourceThreadId, "sourceThreadId");
+    }
     const sql = yield* t4Sqlite.getClient;
-    // Resolve the default once, at creation. A subsequent explicit unlink must stick.
-    const linkedThreadId =
-      actor.createdBy === "agent" &&
-      input.linkedThreadId === undefined &&
-      kind === "todo" &&
-      dueDate &&
-      source
-        ? yield* botOwner(sql, source)
-        : (input.linkedThreadId ?? null);
+    const linkedThreadId = input.linkedThreadId ?? null;
     if (input.linkedThreadId != null && linkedThreadId !== null) {
       yield* requireSameProjectThread(input.projectId, linkedThreadId, "linkedThreadId");
     }
@@ -761,7 +724,7 @@ const make = Effect.gen(function* () {
 
   const update = Effect.fn("ProjectTodoService.update")(function* (
     input: ProjectTodoUpdateInput,
-    actor?: ProjectTodoWriteActor,
+    _actor?: ProjectTodoWriteActor,
   ) {
     yield* requireActiveProject(input.projectId);
     const sql = yield* t4Sqlite.getClient;
@@ -802,14 +765,7 @@ const make = Effect.gen(function* () {
     if (input.linkedThreadId !== undefined) {
       nextLinkedThreadId = input.linkedThreadId;
       if (input.linkedThreadId !== null) {
-        const source = yield* requireSameProjectThread(
-          input.projectId,
-          input.linkedThreadId,
-          "linkedThreadId",
-        );
-        if (actor?.createdBy === "agent" && actor.sourceThreadId === source.id) {
-          nextLinkedThreadId = (yield* botOwner(sql, source)) ?? source.id;
-        }
+        yield* requireSameProjectThread(input.projectId, input.linkedThreadId, "linkedThreadId");
       }
     }
 

@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
 import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
+import type { AcpPromptOutcomeWatchOptions } from "@t3tools/provider-acp/server/adapter";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -15,11 +16,9 @@ import { antigravityPlannerStepReply } from "./AntigravityChildWork.ts";
 import { antigravityManagedPath, antigravityProfileRoot } from "./AntigravityProfilePaths.ts";
 import {
   antigravityAccountSuspension,
-  isLocationUnsupported,
-  makeLocationRetryGate,
+  antigravityApiFailure,
+  makeAntigravityOutcomeGuard,
   normalizeGrpcStatus,
-  RECENT_SESSION_ACTIVITY_WINDOW_MS,
-  transientLocationResume,
 } from "./t4AntigravityOutcomeGuards.ts";
 
 // CORTEX_STEP_TYPE_USER_INPUT in the native trajectory.
@@ -127,6 +126,7 @@ const NATIVE_SESSION_ID = /^[\w-]+$/;
 
 interface LastStep {
   readonly type: number;
+  readonly status: number | null;
   readonly payload: Uint8Array | null;
   readonly reachedModel: boolean;
   readonly sessionReachedModel: boolean;
@@ -134,20 +134,12 @@ interface LastStep {
   readonly blankReply: boolean;
 }
 
-export interface WatchAntigravityPromptOutcomeOptions {
+export interface WatchAntigravityPromptOutcomeOptions extends Omit<
+  AcpPromptOutcomeWatchOptions,
+  "turnStart"
+> {
   readonly turnStart?: PromptOutcomeCheck;
-  readonly isOutcomeResume?: boolean;
-  readonly previousOutcomeFailure?: {
-    readonly code: string | null;
-    readonly message: string;
-  };
   readonly onAccountRestricted?: () => Effect.Effect<void>;
-  /**
-   * True when the prompt kept a model already confirmed on this session (same model as prior
-   * turns, or a mid-turn steer / retry after the model responded). False on a fresh model switch
-   * so a 404 before that model answers still fails fast as unknown or unentitled.
-   */
-  readonly allowSessionHistoryForNotFound?: boolean;
 }
 
 class AntigravitySessionLogError extends Schema.TaggedError<AntigravitySessionLogError>()(
@@ -245,6 +237,7 @@ const lastStepAfter =
         .get(PLANNER_RESPONSE_STEP_TYPE) !== undefined;
     return {
       type: row.type,
+      status,
       payload: row.payload instanceof Uint8Array ? row.payload : null,
       reachedModel,
       sessionReachedModel,
@@ -450,28 +443,15 @@ function turnFailure(
       threadDisposition: "broken",
     };
   }
-  const rateLimited = httpStatus === "429" || status === "RESOURCE_EXHAUSTED";
-  // A 404 before the selected model has ever answered is an unknown or unentitled model;
-  // after the turn (or this session on the same model) already reached the model, it is a
-  // transient edge error that can resume cleanly.
-  const transientNotFound =
-    httpStatus === "404" &&
-    (step?.reachedModel === true ||
-      (allowSessionHistoryForNotFound && step?.sessionReachedModel === true));
-  const transientServerError = Number(httpStatus) >= 500;
-  const locationUnsupported = isLocationUnsupported(httpStatus, status, message ?? "");
-  const transientLocationError = allowTransientLocationRetry && locationUnsupported;
-  const failure = makeProviderFailure({
-    class: rateLimited ? "usage_limit" : "provider_error",
-    message: message!.trim(),
-    code: locationUnsupported ? "FAILED_PRECONDITION" : (status ?? null),
-    retryable: rateLimited || transientNotFound || transientServerError || transientLocationError,
-    resetAt: resetAtFrom(text, now) ?? null,
-  });
-  if (transientLocationError) return transientLocationResume(failure);
-  return transientNotFound || transientServerError
-    ? { failure, threadDisposition: "reusable", resumeWith: "continue" }
-    : reusable(failure);
+  return antigravityApiFailure(
+    httpStatus!,
+    message!,
+    status,
+    resetAtFrom(text, now) ?? null,
+    step?.reachedModel === true ||
+      (allowSessionHistoryForNotFound && step?.sessionReachedModel === true),
+    allowTransientLocationRetry,
+  );
 }
 
 // agy retries an empty answer itself, but takes one of only whitespace as final.
@@ -566,8 +546,9 @@ export function antigravitySteerWasRead(check: PromptOutcomeCheck, text: string)
 export const watchAntigravityPromptOutcome = Effect.fn("AntigravityTurnOutcome.watch")(function* (
   profileDirectory: string,
   sessionId: string,
-  watchOptions?: WatchAntigravityPromptOutcomeOptions,
+  options?: WatchAntigravityPromptOutcomeOptions | PromptOutcomeCheck,
 ) {
+  const watchOptions = typeof options === "function" ? { turnStart: options } : options;
   const allowSessionHistoryForNotFound = watchOptions?.allowSessionHistoryForNotFound === true;
   const typedOnly = (result: EffectAcpSchema.PromptResponse) =>
     DateTime.now.pipe(
@@ -591,16 +572,9 @@ export const watchAntigravityPromptOutcome = Effect.fn("AntigravityTurnOutcome.w
           () => true,
           () => false,
         );
-        return present
-          ? undefined
-          : { root, identity: undefined, mtimeMs: undefined, startIndex: -1 };
+        return present ? undefined : { root, identity: undefined, startIndex: -1 };
       }
-      return {
-        root,
-        identity: database.info,
-        mtimeMs: database.info.mtimeMs,
-        startIndex: undefined,
-      };
+      return { root, identity: database.info, startIndex: undefined };
     },
     catch: sessionLogError,
   }).pipe(Effect.orElseSucceed(() => undefined));
@@ -608,12 +582,11 @@ export const watchAntigravityPromptOutcome = Effect.fn("AntigravityTurnOutcome.w
     yield* Effect.logWarning("The Antigravity session log is not this session's own file.");
     return typedOnly;
   }
-  const locationRetry = makeLocationRetryGate({
-    profileRoot: before.root,
-    watchStartedAtMs: DateTime.toEpochMillis(yield* DateTime.now),
-    isOutcomeResume: watchOptions?.isOutcomeResume === true,
-    previousOutcomeFailure: watchOptions?.previousOutcomeFailure,
-  });
+  const checkOutcome = yield* makeAntigravityOutcomeGuard(
+    before.root,
+    before.identity?.mtimeMs,
+    watchOptions,
+  );
   const startIndex =
     before.startIndex ??
     (yield* readSteps(NodePath.join(before.root, ...segments), lastStepIndex).pipe(
@@ -658,29 +631,9 @@ export const watchAntigravityPromptOutcome = Effect.fn("AntigravityTurnOutcome.w
     // A retired prompt's check runs long after the error, so a relative delay has no anchor.
     const retired = options?.retired === true;
     const now = retired ? undefined : yield* DateTime.now;
-    const sessionRecentlyActive =
-      after !== undefined &&
-      before.mtimeMs !== undefined &&
-      after.info.mtimeMs - before.mtimeMs >= 0 &&
-      after.info.mtimeMs - before.mtimeMs <= RECENT_SESSION_ACTIVITY_WINDOW_MS;
-    const allowTransientLocationRetry = locationRetry.allows(now, {
-      reachedModel: step?.reachedModel === true,
-      sessionRecentlyActive: step?.sessionReachedModel === true && sessionRecentlyActive,
-    });
-    const failure = turnFailure(
-      result.stopReason,
-      step,
-      now,
-      allowSessionHistoryForNotFound,
-      allowTransientLocationRetry,
+    const failure = yield* checkOutcome(now, step, after?.info.mtimeMs, (allowLocationRetry) =>
+      turnFailure(result.stopReason, step, now, allowSessionHistoryForNotFound, allowLocationRetry),
     );
-    locationRetry.record(now, step?.reachedModel === true, failure?.failure);
-    if (
-      failure?.failure.code === "TOS_VIOLATION" &&
-      watchOptions?.onAccountRestricted !== undefined
-    ) {
-      yield* watchOptions.onAccountRestricted();
-    }
     if (failure !== undefined) return failure;
     // The reply finished but session/prompt never answered.
     if (retired) return step?.plannerFinal === true ? ("completed" as const) : undefined;

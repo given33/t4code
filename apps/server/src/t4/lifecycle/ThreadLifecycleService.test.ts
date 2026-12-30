@@ -11,11 +11,12 @@ import {
   CommandId,
   EventId,
   NonNegativeInt,
+  PositiveInt,
   ProjectId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
+import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -75,10 +76,7 @@ function makeTempRepoWithWorktree() {
 }
 
 function makeTestLayer(options?: {
-  readonly waitsByThread?: ReadonlyMap<
-    ThreadId,
-    ReadonlyArray<{ readonly taskId: T4ThreadTaskId; readonly targetThreadId: ThreadId }>
-  >;
+  readonly waitsByThread?: ReadonlyMap<ThreadId, ReadonlyArray<T4ExternalWatchId>>;
   readonly onUnwatch?: (threadId: ThreadId) => void;
 }) {
   const unwatchedCounts = new Map<ThreadId, number>();
@@ -89,15 +87,16 @@ function makeTestLayer(options?: {
       if (threadId === undefined) return Effect.succeed([]);
       const entries = options?.waitsByThread?.get(threadId) ?? [];
       return Effect.succeed(
-        entries.map((entry) => ({
-          kind: "peer_thread" as const,
-          id: entry.taskId,
+        entries.map((watchId) => ({
+          kind: "ci_run" as const,
+          id: watchId,
           subscriberThreadId: threadId,
-          targetThreadId: entry.targetThreadId,
-          targetTitle: "Peer worker",
-          round: 1 as never,
-          status: "running" as const,
-          resumeHint: "Resume after peer finishes",
+          repository: "acme/repo",
+          runId: PositiveInt.make(42),
+          runUrl: "https://github.com/acme/repo/actions/runs/42",
+          workflowName: "CI",
+          status: "in_progress" as const,
+          resumeHint: "Resume after CI finishes",
           createdAt: "2026-12-01T00:00:00.000Z" as never,
           updatedAt: "2026-12-01T00:00:00.000Z" as never,
         })),
@@ -286,7 +285,6 @@ it.effect("keeps shared worktree and cancels active waits on delete_and_clean", 
     expect(inspected.sharedThreadCount).toBe(1);
     expect(inspected.canRemoveWorktree).toBe(false);
     expect(inspected.activeWaitCount).toBe(1);
-    expect(inspected.activeDispatchedTargets).toHaveLength(1);
 
     const killed = yield* lifecycle.safeKill({
       threadId: threadA,
@@ -304,9 +302,7 @@ it.effect("keeps shared worktree and cancels active waits on delete_and_clean", 
     Effect.ensuring(Effect.sync(() => fixture.cleanup())),
     Effect.provide(
       makeTestLayer({
-        waitsByThread: new Map([
-          [threadA, [{ taskId: T4ThreadTaskId.make("task:1"), targetThreadId: targetId }]],
-        ]),
+        waitsByThread: new Map([[threadA, [T4ExternalWatchId.make("watch:1")]]]),
         onUnwatch: (id) => unwatched.push(id),
       }),
     ),

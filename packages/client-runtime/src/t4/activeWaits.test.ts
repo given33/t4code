@@ -1,7 +1,6 @@
 import { PositiveInt, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { T4ActiveWait, T4ActiveWaitEvent } from "@t3tools/contracts/t4/activeWait";
 import { T4ExternalWatchId } from "@t3tools/contracts/t4/externalWatch";
-import { T4ThreadTaskId } from "@t3tools/contracts/t4/threadTask";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { describe, expect, it } from "@effect/vitest";
@@ -18,28 +17,10 @@ const threadA = ThreadId.make("thread-a");
 const threadB = ThreadId.make("thread-b");
 const at = "2026-12-01T10:00:00.000Z";
 
-const peer = (
-  subscriberThreadId: ThreadId,
-  id: string,
-  overrides: Partial<Extract<T4ActiveWait, { kind: "peer_thread" }>> = {},
-): T4ActiveWait => ({
-  kind: "peer_thread",
-  id: T4ThreadTaskId.make(id),
-  subscriberThreadId,
-  targetThreadId: ThreadId.make(`target-${id}`),
-  targetTitle: `Target ${id}`,
-  round: PositiveInt.make(1),
-  status: "running",
-  resumeHint: null,
-  createdAt: at,
-  updatedAt: at,
-  ...overrides,
-});
-
 const ci = (
   subscriberThreadId: ThreadId,
   id: string,
-  overrides: Partial<Extract<T4ActiveWait, { kind: "ci_run" }>> = {},
+  overrides: Partial<T4ActiveWait> = {},
 ): T4ActiveWait => ({
   kind: "ci_run",
   id: T4ExternalWatchId.make(id),
@@ -59,28 +40,28 @@ describe("applyActiveWaitEventForEnvironment", () => {
   it("keeps untouched thread arrays and the map itself stable across snapshots", () => {
     const first = applyActiveWaitEventForEnvironment(EMPTY_THREAD_WAITS_MAP, {
       type: "snapshot",
-      waits: [peer(threadA, "1"), ci(threadA, "2"), peer(threadB, "3")],
+      waits: [ci(threadA, "1"), ci(threadA, "2"), ci(threadB, "3")],
     });
     expect(first.get(threadA)).toHaveLength(2);
     expect(first.get(threadB)).toHaveLength(1);
 
     const same = applyActiveWaitEventForEnvironment(first, {
       type: "snapshot",
-      waits: [peer(threadA, "1"), ci(threadA, "2"), peer(threadB, "3")],
+      waits: [ci(threadA, "1"), ci(threadA, "2"), ci(threadB, "3")],
     });
     expect(same).toBe(first);
 
     const changed = applyActiveWaitEventForEnvironment(first, {
       type: "snapshot",
-      waits: [peer(threadA, "1"), ci(threadA, "2"), peer(threadB, "3", { status: "blocked" })],
+      waits: [ci(threadA, "1"), ci(threadA, "2"), ci(threadB, "3", { status: "waiting" })],
     });
     expect(changed).not.toBe(first);
     expect(changed.get(threadA)).toBe(first.get(threadA));
-    expect(changed.get(threadB)?.[0]).toMatchObject({ status: "blocked" });
+    expect(changed.get(threadB)?.[0]).toMatchObject({ status: "waiting" });
 
     const removed = applyActiveWaitEventForEnvironment(changed, {
       type: "snapshot",
-      waits: [peer(threadA, "1"), ci(threadA, "2")],
+      waits: [ci(threadA, "1"), ci(threadA, "2")],
     });
     expect(removed.has(threadB)).toBe(false);
     expect(removed.get(threadA)).toBe(first.get(threadA));
@@ -89,22 +70,22 @@ describe("applyActiveWaitEventForEnvironment", () => {
   it("applies thread updates without disturbing other threads and drops emptied threads", () => {
     const initial = applyActiveWaitEventForEnvironment(EMPTY_THREAD_WAITS_MAP, {
       type: "snapshot",
-      waits: [peer(threadA, "1"), peer(threadB, "3")],
+      waits: [ci(threadA, "1"), ci(threadB, "3")],
     });
     const unchanged = applyActiveWaitEventForEnvironment(initial, {
       type: "thread_updated",
       subscriberThreadId: threadA,
-      waits: [peer(threadA, "1")],
+      waits: [ci(threadA, "1")],
     });
     expect(unchanged).toBe(initial);
 
     const updated = applyActiveWaitEventForEnvironment(initial, {
       type: "thread_updated",
       subscriberThreadId: threadA,
-      waits: [peer(threadA, "1", { round: PositiveInt.make(2) })],
+      waits: [ci(threadA, "1", { status: "waiting" })],
     });
     expect(updated.get(threadB)).toBe(initial.get(threadB));
-    expect(updated.get(threadA)?.[0]).toMatchObject({ round: 2 });
+    expect(updated.get(threadA)?.[0]).toMatchObject({ status: "waiting" });
 
     const cleared = applyActiveWaitEventForEnvironment(updated, {
       type: "thread_updated",
@@ -125,7 +106,7 @@ describe("applyActiveWaitEventForEnvironment", () => {
   it.effect("folds a burst of events through Stream.scan without emitting the empty seed", () =>
     Effect.gen(function* () {
       const events: ReadonlyArray<T4ActiveWaitEvent> = [
-        { type: "snapshot", waits: [peer(threadA, "1")] },
+        { type: "snapshot", waits: [ci(threadA, "1")] },
         { type: "thread_updated", subscriberThreadId: threadB, waits: [ci(threadB, "2")] },
         { type: "thread_updated", subscriberThreadId: threadA, waits: [] },
       ];
@@ -145,24 +126,17 @@ describe("applyActiveWaitEventForEnvironment", () => {
 });
 
 describe("summarizeThreadActiveWaits", () => {
-  it("prioritizes CI approval over blocked peers and counts each kind", () => {
-    const blocked = peer(threadA, "1", { status: "blocked" });
+  it("prioritizes CI approval and counts active CI watches", () => {
     const approval = ci(threadA, "2", { status: "waiting" });
-    expect(summarizeThreadActiveWaits([peer(threadA, "0"), blocked, approval])).toEqual({
-      count: 3,
-      peerCount: 2,
-      ciCount: 1,
+    expect(summarizeThreadActiveWaits([ci(threadA, "0"), approval])).toEqual({
+      count: 2,
+      ciCount: 2,
       needsAttention: true,
       attentionKind: "ci_approval",
       primary: approval,
     });
-    expect(summarizeThreadActiveWaits([peer(threadA, "0"), blocked])).toMatchObject({
-      attentionKind: "peer_blocked",
-      primary: blocked,
-    });
     expect(summarizeThreadActiveWaits([])).toEqual({
       count: 0,
-      peerCount: 0,
       ciCount: 0,
       needsAttention: false,
       attentionKind: null,
@@ -172,16 +146,7 @@ describe("summarizeThreadActiveWaits", () => {
 });
 
 describe("active wait copy", () => {
-  it("formats titles with live target titles, rounds, and CI labels", () => {
-    expect(formatActiveWaitTitle(peer(threadA, "1", { round: PositiveInt.make(3) }))).toBe(
-      "Waiting on Target 1 / Round 3",
-    );
-    expect(formatActiveWaitTitle(peer(threadA, "1"), undefined, "Renamed peer")).toBe(
-      "Waiting on Renamed peer / Round 1",
-    );
-    expect(
-      formatActiveWaitTitle(peer(threadA, "1", { status: "blocked", targetTitle: null })),
-    ).toBe("Peer blocked: target-1 / Round 1");
+  it("formats CI wait titles", () => {
     expect(formatActiveWaitTitle(ci(threadA, "2", { status: "waiting" }))).toBe(
       "CI waiting for approval: Release",
     );
@@ -199,9 +164,7 @@ describe("active wait copy", () => {
     const badge = (waits: ReadonlyArray<T4ActiveWait>) =>
       formatActiveWaitBadge(summarizeThreadActiveWaits(waits));
     expect(badge([ci(threadA, "1", { status: "waiting" })])).toBe("CI approval");
-    expect(badge([peer(threadA, "1", { status: "blocked" })])).toBe("Peer blocked");
     expect(badge([ci(threadA, "1")])).toBe("Waiting on CI");
-    expect(badge([peer(threadA, "1")])).toBe("Waiting on peer");
-    expect(badge([peer(threadA, "1"), ci(threadA, "2")])).toBe("Waiting (2)");
+    expect(badge([ci(threadA, "1"), ci(threadA, "2")])).toBe("Waiting (2)");
   });
 });

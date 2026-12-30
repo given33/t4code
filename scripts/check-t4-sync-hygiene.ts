@@ -58,7 +58,7 @@ function isEligibleProdFile(file: string): boolean {
 
 const TEST_FILE_PATTERN = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 const T4_TEST_SIGNAL_PATTERN =
-  /\b(?:t4|T4|magpie|Magpie|proactiveBot|tailnet|fallbackOrigin|dsh|RealmGate|Nowdex|T4 Code|T4 Connect)\b/u;
+  /\b(?:t4|T4|magpie|Magpie|tailnet|fallbackOrigin|dsh|Nowdex|T4 Code|T4 Connect)\b/u;
 
 function isEligibleUpstreamTestFile(file: string): boolean {
   if (!TEST_FILE_PATTERN.test(file)) return false;

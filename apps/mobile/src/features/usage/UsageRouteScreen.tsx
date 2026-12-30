@@ -56,7 +56,6 @@ import { UsageDailyChart } from "./UsageDailyChart";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
 import { UsageLimitsSection } from "./t4/UsageLimitsPooled";
-import { BotDailyReport } from "./t4/BotDailyReport";
 import {
   EnvironmentsShareSection,
   UsageBreakdownSection,
@@ -466,7 +465,6 @@ function UsageScreen(props: {
                 </>
               )}
             </Animated.View>
-            <BotDailyReport environments={selectedEnvironments} />
           </View>
         </ScrollView>
       )}

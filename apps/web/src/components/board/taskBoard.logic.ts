@@ -87,7 +87,6 @@ export type TaskBoardAttentionReason =
   | "plan"
   | "subagent"
   | "guest"
-  | "bot_decision"
   | "failed"
   | null;
 
@@ -119,26 +118,21 @@ function resolveThreadAttentionReason(
     | "latestRun"
     | "lastVisitedAt"
   >,
-  hasBotDecision = false,
 ): TaskBoardAttentionReason {
   if (thread.hasPendingApprovals) return "approval";
   if (thread.hasPendingUserInput) return "input";
   if (thread.pendingSubagentRequest != null) return "subagent";
   if (thread.hasActionableProposedPlan) return "plan";
   if ((thread.pendingGuestMessageCount ?? 0) > 0) return "guest";
-  if (hasBotDecision) return "bot_decision";
   if (hasUnseenRunFailure(thread)) return "failed";
   return null;
 }
 
-export function classifyTaskBoardColumn(
-  thread: EnvironmentThreadShell,
-  options?: { readonly hasBotDecision?: boolean },
-): {
+export function classifyTaskBoardColumn(thread: EnvironmentThreadShell): {
   readonly column: TaskBoardColumnId;
   readonly attentionReason: TaskBoardAttentionReason;
 } {
-  const attentionReason = resolveThreadAttentionReason(thread, options?.hasBotDecision === true);
+  const attentionReason = resolveThreadAttentionReason(thread);
   if (
     thread.settledOverride === "settled" &&
     attentionReason === null &&
@@ -199,7 +193,6 @@ export function partitionTaskBoardThreads(input: {
   readonly environmentLabelById: ReadonlyMap<EnvironmentId, string>;
   readonly environmentIds?: ReadonlySet<EnvironmentId> | null;
   readonly projectScopedKeys?: ReadonlySet<string> | null;
-  readonly actionableBotThreadKeys?: ReadonlySet<string> | null;
   readonly searchQuery?: string;
 }): TaskBoardColumns {
   const query = (input.searchQuery ?? "").trim().toLowerCase();
@@ -245,9 +238,7 @@ export function partitionTaskBoardThreads(input: {
     }
 
     const cardKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-    const { column, attentionReason } = classifyTaskBoardColumn(thread, {
-      hasBotDecision: input.actionableBotThreadKeys?.has(cardKey) === true,
-    });
+    const { column, attentionReason } = classifyTaskBoardColumn(thread);
     const card: TaskBoardCardItem = {
       thread,
       key: cardKey,

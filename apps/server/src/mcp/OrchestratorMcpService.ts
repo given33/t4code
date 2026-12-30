@@ -180,7 +180,6 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
-import * as McpToolAccess from "./McpToolAccess.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
@@ -4517,9 +4516,6 @@ const make = Effect.gen(function* () {
                 : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a T3 thread.",
             ),
           );
-      if (projectId !== null) {
-        yield* McpToolAccess.assertProjectAllowedForScope(scope, projectId);
-      }
       if (!input.allProjects && input.projectId !== undefined) {
         yield* requireProject(input.projectId);
       }
@@ -4545,10 +4541,8 @@ const make = Effect.gen(function* () {
         [...statuses].every((status) => LIVE_LISTED_THREAD_STATUSES.has(status));
       const cursor = input.cursor ?? 0;
       const limit = input.limit ?? DEFAULT_THREAD_LIST_LIMIT;
-      const relayAllProjects = projectId === null && McpToolAccess.isInboundRelayScope(scope);
       const excludeLocalSubagents = input.excludeLocalSubagents === true;
       const canPageFromIndex =
-        !relayAllProjects &&
         threadId === undefined &&
         input.includeSubagents !== false &&
         input.titleContains === undefined &&
@@ -4603,7 +4597,7 @@ const make = Effect.gen(function* () {
         // Only a snooze that ends later can hold.
         const maySnooze = ({ snoozedUntil }: ActiveThreadListEntry) =>
           snoozedUntil != null && DateTime.toEpochMillis(snoozedUntil) > nowMs;
-        const baseCandidates = listing
+        const candidates = listing
           .filter(
             (thread) =>
               input.settled === undefined || threadSettlement(thread).settled === input.settled,
@@ -4617,13 +4611,6 @@ const make = Effect.gen(function* () {
             ({ knownStatus }) =>
               statuses === null || knownStatus === undefined || statuses.has(knownStatus),
           );
-        const candidates = relayAllProjects
-          ? yield* McpToolAccess.filterNonCompanyProjects(
-              scope,
-              baseCandidates,
-              (thread) => thread.projectId,
-            )
-          : baseCandidates;
         // Status and snooze state are derived from the shell where the listing cannot settle them.
         const undecided = candidates.filter(
           (thread) =>

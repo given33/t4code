@@ -40,10 +40,10 @@ let hydration: Promise<void> | null = null;
 // The chat a tab switch or a cold start reopened by itself, until the user opens something.
 let reopened: WorkspaceSelections["threads"];
 let reopenings = 0;
-let activeThreadTab: "threads" | "bots" = "threads";
+let activeThreadTab = "threads" as const;
 
-/** Tracks whether an opened Thread belongs to Chats or Bots so each tab remembers its own page. */
-export function setWorkspaceSelectionTab(tab: "threads" | "bots") {
+/** Kept as a no-op compatibility helper for callers tracking the active thread tab. */
+export function setWorkspaceSelectionTab(tab: "threads") {
   activeThreadTab = tab;
 }
 
@@ -65,7 +65,6 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
     rest;
   const {
     threads,
-    bots,
     pullRequests,
     issues,
     settingsKey: _,
@@ -75,7 +74,6 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
   return {
     ...rest,
     ...(threads ? { threads: omitKey(threads) } : {}),
-    ...(bots ? { bots: omitKey(bots) } : {}),
     ...(pullRequests ? { pullRequests: omitKey(pullRequests) } : {}),
     ...(issues ? { issues: omitKey(issues) } : {}),
   };
@@ -177,10 +175,6 @@ export function forgetWorkspaceThread(environmentId: EnvironmentId, threadId: Th
   let next = selections;
   if (next.threads && sameThread(next.threads, target)) {
     const { threads: _, ...rest } = next;
-    next = rest;
-  }
-  if (next.bots && sameThread(next.bots, target)) {
-    const { bots: _, ...rest } = next;
     next = rest;
   }
   selections = next;

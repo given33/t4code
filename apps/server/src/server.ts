@@ -80,12 +80,8 @@ import * as IssueService from "./issue/IssueService.ts";
 import * as T4ServerHttpWiring from "./t4/T4ServerHttpWiring.ts";
 import * as T4Sqlite from "./t4/persistence/T4Sqlite.ts";
 import * as T4Services from "./t4/T4Services.ts";
-import * as RealmGate from "./t4/realm/RealmGate.ts";
-import * as BotTurnHooks from "./t4/bots/BotTurnHooks.ts";
-import * as BotSentinelReactor from "./t4/bots/BotSentinelReactor.ts";
 import * as ThreadLifecycleService from "./t4/lifecycle/ThreadLifecycleService.ts";
 import * as ExternalWatchReactor from "./t4/externalWatches/ExternalWatchReactor.ts";
-import * as ThreadTaskReactor from "./t4/threadTasks/ThreadTaskReactor.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as IssueTrackerBindings from "./persistence/IssueTrackerBindings.ts";
 import * as IssueTrackerRegistry from "./issue/IssueTrackerRegistry.ts";
@@ -1034,14 +1030,7 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(layerWorkspace),
   Layer.provideMerge(ProjectEnrichmentService.layer),
   Layer.provideMerge(Layer.mergeAll(NativeAppIconResolver.layer, layerProjectFaviconResolver)),
-  Layer.provideMerge(
-    RealmGate.layer.pipe(
-      Layer.provide(ProjectStore.layer),
-      Layer.provide(layerRepositoryIdentityResolver),
-    ),
-  ),
   Layer.provideMerge(layerRepositoryIdentityResolver),
-  Layer.provideMerge(BotTurnHooks.layer),
   Layer.provideMerge(CodexManagedTokenBroker.layer),
   Layer.provideMerge(layerServerEnvironment),
   Layer.provideMerge(layerAuth),
@@ -1155,11 +1144,9 @@ const layerMakeRoutes = Layer.mergeAll(
     Ws.layer,
     speechStreamRouteLayer,
   ),
-  Layer.effectDiscard(ThreadTaskReactor.ThreadTaskReactor.pipe(Effect.flatMap((r) => r.start()))),
   Layer.effectDiscard(
     ExternalWatchReactor.ExternalWatchReactor.pipe(Effect.flatMap((r) => r.start())),
   ),
-  Layer.effectDiscard(BotSentinelReactor.BotSentinelReactor.pipe(Effect.flatMap((r) => r.start()))),
   McpGatewayHttp.layer.pipe(
     Layer.provide(
       Layer.mergeAll(

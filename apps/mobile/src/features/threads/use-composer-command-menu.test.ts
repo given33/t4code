@@ -3,9 +3,6 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerProvider } from "@t3tools/contracts/server";
 
 vi.mock("../../state/entities", () => ({ useProjects: () => [] }));
-vi.mock("../../state/proactiveBots", () => ({
-  useMobileScopedBotsIndex: () => ({ allBots: [], botsByThreadKey: new Map() }),
-}));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 
 vi.mock("../../state/queries", () => ({
