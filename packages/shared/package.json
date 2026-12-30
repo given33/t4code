@@ -231,6 +231,7 @@
     "./mobileTheme": "./src/mobileTheme.ts"
   },
   "dependencies": {
+    "@lezer/markdown": "1.8.3",
     "@noble/curves": "catalog:",
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
