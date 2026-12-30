@@ -14,7 +14,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useDeadlinePassed } from "../../lib/clock";
-import { openStorePage, storePlatform, storeUpdateAtom } from "../app-store/storeUpdate";
+import { openStorePage, storePage, storePlatform, storeUpdateAtom } from "../app-store/storeUpdate";
 import {
   type AppUpdateCheckState,
   isAppUpdateCheckAvailable,
@@ -55,6 +55,7 @@ function AppSettingsSection() {
   const updateState =
     checkState.state === "current" && confirmationExpired ? "idle" : checkState.state;
   const storeUpdate = useAtomValue(storeUpdateAtom);
+  const reviewUrl = storePage && storeReviewUrl(storePlatform, storePage);
   const updateInFlight = useRef(false);
   const hiddenUpdateTapCount = useRef(0);
 
@@ -65,7 +66,7 @@ function AppSettingsSection() {
   // EAS assigns build numbers remotely; only the installed binary knows its own.
   const build = Application.nativeBuildVersion;
   const versionWithBuild = build ? `${version} (${build})` : version;
-  const versionLabel = variantLabel ? `${versionWithBuild} · ${variantLabel}` : versionWithBuild;
+  const versionLabel = variantLabel ? `${versionWithBuild} | ${variantLabel}` : versionWithBuild;
   const updateCheckAvailable = isAppUpdateCheckAvailable();
   const busy =
     updateState === "checking" || updateState === "downloading" || updateState === "restarting";
@@ -134,18 +135,20 @@ function AppSettingsSection() {
 
   return (
     <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
-      {storeUpdate === null ? null : (
+      {!storePage || storeUpdate === null ? null : (
         <SettingsRow
           icon="arrow.down.circle"
           label={gt`Update available`}
           onPress={openStorePage}
         />
       )}
-      <SettingsRow
-        icon="star"
-        label={gt`Rate T4 Code`}
-        onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
-      />
+      {reviewUrl ? (
+        <SettingsRow
+          icon="star"
+          label={gt`Rate T4 Code`}
+          onPress={() => void tryOpenExternalUrl(reviewUrl)}
+        />
+      ) : null}
       <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow

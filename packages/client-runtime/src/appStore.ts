@@ -6,16 +6,20 @@ import * as Schema from "effect/Schema";
 
 export type StorePlatform = "ios" | "android";
 
-const APP_STORE_PAGE = "https://apps.apple.com/app/id6787819824";
-const PLAY_STORE_PAGE = "https://play.google.com/store/apps/details?id=com.t3tools.t3code";
+/** Store builds opt in with their published listing. A TestFlight or sideloaded build has none. */
+export function storePageUrl(platform: StorePlatform, listing: string | undefined): string | null {
+  const id = listing?.trim();
+  if (!id) return null;
+  if (platform === "ios") {
+    return /^\d+$/.test(id) ? `https://apps.apple.com/app/id${id}` : null;
+  }
+  return /^[a-zA-Z][\w]*(?:[.][a-zA-Z][\w]*)+$/.test(id)
+    ? `https://play.google.com/store/apps/details?id=${id}`
+    : null;
+}
 
-export const storePageUrl = (platform: StorePlatform): string =>
-  platform === "ios" ? APP_STORE_PAGE : PLAY_STORE_PAGE;
-
-export const storeReviewUrl = (platform: StorePlatform): string =>
-  platform === "ios"
-    ? `${APP_STORE_PAGE}?action=write-review`
-    : `${PLAY_STORE_PAGE}&showAllReviews=true`;
+export const storeReviewUrl = (platform: StorePlatform, page: string): string =>
+  platform === "ios" ? `${page}?action=write-review` : `${page}&showAllReviews=true`;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

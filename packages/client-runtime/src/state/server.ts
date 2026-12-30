@@ -655,7 +655,8 @@ export function splitMoreInfoLink(message: string): MoreInfoLinkParts {
       parsed.origin !== T3_DOCS_ORIGIN ||
       parsed.username !== "" ||
       parsed.password !== "" ||
-      !parsed.pathname.startsWith(T3_DOCS_PATH_PREFIX)
+      (!parsed.pathname.startsWith(T3_DOCS_PATH_PREFIX) &&
+        !parsed.pathname.startsWith("/imetn/t4code/blob/main/docs/"))
     ) {
       return { text: message, moreInfoUrl: null };
     }

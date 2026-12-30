@@ -33,4 +33,4 @@ export const APP_DISPLAY_NAME =
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
 export const DESKTOP_DOWNLOAD_URL = CLI_RELEASES_PAGE_URL;
 // Redirects to the App Store or Google Play to match the phone that opens it.
-export const MOBILE_APP_URL = "https://t3.codes/mobile";
+export { T4_WEBSITE as MOBILE_APP_URL } from "@t3tools/shared/t4/product";

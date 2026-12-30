@@ -421,7 +421,10 @@ export const T4AboutVersionSection: typeof AboutVersionSection = function T4Abou
           </Tooltip>
         }
       />
-      {hasDesktopBridge ? (
+      {hasDesktopBridge &&
+      (selectedUpdateChannel === "nightly" ||
+        desktopUpdateChannelOf(APP_VERSION) === "nightly" ||
+        import.meta.env.VITE_T4_ENABLE_NIGHTLY === "1") ? (
         <SettingsRow
           {...setting("update-track")}
           description={

@@ -1,4 +1,5 @@
 import { updatingTroubleshootingUrl } from "@t3tools/contracts/server";
+import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import * as Duration from "effect/Duration";
@@ -113,8 +114,8 @@ export function runServicePreflight(input: {
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, install this exact CLI: \`curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${version} sh\`.`,
-        `Check that \`t3 --version\` prints ${version} and that \`which -a t3\` lists no older t3 (such as an npm or nvm install) first, then run \`~/.local/bin/t3 service install\` (the installer's default path).`,
+        `On the server machine, get the matching T4 CLI archive from ${CLI_RELEASES_PAGE_URL}/tag/v${encodeURIComponent(version)} and extract the executable to \`~/.local/bin/t3\`.`,
+        `Check that \`t3 --version\` prints ${version} and that \`which -a t3\` lists no older t3 first, then run \`~/.local/bin/t3 service install\`.`,
         "Updating the desktop app does not update this CLI, and `t3 service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
       untilRestart: true,

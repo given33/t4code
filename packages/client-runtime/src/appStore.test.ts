@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { appStoreUpdate, createReviewPrompt, type ReviewPromptHistory } from "./appStore.ts";
+import {
+  appStoreUpdate,
+  storePageUrl,
+  createReviewPrompt,
+  type ReviewPromptHistory,
+} from "./appStore.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-20T00:00:00Z");
@@ -106,4 +111,13 @@ describe("createReviewPrompt", () => {
     }
     expect(covered.history().askedAt).toBeNull();
   });
+});
+
+it("only offers the configured store listing", () => {
+  expect(storePageUrl("ios", undefined)).toBeNull();
+  expect(storePageUrl("android", "")).toBeNull();
+  expect(storePageUrl("ios", "1234")).toBe("https://apps.apple.com/app/id1234");
+  expect(storePageUrl("android", "org.example.app")).toBe(
+    "https://play.google.com/store/apps/details?id=org.example.app",
+  );
 });

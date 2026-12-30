@@ -1,4 +1,7 @@
-const DEFAULT_MARKETING_SITE_URL = "https://t3.codes";
+import {
+  T4_PRIVACY_URL,
+  T4_WEBSITE as DEFAULT_MARKETING_SITE_URL,
+} from "@t3tools/shared/t4/product";
 
 function resolveMarketingSiteUrl(override: string | undefined): URL {
   try {
@@ -22,10 +25,16 @@ function marketingSiteDocumentUrl(path: string): string {
   return new URL(path, MARKETING_SITE_URL).toString();
 }
 
-const PRIVACY_POLICY_URL = marketingSiteDocumentUrl("privacy-policy");
+const PRIVACY_POLICY_URL =
+  MARKETING_SITE_URL.href === DEFAULT_MARKETING_SITE_URL
+    ? T4_PRIVACY_URL
+    : marketingSiteDocumentUrl("privacy-policy");
 const SECURITY_POLICY_URL = marketingSiteDocumentUrl("security-policy");
 const TERMS_OF_SERVICE_URL = marketingSiteDocumentUrl("terms-of-service");
-export const LEGAL_URL = marketingSiteDocumentUrl("legal");
+export const LEGAL_URL =
+  MARKETING_SITE_URL.href === DEFAULT_MARKETING_SITE_URL
+    ? T4_PRIVACY_URL
+    : marketingSiteDocumentUrl("legal");
 
 const ALLOWED_LEGAL_DOCUMENT_URLS = [
   LEGAL_URL,

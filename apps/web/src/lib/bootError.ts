@@ -1,7 +1,7 @@
+import { CLI_RELEASES_PAGE_URL as DOWNLOAD_URL } from "@t3tools/shared/cliRelease";
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 
-const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
-const DOWNLOAD_URL = "https://t3.codes/download";
+const FALLBACK_TRIAGE_COMMAND = "t3 triage";
 const ISSUE_URL = "https://github.com/imetn/t4code/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
