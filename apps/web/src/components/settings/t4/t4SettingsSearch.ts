@@ -126,7 +126,7 @@ export const T4_SETTINGS_ROWS = [
     to: "/settings/connections",
     searchTerms: [
       msg(
-        "custom relay url clerk oauth latency ping self hosted server t3 connect tunnel origin https",
+        "custom relay url clerk oauth latency ping self hosted server t4 connect tunnel origin https",
       ),
     ],
   },

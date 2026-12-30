@@ -965,10 +965,10 @@
   "d3a26798256de86d": [["count", "plural", { "one": ["Tentou renderizar ", ["count"], " página HTML"], "other": ["Tentou renderizar ", ["count"], " páginas HTML"] }]],
   "2fdb19ea67ff5c1b": [["count", "plural", { "one": ["Enviou ", ["count"], " mensagem"], "other": ["Enviou ", ["count"], " mensagens"] }]],
   "d614e1263207ab30": [["count", "plural", { "one": ["Tentou enviar ", ["count"], " mensagem"], "other": ["Tentou enviar ", ["count"], " mensagens"] }]],
-  "d181b3bad4079daa": [["count", "plural", { "one": ["Escreveu ", ["count"], " relatório de feedback do T3"], "other": ["Escreveu ", ["count"], " relatórios de feedback do T3"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "one": ["Tentou escrever ", ["count"], " relatório de feedback do T3"], "other": ["Tentou escrever ", ["count"], " relatórios de feedback do T3"] }]],
-  "7691b8f075264bbf": [["count", "plural", { "one": ["Pesquisou ferramentas do T3 ", ["count"], " vez"], "other": ["Pesquisou ferramentas do T3 ", ["count"], " vezes"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "one": ["Tentou pesquisar ferramentas do T3 ", ["count"], " vez"], "other": ["Tentou pesquisar ferramentas do T3 ", ["count"], " vezes"] }]],
+  "0ab48cf62c188906": [["count", "plural", { "one": ["Escreveu ", ["count"], " relatório de feedback"], "other": ["Escreveu ", ["count"], " relatórios de feedback"] }]],
+  "3ebe18f50c6faea1": [["count", "plural", { "one": ["Tentou escrever ", ["count"], " relatório de feedback"], "other": ["Tentou escrever ", ["count"], " relatórios de feedback"] }]],
+  "e12a8f4f882c5f06": [["count", "plural", { "one": ["Pesquisou ferramentas do T4 ", ["count"], " vez"], "other": ["Pesquisou ferramentas do T4 ", ["count"], " vezes"] }]],
+  "7c62b41236c2dbd9": [["count", "plural", { "one": ["Tentou pesquisar ferramentas do T4 ", ["count"], " vez"], "other": ["Tentou pesquisar ferramentas do T4 ", ["count"], " vezes"] }]],
   "8c1d2bab52241228": [["count", "plural", { "one": ["Listou as threads ", ["count"], " vez"], "other": ["Listou as threads ", ["count"], " vezes"] }]],
   "5939640a1b139c05": [["count", "plural", { "one": ["Tentou listar as threads ", ["count"], " vez"], "other": ["Tentou listar as threads ", ["count"], " vezes"] }]],
   "231ec63090e5651e": [["count", "plural", { "one": ["Verificou o status de tarefas ", ["count"], " vez"], "other": ["Verificou o status de tarefas ", ["count"], " vezes"] }]],
@@ -1604,15 +1604,6 @@
   "a382336bc200ff95": "Os túneis gerenciados estão desativados neste relay. Peça ao administrador para configurar CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID e RELAY_TUNNEL_ZONE_NAME ou publique apenas a atividade dos agentes.",
   "b476062918884875": ["O relay não consegue provisionar o endpoint gerenciado (", ["reason"], "). Etapa com falha: ", ["stage"], "."],
   "0eb6b4d6d8d550e8": ["O relay não consegue provisionar o endpoint gerenciado (", ["reason"], ")."],
-  "35a68899f39b4fa6": [
-    "O relay recusou o vínculo: esta conta já atingiu o máximo de ",
-    ["maxTunnels"],
-    " túneis gerenciados. Desvincule um ambiente ou vincule uma conta paga do T3 Chat nas configurações da sua conta do T4 Connect na web ou no desktop. O Pro aumenta o limite padrão para ",
-    ["pro"],
-    " e o Premier para ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": ["O relay recusou o vínculo: esta conta já atingiu o máximo de ", ["maxTunnels"], " túneis gerenciados. Desvincule um ambiente para liberar um."],
   "0711643f9d3fb731": "O relay rejeitou uma prova de publicação de atividade dos agentes expirada.",
   "57a2b2f0a8bbe64e": ["O relay rejeitou a prova de publicação de atividade dos agentes (", ["reason"], ")."],
@@ -1642,9 +1633,9 @@
   "fb761922741fe1c4": "O cancelamento do registro de dispositivo móvel no relay atingiu o tempo limite.",
   "3f2f592f75954336": "O registro de Live Activity no relay atingiu o tempo limite.",
   "0cf612f686bb2491": "O snapshot de atividade dos agentes do relay atingiu o tempo limite.",
-  "aac81e62cf8cd19b": "A consulta do vínculo com o T3 Chat no relay atingiu o tempo limite.",
-  "fd16edb8e14be650": "A solicitação de vínculo com o T3 Chat no relay atingiu o tempo limite.",
-  "3757a7e7e6614061": "A desvinculação do T3 Chat no relay atingiu o tempo limite.",
+  "be5891622733337a": "O tempo para carregar o limite de túneis se esgotou.",
+  "cf4377445cccff63": "O tempo para vincular a conta se esgotou.",
+  "93f3c0fd9b601009": "O tempo para desvincular a conta se esgotou.",
   "ee5ae0984a30bebf": "O carregamento das solicitações de máquinas expirou.",
   "d9496b9763a7f3b3": "A adição da máquina expirou.",
   "54466884913fc9fd": "A rejeição da máquina expirou.",
@@ -1673,12 +1664,12 @@
   "ec24a20f52d9a3a9": "Não foi possível registrar a Live Activity no relay:",
   "3b970dd08cd01ad7": "Não foi possível ler o snapshot de atividade dos agentes do relay.",
   "07e22f29bc10acdc": "Não foi possível ler o snapshot de atividade dos agentes do relay:",
-  "63e5559bcec057a3": "Não foi possível ler a conta vinculada do T3 Chat.",
-  "023665709a4a8cce": "Não foi possível ler a conta vinculada do T3 Chat:",
-  "95d4efeeb910db27": "Não foi possível iniciar a vinculação com o T3 Chat.",
-  "2a84feba2a5a0f50": "Não foi possível iniciar a vinculação com o T3 Chat:",
-  "2574c185a04794cc": "Não foi possível desvincular a conta do T3 Chat.",
-  "9aede2e3f482a399": "Não foi possível desvincular a conta do T3 Chat:",
+  "f63bf8665935bbf7": "Não foi possível carregar o limite de túneis.",
+  "bda26c58afd2b073": "Não foi possível carregar o limite de túneis:",
+  "54f1ab3169662c53": "Não foi possível vincular a conta.",
+  "e7c1b0a934dd4354": "Não foi possível vincular a conta:",
+  "0183af4b35a34771": "Não foi possível desvincular a conta.",
+  "704c18927c391e66": "Não foi possível desvincular a conta:",
   "3fee85a44fb6e14e": "Não foi possível carregar as solicitações de máquinas.",
   "56aab9a5adf8bd92": "Não foi possível carregar as solicitações de máquinas:",
   "64d07c90396d11ae": "Não foi possível adicionar a máquina.",
@@ -1692,8 +1683,6 @@
   "926972f4221da114": "Tempo esgotado ao obter o token de sessão do T4 Connect.",
   "a0ef1784029c8d39": "O token de sessão do T4 Connect não está disponível.",
   "889050b666e77a05": "Entre no T4 Connect antes de cancelar o registro de um ambiente.",
-  "ebfa923fac85457b": "Entre no T4 Connect antes de vincular o T3 Chat.",
-  "a905f0531e196ef3": "Entre no T4 Connect antes de desvincular o T3 Chat.",
   "175c42d3cfb3dd4e": "Entre no T4 Connect antes de adicionar ou rejeitar uma máquina.",
   "b63d4751811bce1d": "Ele já foi removido ou vinculado novamente. Confira a lista atualizada e tente de novo.",
   "d5fb0fc42cab4368": "Entre no T4 Connect antes de carregar os dados do relay.",
@@ -1733,7 +1722,7 @@
   "805d4132c9755233": "As versões não foram verificadas. Reconecte o host e verifique as versões.",
   "ee8f10f9673d9aa2": "Atualização pendente. As ferramentas necessárias serão instaladas automaticamente no próximo uso. O host precisa de acesso à rede; uma instalação antiga não é usada como alternativa.",
   "97ecf466ac79272d": "As ferramentas necessárias são instaladas automaticamente quando preciso. Verificar as versões não instala nem inicia nada.",
-  "6f99299bcc321604": "O servidor T3 deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
+  "2aa8afbdce1ad349": "O servidor T4 Code deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
   "eb6ece736b73c30b": "Não há um assinante DPoP disponível para autorizar a solicitação ao ambiente.",
   "1cc3606699b32265": "Não foi possível criar a prova de autorização da solicitação ao ambiente.",
   "b99d23b1147d1483": "Não há um serviço de autorização do relay disponível para a solicitação ao ambiente.",
@@ -2453,21 +2442,21 @@
     ]
   ],
   "ff6c7578d7672602": [["status", "select", { "completed": "Pediu um segredo", "declined": "Recusou-se a pedir um segredo", "failed": "Falha ao pedir um segredo", "inProgress": "Pedindo um segredo", "other": "Pedindo um segredo", "stopped": "Parou de pedir um segredo" }]],
-  "f07ed192005ff2e7": [["status", "select", { "completed": "Criou threads do T3", "declined": "Recusou-se a criar threads do T3", "failed": "Falha ao criar threads do T3", "inProgress": "Criando threads do T3", "other": "Criando threads do T3", "stopped": "Parou de criar threads do T3" }]],
-  "8cba2374c6af2325": [
-    ["status", "select", { "completed": "Iniciou uma thread do T3", "declined": "Recusou-se a iniciar uma thread do T3", "failed": "Falha ao iniciar uma thread do T3", "inProgress": "Iniciando uma thread do T3", "other": "Iniciando uma thread do T3", "stopped": "Parou de iniciar uma thread do T3" }]
+  "22bb5628e23837fb": [["status", "select", { "completed": "Criou threads do T4", "declined": "Recusou-se a criar threads do T4", "failed": "Falha ao criar threads do T4", "inProgress": "Criando threads do T4", "other": "Criando threads do T4", "stopped": "Parou de criar threads do T4" }]],
+  "ea8226eb8547e8cb": [
+    ["status", "select", { "completed": "Iniciou uma thread do T4", "declined": "Recusou-se a iniciar uma thread do T4", "failed": "Falha ao iniciar uma thread do T4", "inProgress": "Iniciando uma thread do T4", "other": "Iniciando uma thread do T4", "stopped": "Parou de iniciar uma thread do T4" }]
   ],
-  "7143e444132a8d5a": [["status", "select", { "completed": "Listou threads do T3", "declined": "Recusou-se a listar threads do T3", "failed": "Falha ao listar threads do T3", "inProgress": "Listando threads do T3", "other": "Listando threads do T3", "stopped": "Parou de listar threads do T3" }]],
-  "9361a5a94ab1a281": [["status", "select", { "completed": "Leu uma thread do T3", "declined": "Recusou-se a ler uma thread do T3", "failed": "Falha ao ler uma thread do T3", "inProgress": "Lendo uma thread do T3", "other": "Lendo uma thread do T3", "stopped": "Parou de ler uma thread do T3" }]],
-  "6a0a61799496d235": [
+  "3e33035b7eb8c3b7": [["status", "select", { "completed": "Listou threads do T4", "declined": "Recusou-se a listar threads do T4", "failed": "Falha ao listar threads do T4", "inProgress": "Listando threads do T4", "other": "Listando threads do T4", "stopped": "Parou de listar threads do T4" }]],
+  "a8d489734c6d7a12": [["status", "select", { "completed": "Leu uma thread do T4", "declined": "Recusou-se a ler uma thread do T4", "failed": "Falha ao ler uma thread do T4", "inProgress": "Lendo uma thread do T4", "other": "Lendo uma thread do T4", "stopped": "Parou de ler uma thread do T4" }]],
+  "ac52146909e49f0d": [
     [
       "status",
       "select",
-      { "completed": "Enviou para uma thread do T3", "declined": "Recusou-se a enviar para uma thread do T3", "failed": "Falha ao enviar para uma thread do T3", "inProgress": "Enviando para uma thread do T3", "other": "Enviando para uma thread do T3", "stopped": "Parou de enviar para uma thread do T3" }
+      { "completed": "Enviou para uma thread do T4", "declined": "Recusou-se a enviar para uma thread do T4", "failed": "Falha ao enviar para uma thread do T4", "inProgress": "Enviando para uma thread do T4", "other": "Enviando para uma thread do T4", "stopped": "Parou de enviar para uma thread do T4" }
     ]
   ],
-  "3632732db1ce1416": [
-    ["status", "select", { "completed": "Aguardou uma thread do T3", "declined": "Recusou-se a aguardar uma thread do T3", "failed": "Falha ao aguardar uma thread do T3", "inProgress": "Aguardando uma thread do T3", "other": "Aguardando uma thread do T3", "stopped": "Parou de aguardar uma thread do T3" }]
+  "df401c7dd0dee276": [
+    ["status", "select", { "completed": "Aguardou uma thread do T4", "declined": "Recusou-se a aguardar uma thread do T4", "failed": "Falha ao aguardar uma thread do T4", "inProgress": "Aguardando uma thread do T4", "other": "Aguardando uma thread do T4", "stopped": "Parou de aguardar uma thread do T4" }]
   ],
   "f4dc2a76137673b2": [["status", "select", { "completed": "Pediu a parada de um workflow", "declined": "Recusou-se a parar um workflow", "failed": "Falha ao parar um workflow", "inProgress": "Parando um workflow", "other": "Parando um workflow", "stopped": "Desistiu de parar um workflow" }]],
   "9570b80e9d58c1e2": [
@@ -2484,11 +2473,11 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "1a9b73fc5a6ac8ed": [
     [
       "status",
       "select",
-      { "completed": "Pediu a interrupção de uma thread do T3", "declined": "Recusou-se a interromper uma thread do T3", "failed": "Falha ao interromper uma thread do T3", "inProgress": "Interrompendo uma thread do T3", "other": "Interrompendo uma thread do T3", "stopped": "Parou de interromper uma thread do T3" }
+      { "completed": "Pediu a interrupção de uma thread do T4", "declined": "Recusou-se a interromper uma thread do T4", "failed": "Falha ao interromper uma thread do T4", "inProgress": "Interrompendo uma thread do T4", "other": "Interrompendo uma thread do T4", "stopped": "Parou de interromper uma thread do T4" }
     ]
   ],
   "71f02ff85485981b": [
@@ -2968,17 +2957,17 @@
     ]
   ],
   "cf89376931edc8a4": [["status", "select", { "completed": "Organizou uma thread", "declined": "Recusou-se a organizar uma thread", "failed": "Falha ao organizar uma thread", "inProgress": "Organizando uma thread", "other": "Organizando uma thread", "stopped": "Parou de organizar uma thread" }]],
-  "8b317df13b514c87": [
+  "f379c68de393b4cf": [
     [
       "status",
       "select",
       {
-        "completed": "Atualizou os metadados da thread do T3",
-        "declined": "Recusou-se a atualizar os metadados da thread do T3",
-        "failed": "Falha ao atualizar os metadados da thread do T3",
-        "inProgress": "Atualizando os metadados da thread do T3",
-        "other": "Atualizando os metadados da thread do T3",
-        "stopped": "Parou de atualizar os metadados da thread do T3"
+        "completed": "Atualizou os metadados da thread do T4",
+        "declined": "Recusou-se a atualizar os metadados da thread do T4",
+        "failed": "Falha ao atualizar os metadados da thread do T4",
+        "inProgress": "Atualizando os metadados da thread do T4",
+        "other": "Atualizando os metadados da thread do T4",
+        "stopped": "Parou de atualizar os metadados da thread do T4"
       }
     ]
   ],
@@ -3130,9 +3119,9 @@
     ["status", "select", { "completed": "Renderizou uma página HTML", "declined": "Recusou-se a renderizar uma página HTML", "failed": "Falha ao renderizar uma página HTML", "inProgress": "Renderizando uma página HTML", "other": "Renderizando uma página HTML", "stopped": "Parou de renderizar uma página HTML" }]
   ],
   "cee760b7b971a842": [["status", "select", { "completed": "Enviou uma mensagem", "declined": "Recusou-se a enviar uma mensagem", "failed": "Falha ao enviar uma mensagem", "inProgress": "Enviando uma mensagem", "other": "Enviando uma mensagem", "stopped": "Parou de enviar uma mensagem" }]],
-  "99d5c1ebf7b55fa5": [["status", "select", { "completed": "Escreveu feedback do T3", "declined": "Recusou-se a escrever feedback do T3", "failed": "Falha ao escrever feedback do T3", "inProgress": "Escrevendo feedback do T3", "other": "Escrevendo feedback do T3", "stopped": "Parou de escrever feedback do T3" }]],
-  "0bbbf11cb77ddc50": [
-    ["status", "select", { "completed": "Pesquisou ferramentas do T3", "declined": "Recusou-se a pesquisar ferramentas do T3", "failed": "Falha ao pesquisar ferramentas do T3", "inProgress": "Pesquisando ferramentas do T3", "other": "Pesquisando ferramentas do T3", "stopped": "Parou de pesquisar ferramentas do T3" }]
+  "b70d8af9b4a5f32c": [["status", "select", { "completed": "Escreveu feedback", "declined": "Recusou-se a escrever feedback", "failed": "Falha ao escrever feedback", "inProgress": "Escrevendo feedback", "other": "Escrevendo feedback", "stopped": "Parou de escrever feedback" }]],
+  "c883e6d25b6fce41": [
+    ["status", "select", { "completed": "Pesquisou ferramentas do T4", "declined": "Recusou-se a pesquisar ferramentas do T4", "failed": "Falha ao pesquisar ferramentas do T4", "inProgress": "Pesquisando ferramentas do T4", "other": "Pesquisando ferramentas do T4", "stopped": "Parou de pesquisar ferramentas do T4" }]
   ],
   "946012c2d263ccd3": "Pensando",
   "e9425ec49c42b470": "Raciocínio",
@@ -3151,7 +3140,7 @@
   "dd4c9171aa1932db": "Contexto transferido",
   "93518930036bf744": "Thread ramificada",
   "680804065f42e3a9": "Thread criada",
-  "40a7e6fe2f6fce24": "Feedback para a equipe do T3",
+  "9a2be6faf8cd85c9": "Relatório de feedback",
   "fd895c390f33d87d": "Mover esta conversa",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Chamada de ferramenta",
@@ -3318,7 +3307,7 @@
   "d557f970886a9d18": "Este link aponta para um pull request que o T4 Code não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "4d227638c98edaf2": "Este link aponta para um repositório que o T4 Code não consegue ler.",
-  "f6dd82054d2c8b75": ["Depois que você parar, ", ["environment"], " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O T3 solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."],
+  "fd16a9b7da99fbd2": ["Depois que você parar, ", ["environment"], " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O T4 Code solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."],
   "1cd0a32c541d9d2c": ["After you stop, ", ["environment"], " sends your recording to your endpoint at ", ["host"], "."],
   "046dac7dee3b9d87": ["After you stop, ", ["environment"], " sends your recording to the custom endpoint configured on it."],
   "3dddfb8a85fbfab9": ["Depois que você parar, ", ["environment"], " envia sua gravação e as dicas de vocabulário, incluindo nomes de projetos, para ", ["provider"], "."],
@@ -3358,15 +3347,15 @@
   "40c8e225eed10ca7": "Atualizar uma tarefa agendada",
   "0e50139ae52e8574": "Excluir uma tarefa agendada",
   "426e688beafeafb5": "Pedir um segredo",
-  "65c6ae1b8c479bd9": "Criar threads do T3",
-  "0bf893cf81f4d690": "Iniciar uma thread do T3",
-  "991645bf3b64de7e": "Listar threads do T3",
-  "fd3ad10da61be23e": "Ler uma thread do T3",
-  "a4ec28193a956093": "Enviar para uma thread do T3",
-  "aff5dac41c1f2c66": "Aguardar uma thread do T3",
+  "46bfa06e13329bfb": "Criar threads do T4",
+  "74ccb29a16b525aa": "Iniciar uma thread do T4",
+  "5850f373bbd7571e": "Listar threads do T4",
+  "11149614cb8874a6": "Ler uma thread do T4",
+  "cbd941b4d543914b": "Enviar para uma thread do T4",
+  "68dd7aed5909ca03": "Aguardar uma thread do T4",
   "6c0f36e93d8e8707": "Parar um workflow",
   "ad9eee7524568002": "Atualizar esperas em segundo plano",
-  "19b48fcc52328f1a": "Interromper uma thread do T3",
+  "7e990f5a8bc14ffa": "Interromper uma thread do T4",
   "c2df5bdda884d8bc": "Transferir a thread para um worktree do git",
   "d27ed5407327d529": "Obter o status do worktree da thread",
   "fc504215ae399b8d": "Obter o status do navegador de pré-visualização",
@@ -3413,7 +3402,7 @@
   "b8f026420851a65e": "Pesquisar o conteúdo das threads",
   "5f92fd5ae0997594": "Ler transferências de threads",
   "51dba0dc3fafe4af": "Organizar uma thread",
-  "aabc7679b1936396": "Atualizar os metadados da thread do T3",
+  "30486c5c044c5f2f": "Atualizar os metadados da thread do T4",
   "bfe15d7f26aa7012": "Listar os branches do workspace",
   "509b376752a0aaac": "Listar as abas de pré-visualização",
   "289a225a6b746ff3": "Fechar uma aba de pré-visualização",
@@ -4239,7 +4228,7 @@
   "d600a23042aca16a": { "t": "Select", "i": 1, "d": { "b": { "singular": "Uma aba aberta", "other": [{ "i": 2, "v": "v" }, " abas abertas"] }, "t": "s" } },
   "d3525873a1d4f72a": "Nova aba",
   "a7ddc2e3231f2462": "Atualizar ambientes",
-  "b7a9f45c51f95881": ["Entre na sua conta T3 para configurar o ", ["product"], "."],
+  "00217f561f473741": ["Entre para configurar o ", ["product"], "."],
   "57958a71bd319f80": "Ajuda a equipe do T4 Code a corrigir problemas de conexão. Os traces incluem tempos, tipos de erro, um ID desta sessão do app e a versão do app, nunca suas conversas, prompts ou código. Você pode mudar isso em Configurações > Sobre o T4 Code > Diagnóstico.",
   "ec88a8212d95fe67": "Não mostrar novamente",
   "f86e7e678621647e": "Não foi possível adicionar a máquina",
@@ -6150,7 +6139,7 @@
   "5289ecdc32c9f73d": "Mostra a resposta quando o agente termina.",
   "edb858c509e59378": "Parágrafos concluídos",
   "4049cded13bd35e9": "Mostra cada parágrafo ou bloco de código assim que é concluído.",
-  "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
+  "7ec0b13f9ec978d0": "Os agentes não enviam feedback.",
   "67b629d0f2dcabdb": "Quando eu pedir",
   "0c642bfe7530bfda": "Quando você pede, vê um breve relatório e o envia se aprovar.",
   "f71260adceb36f3d": "Os agentes também relatam por conta própria os problemas que encontram no T4 Code.",
@@ -6207,7 +6196,7 @@
   "84629ebbe25ce4a5": ["Feedback dos agentes · ", ["label"]],
   "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
   "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
-  "3a260203f2c67208": "Os relatórios vão para a equipe do T3. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
+  "1e1bfb8ca680e5d4": "Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "373a91e6afc23b7b": ["Algumas configurações são gerenciadas por ", { "i": 1, "v": "v" }, " e não podem ser alteradas aqui."],
   "3c65f5fcf5915911": "Misto",
   "bf8f51da569244c6": "Entrar",
@@ -6898,7 +6887,7 @@
   "931fd6b251190295": "Não enviar",
   "acb2dde56f6e0bf1": "Ocultar",
   "ed0e83be5c4c238b": "Mostrar",
-  "4e0710d19dfc2e7e": "Enviar este relatório para a equipe do T3?",
+  "335b054c9d4406dd": "Enviar este relatório de feedback?",
   "bddfc683c21e1362": "Isto é tudo o que sai da sua máquina. Nada é enviado até você tocar em Enviar.",
   "bf19826f81484328": "Incluir a conversa",
   "ddb7e6f8ce99e657": "Somente quem pode executar agentes nesta máquina pode enviar ou recusar o relatório.",

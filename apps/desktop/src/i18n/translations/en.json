@@ -1,6 +1,6 @@
 {
   "bc3b4fccb3f9acbb": "T4 Code failed to start",
-  "eb7a98801da6a8d7": "This T3 home is unavailable",
+  "74ecaf154e7b8fe1": "This data directory is unavailable",
   "a296e790f9a214aa": [
     "Switch to ",
     [
@@ -108,7 +108,7 @@
   "99214b664ae34f1d": "T4 Code will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "09cb05c07588d12c": "Falling back to the Windows backend so T4 Code can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "85d08f7399e57e45": "Another T4 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T4 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
+  "f66e3cadbfd0d1b1": "Another T4 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen T4 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
   "e09e08f8eb8c16ba": [
     "Another T4 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
     [
@@ -116,8 +116,8 @@
     ],
     "` to each command. Then reopen T4 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "dd4a3c68c585ffdd": [
-    "The T4 Code background service is using this T3 home (PID ",
+  "d287b0d9f6acc301": [
+    "The T4 Code background service is using this data directory (PID ",
     [
       "pid"
     ],
@@ -135,8 +135,8 @@
     ],
     "` and reopen T4 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "0c09a290048f4494": [
-    "The T4 Code background service is using this T3 home (PID ",
+  "daa9bddd1548e723": [
+    "The T4 Code background service is using this data directory (PID ",
     [
       "pid"
     ],
@@ -150,8 +150,8 @@
     ],
     "` and reopen T4 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "306681ffb59360f8": [
-    "Another T4 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "0912face16a46303": [
+    "Another T4 Code server (for example `t3 serve`, or one started over SSH) is using this data directory (PID ",
     [
       "pid"
     ],
@@ -165,8 +165,8 @@
     ],
     "). If a T4 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T4 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "e7f2480329ee2ecc": [
-    "Another T4 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "7e2feea2c76d3cd1": [
+    "Another T4 Code server (for example `t3 serve`, or one started over SSH) is using this data directory (PID ",
     [
       "pid"
     ],

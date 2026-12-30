@@ -19,7 +19,6 @@ import {
   EMPTY_CONNECT_ONBOARDING_OPT_OUT_STATE,
 } from "~/cloud/connectOnboarding";
 import { isRestoredAccount } from "~/cloud/managedAuth";
-import { useManagedTunnelUsage } from "~/cloud/managedRelayState";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -407,24 +406,11 @@ function PublishStep({
         </p>
       ) : null}
       {tunnelLimit !== null ? (
-        <OnboardingTunnelLimitAlert onOpenAccountPage={onOpenAccountPage} />
+        <TunnelLimitAlert
+          onManageTunnels={onOpenAccountPage ? () => onOpenAccountPage("t3-connect") : null}
+        />
       ) : null}
     </div>
-  );
-}
-
-function OnboardingTunnelLimitAlert({
-  onOpenAccountPage,
-}: {
-  readonly onOpenAccountPage: ((page: T3ConnectAccountPageUrl) => void) | null;
-}) {
-  const { upgrade } = useManagedTunnelUsage();
-  return (
-    <TunnelLimitAlert
-      upgrade={upgrade}
-      onLinkT3Chat={onOpenAccountPage ? () => onOpenAccountPage("t3-chat") : null}
-      onManageTunnels={onOpenAccountPage ? () => onOpenAccountPage("t3-connect") : null}
-    />
   );
 }
 

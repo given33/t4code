@@ -1,6 +1,6 @@
 {
   "bc3b4fccb3f9acbb": "O T4 Code não conseguiu iniciar",
-  "eb7a98801da6a8d7": "Este T3 home não está disponível",
+  "74ecaf154e7b8fe1": "Este diretório de dados não está disponível",
   "a296e790f9a214aa": [
     "Mudar para ",
     [
@@ -109,7 +109,7 @@
   "99214b664ae34f1d": "O T4 Code vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
   "09cb05c07588d12c": "Usando o backend do Windows para que o T4 Code possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
-  "85d08f7399e57e45": "Outro servidor do T4 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o T4 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
+  "f66e3cadbfd0d1b1": "Outro servidor do T4 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o diretório de dados do serviço em cada comando. Depois, reabra o T4 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
   "e09e08f8eb8c16ba": [
     "Outro servidor do T4 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `",
     [
@@ -117,8 +117,8 @@
     ],
     "` em cada comando. Depois, reabra o T4 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "dd4a3c68c585ffdd": [
-    "O serviço em segundo plano do T4 Code está usando este T3 home (PID ",
+  "d287b0d9f6acc301": [
+    "O serviço em segundo plano do T4 Code está usando este diretório de dados (PID ",
     [
       "pid"
     ],
@@ -136,8 +136,8 @@
     ],
     "` e reabra o T4 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "0c09a290048f4494": [
-    "O serviço em segundo plano do T4 Code está usando este T3 home (PID ",
+  "daa9bddd1548e723": [
+    "O serviço em segundo plano do T4 Code está usando este diretório de dados (PID ",
     [
       "pid"
     ],
@@ -151,8 +151,8 @@
     ],
     "` e reabra o T4 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "306681ffb59360f8": [
-    "Outro servidor do T4 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
+  "0912face16a46303": [
+    "Outro servidor do T4 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este diretório de dados (PID ",
     [
       "pid"
     ],
@@ -166,8 +166,8 @@
     ],
     "). Se um app do T4 Code em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o T4 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "e7f2480329ee2ecc": [
-    "Outro servidor do T4 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
+  "7e2feea2c76d3cd1": [
+    "Outro servidor do T4 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este diretório de dados (PID ",
     [
       "pid"
     ],

@@ -2613,10 +2613,8 @@ const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
   auto: msg("Automatic"),
 };
 const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
-  off: msg("Agents send no feedback to the T4 team."),
-  "on-request": msg(
-    "When you ask, agents show you a short report about T4 Code and send it to the T4 team if you approve.",
-  ),
+  off: msg("Agents send no feedback."),
+  "on-request": msg("When you ask, you see a short report and send it if you approve."),
   auto: msg(
     "Agents also report T4 Code problems they hit on their own, such as a T4 tool that failed.",
   ),

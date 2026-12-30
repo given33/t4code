@@ -114,6 +114,32 @@ describe("check-t4-locks", () => {
     }
   });
 
+  it("only allows deleting a file when it first becomes excluded", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t4-locks-retire-"));
+    try {
+      const git = (...args: string[]) => NodeChildProcess.execFileSync("git", args, { cwd: dir });
+      const write = (file: string, text: string) =>
+        NodeFS.writeFileSync(NodePath.join(dir, file), text);
+      const config = ".t4-upstream-sync.json";
+      git("init", "-q");
+      write(config, JSON.stringify({ redlinePathPatterns: ["^protected/"] }));
+      NodeFS.mkdirSync(NodePath.join(dir, "protected"));
+      write("protected/old.ts", "old");
+      write("retired.ts", "old");
+      git("add", ".");
+      git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "base");
+      write(config, JSON.stringify({ redlinePathPatterns: ["^protected/", "^retired"] }));
+      git("rm", "-q", "protected/old.ts", "retired.ts");
+      write("retired-new.ts", "new");
+      const hits = () => collectRedlineHits(dir, getChangedFiles(dir, undefined));
+      expect(hits().sort()).toEqual(["protected/old.ts", "retired-new.ts"]);
+      write("retired.ts", "restored");
+      expect(hits()).toContain("retired.ts");
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("validates .t4-upstream-sync.json duplicates, lock references, GitHubStarPrompt, Polish locale, and redlines", () => {
     expect(extractCitedLockNumbers("Preserving Lock #10 and Locks #8/#28/#33")).toEqual([
       10, 8, 28, 33,

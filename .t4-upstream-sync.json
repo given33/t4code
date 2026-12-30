@@ -123,6 +123,7 @@
     "sentry",
     "^packages/issue-tracker-jira/",
     "(?:^|/)tracker-jira\\.svg$",
+    "^apps/web/src/components/clerk/(?:T3ChatUserProfilePage\\.tsx|useT3ChatLink\\.ts)$",
     "^apps/mobile-nitro/",
     "^\\.github/workflows/release\\.yml$",
     "^\\.github/workflows/release-desktop\\.yml$",

@@ -49,6 +49,20 @@ describe("check-t4-branding", () => {
     ]);
   });
 
+  it("rejects T3 Chat promotions without flagging the saved theme ID or the CLI", () => {
+    const sample = [
+      'const theme = "t3-chat";',
+      'const command = "t3 connect link";',
+      'const label = "Link T3 Chat";',
+      'const url = "https://t3.chat/settings/subscription";',
+    ].join("\n");
+
+    expect(scanSourceText("apps/web/src/sample.ts", sample).map((f) => f.location)).toEqual([
+      "apps/web/src/sample.ts:3",
+      "apps/web/src/sample.ts:4",
+    ]);
+  });
+
   it("handles regex literals containing quotes inside template expressions without desyncing", () => {
     const sample = [
       "const quoted = `'${word.replace(/['\\u2018\\u2019]/g, \"$&$&\")}'`;",

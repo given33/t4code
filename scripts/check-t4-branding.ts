@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Plain Node CLI script that runs outside any Effect runtime.
 /**
- * Guards against unexpected "T3 Code" / "T3 Connect" branding in UI, agent copy, and i18n catalogs.
+ * Guards against unexpected upstream branding in UI, agent copy, and i18n catalogs.
  * Run with `vp run check:t4-branding`.
  */
 import * as NodeFS from "node:fs";
@@ -22,6 +22,13 @@ export const SOURCE_DIRS = [
 
 export const SOURCE_FILES = [
   "apps/server/src/httpResponseErrorGuard.ts",
+  "apps/server/src/cloud/ConnectReachability.ts",
+  "apps/server/src/cloud/cliAuth.raw.html",
+  "apps/server/src/cloud/cliAuthHtml.ts",
+  "apps/server/src/provider/codexAuthCallback.raw.html",
+  "apps/server/src/provider/CodexAuthCallbackPage.ts",
+  "apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift",
+  "apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt",
   "apps/server/src/mcp/toolkits/theme/tools.ts",
   "apps/server/src/mcp/toolkits/orchestrator/tools.ts",
   "packages/provider-core/src/server/orchestrationInstructions.ts",
@@ -48,6 +55,10 @@ export const SOURCE_FILES = [
   "packages/shared/src/managedPolicyFile.ts",
   "packages/shared/src/authScopeOptions.ts",
   "packages/shared/src/themeCss.ts",
+  "packages/shared/src/themePalettes.ts",
+  "packages/shared/src/speechCopy.ts",
+  "packages/shared/src/t3McpToolPresentation.ts",
+  "packages/shared/src/t3McpToolPresentationCopy.ts",
 ] as const;
 
 export const I18N_DIRS = [
@@ -119,8 +130,11 @@ export const I18N_ALLOWLIST_KEYS = new Set<string>([
 ]);
 
 const BRAND_PATTERN = /\bT3(?:[\s-]|%20)(?:Code|Connect)s?\b/u;
-const JSX_SPLIT_BRAND_PATTERN = /\bT3\s*\{\s*["']\s+["']\s*\}\s*(?:Code|Connect)s?\b/u;
-const MULTILINE_BRAND_PATTERN = /\bT3[ \t]*\r?\n[ \t]*(?:Code|Connect)s?\b/gu;
+const RETIRED_CHAT_PATTERN = /\bt3(?:\.|\s+)chat\b/iu;
+const SHORT_LABEL_PATTERN =
+  /\bT3 (?:home|account|desktop|[Ss]erver|threads?|tools|process|system footprint|operations|requests|feedback|team)\b/u;
+const JSX_SPLIT_BRAND_PATTERN = /\bT3\s*\{\s*["']\s+["']\s*\}\s*(?:Code|Connect|Chat)s?\b/u;
+const MULTILINE_BRAND_PATTERN = /\bT3[ \t]*\r?\n[ \t]*(?:Code|Connect|Chat)s?\b/gu;
 
 export interface BrandingFinding {
   readonly location: string;
@@ -395,6 +409,8 @@ export function scanSourceText(
   allowlist: readonly AllowlistRule[] = SOURCE_ALLOWLIST,
 ): BrandingFinding[] {
   const findings: BrandingFinding[] = [];
+  // Relay action keys retain the upstream names. Their translated messages are checked below.
+  const checkChat = relativePosix !== "packages/client-runtime/src/relay/managedRelay.ts";
   const stripped = stripJsCommentsPreservingLines(raw);
   const lines = stripped.split(/\r?\n/u);
   const rawLines = raw.split(/\r?\n/u);
@@ -404,7 +420,11 @@ export function scanSourceText(
     const trimmed = line.trim();
     if (trimmed.length === 0) continue;
     const withoutContext = stripContextHints(line);
-    if (!BRAND_PATTERN.test(withoutContext) && !JSX_SPLIT_BRAND_PATTERN.test(withoutContext)) {
+    if (
+      !BRAND_PATTERN.test(withoutContext) &&
+      !JSX_SPLIT_BRAND_PATTERN.test(withoutContext) &&
+      !(checkChat && RETIRED_CHAT_PATTERN.test(withoutContext))
+    ) {
       continue;
     }
     if (isAllowedSourceLine(relativePosix, rawLines[i] ?? line, allowlist)) continue;
@@ -490,7 +510,11 @@ function main(): void {
       for (const [key, value] of Object.entries(catalog)) {
         if (I18N_ALLOWLIST_KEYS.has(key)) continue;
         const serialized = JSON.stringify(value);
-        if (BRAND_PATTERN.test(serialized)) {
+        if (
+          BRAND_PATTERN.test(serialized) ||
+          RETIRED_CHAT_PATTERN.test(serialized) ||
+          SHORT_LABEL_PATTERN.test(serialized)
+        ) {
           findings.push({
             location: `${rel} [${key}]`,
             snippet: serialized.slice(0, 140),
@@ -502,19 +526,19 @@ function main(): void {
 
   if (findings.length === 0) {
     console.log(
-      `[check:t4-branding] OK — scanned ${sourcePaths.size} source file(s) and ${catalogCount} i18n catalog(s), 0 unexpected T3 Code / T3 Connect brand strings.`,
+      `[check:t4-branding] OK — scanned ${sourcePaths.size} source file(s) and ${catalogCount} i18n catalog(s), 0 unexpected upstream brand strings.`,
     );
     process.exit(0);
   }
 
   console.error(
-    `[check:t4-branding] FAILED — found ${findings.length} unexpected T3 Code / T3 Connect brand string(s):`,
+    `[check:t4-branding] FAILED — found ${findings.length} unexpected upstream brand string(s):`,
   );
   for (const finding of findings) {
     console.error(`  - ${finding.location}: ${finding.snippet}`);
   }
   console.error(
-    `\nUpdate user-facing/agent-facing copy to T4 Code / T4 Connect (or allowlist verified runtime compatibility markers in scripts/check-t4-branding.ts).`,
+    `\nUse T4 Code / T4 Connect for the product and remove T3 Chat promotions (or allowlist verified runtime compatibility markers in scripts/check-t4-branding.ts).`,
   );
   process.exit(1);
 }

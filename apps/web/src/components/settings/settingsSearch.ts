@@ -662,7 +662,7 @@ const SETTINGS_ROWS = [
     title: msg("Guest links"),
     to: "/settings/labs",
     scope: "environment-defaults",
-    searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
+    searchTerms: [msg("beta share guest invite link teammate watch t4 connect tunnel")],
   },
   {
     id: "shared-threads",
@@ -1276,9 +1276,7 @@ const SETTINGS_ROWS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     agentFeedbackOnly: true,
-    searchTerms: [
-      msg("report bug problem t3 team send feedback agents tools automatic when i ask"),
-    ],
+    searchTerms: [msg("report bug problem send feedback agents tools automatic when i ask")],
   },
   {
     id: "open-source-licenses",
@@ -1719,7 +1717,7 @@ const SETTINGS_ROWS = [
     title: msg("T4 Connect"),
     to: "/settings/access",
     targetId: "access-settings",
-    searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
+    searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t4 connect")],
     desktopOnly: true,
     cloudOnly: true,
   },
@@ -1737,7 +1735,7 @@ const SETTINGS_ROWS = [
     to: "/settings/access",
     targetId: "access-settings",
     searchTerms: [
-      msg("t3 connect devices approve deny trust revoke pairing code security account"),
+      msg("t4 connect devices approve deny trust revoke pairing code security account"),
     ],
     cloudOnly: true,
     managedTunnelOnly: true,
@@ -1748,7 +1746,7 @@ const SETTINGS_ROWS = [
     title: msg("Hold webhooks while offline"),
     to: "/settings/access",
     targetId: "access-settings",
-    searchTerms: [msg("webhook automations offline queue mailbox t3 connect")],
+    searchTerms: [msg("webhook automations offline queue mailbox t4 connect")],
     cloudOnly: true,
     managedTunnelOnly: true,
   },
@@ -1792,7 +1790,7 @@ const SETTINGS_ROWS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
+    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t4 connect")],
   },
   {
     id: "load-balancing",

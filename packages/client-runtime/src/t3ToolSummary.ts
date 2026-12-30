@@ -1203,8 +1203,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Wrote ${{ count }} T3 feedback report`,
-                other: part`Wrote ${{ count }} T3 feedback reports`,
+                one: part`Wrote ${{ count }} feedback report`,
+                other: part`Wrote ${{ count }} feedback reports`,
               },
             )}`,
           )
@@ -1212,8 +1212,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to write ${{ count }} T3 feedback report`,
-                other: part`Tried to write ${{ count }} T3 feedback reports`,
+                one: part`Tried to write ${{ count }} feedback report`,
+                other: part`Tried to write ${{ count }} feedback reports`,
               },
             )}`,
           );
@@ -1226,8 +1226,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Searched T3 tools ${{ count }} time`,
-                other: part`Searched T3 tools ${{ count }} times`,
+                one: part`Searched T4 tools ${{ count }} time`,
+                other: part`Searched T4 tools ${{ count }} times`,
               },
             )}`,
           )
@@ -1235,8 +1235,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to search T3 tools ${{ count }} time`,
-                other: part`Tried to search T3 tools ${{ count }} times`,
+                one: part`Tried to search T4 tools ${{ count }} time`,
+                other: part`Tried to search T4 tools ${{ count }} times`,
               },
             )}`,
           );

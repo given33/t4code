@@ -367,12 +367,11 @@ export function validateSyncMetadata(
   return errors;
 }
 
-export function collectRedlineHits(repoRoot: string, changedFiles: readonly string[]): string[] {
-  const syncConfigPath = NodePath.join(repoRoot, ".t4-upstream-sync.json");
+function redlinePatterns(raw: string): RegExp[] {
   const patterns: RegExp[] = [/(?:^|\/)i18n\/translations\/pl\.json$/u];
-  if (NodeFS.existsSync(syncConfigPath)) {
+  if (raw) {
     try {
-      const cfg = JSON.parse(NodeFS.readFileSync(syncConfigPath, "utf8")) as {
+      const cfg = JSON.parse(raw) as {
         redlinePathPatterns?: unknown;
         deferredFeatures?: Array<{ pathPatterns?: unknown }>;
       };
@@ -394,10 +393,48 @@ export function collectRedlineHits(repoRoot: string, changedFiles: readonly stri
       // Reported by validateSyncMetadata.
     }
   }
-  return changedFiles.filter((file) => {
-    const normalized = file.split(NodePath.sep).join("/");
-    return patterns.some((re) => re.test(normalized));
-  });
+  return patterns;
+}
+
+export function collectRedlineHits(
+  repoRoot: string,
+  changedFiles: readonly string[],
+  rangeArg?: string,
+): string[] {
+  const config = ".t4-upstream-sync.json";
+  const path = NodePath.join(repoRoot, config);
+  const patterns = redlinePatterns(
+    NodeFS.existsSync(path) ? NodeFS.readFileSync(path, "utf8") : "",
+  );
+  const hits = changedFiles.filter((file) =>
+    patterns.some((re) => re.test(file.split(NodePath.sep).join("/"))),
+  );
+  if (!hits.length || !changedFiles.includes(config)) return hits;
+
+  // A newly excluded file can be retired in the same change. Existing redlines still protect deletions.
+  const diff = ["diff", "--no-renames", rangeArg ?? "HEAD"];
+  const deleted = new Set(
+    splitNullTerminated(
+      gitExec(repoRoot, [...diff, "--name-only", "--diff-filter=D", "-z", "--", ...hits]),
+    ),
+  );
+  if (!deleted.size) return hits;
+  const before = gitExec(repoRoot, [
+    ...diff,
+    "--raw",
+    "--no-abbrev",
+    "--diff-filter=M",
+    "--",
+    config,
+  ]).split(" ")[2];
+  if (!before) return hits;
+  const previous = redlinePatterns(gitExec(repoRoot, ["cat-file", "blob", before]));
+  return hits.filter(
+    (file) =>
+      !deleted.has(file) ||
+      (!rangeArg && NodeFS.existsSync(NodePath.join(repoRoot, file))) ||
+      previous.some((re) => re.test(file)),
+  );
 }
 
 export function collectLockHits(
@@ -488,7 +525,7 @@ function main(): void {
   }
 
   const changedFiles = getChangedFiles(repoRoot, rangeArg);
-  const redlineHits = collectRedlineHits(repoRoot, changedFiles);
+  const redlineHits = collectRedlineHits(repoRoot, changedFiles, rangeArg);
   if (redlineHits.length > 0) {
     console.error(
       `[check:t4-locks] FAILED — ${redlineHits.length} redline/excluded file(s) touched:`,
