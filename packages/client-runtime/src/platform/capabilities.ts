@@ -27,6 +27,16 @@ export interface CloudSessionIdentity {
   readonly accountId: string;
 }
 
+/** One sign-in to the account on this device. */
+export interface AccountSignIn {
+  readonly id: string;
+  /**
+   * A token that proves to a host that this sign-in is live, and nothing more: the relay refuses it.
+   * Hosts must never see `CloudSession.clerkToken`, which acts for the account.
+   */
+  readonly proveLive: Effect.Effect<Option.Option<string>>;
+}
+
 export class CloudSession extends Context.Service<
   CloudSession,
   {
@@ -37,6 +47,8 @@ export class CloudSession extends Context.Service<
     readonly signedOut?: Effect.Effect<boolean>;
     /** Completes once an identity is present, sign-in failed to load, or signed-out is confirmed. */
     readonly awaitLoaded?: Effect.Effect<void>;
+    /** Without it, hosts can't renew this device's access while the relay is out. */
+    readonly signIn?: Effect.Effect<Option.Option<AccountSignIn>>;
   }
 >()("@t3tools/client-runtime/platform/capabilities/CloudSession") {}
 

@@ -16,6 +16,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -86,10 +87,67 @@ function thinkingCapabilities(config: ThinkingConfig | null | undefined) {
   return createModelCapabilities({ optionDescriptors: [descriptor] });
 }
 
+/** Levels the last run published, so a restart keeps the defaults the picker still shows. */
+function rememberedThinkingLevels(
+  models: ReadonlyArray<ServerProviderModel>,
+): ReadonlyArray<readonly [string, ThinkingConfig]> {
+  return models.flatMap((model) => {
+    const descriptor = model.capabilities?.optionDescriptors?.find(
+      (option) => option.type === "select" && option.role === "reasoning",
+    );
+    if (descriptor?.type !== "select") return [];
+    const { id, label, description, currentValue, options } = descriptor;
+    const config: ThinkingConfig = {
+      id,
+      name: label,
+      description: description ?? null,
+      category: "thought_level",
+      type: "select",
+      currentValue,
+      options: options.map((option) => ({
+        value: option.id,
+        name: option.label,
+        description: option.description ?? null,
+      })),
+    };
+    return [[model.slug, config] as const];
+  });
+}
+
+function selectOptionValues(config: ThinkingConfig): ReadonlyArray<string> {
+  return config.options.flatMap((entry) =>
+    "value" in entry ? [entry.value] : entry.options.map((option) => option.value),
+  );
+}
+
+function mergeLiveThinkingConfig(
+  existing: ThinkingConfig | null | undefined,
+  next: RawThinkingConfig | null,
+): ThinkingConfig | null {
+  if (next === null) return null;
+  if (existing?.currentValue !== undefined) {
+    return selectOptionValues(next).includes(existing.currentValue)
+      ? { ...next, currentValue: existing.currentValue }
+      : next;
+  }
+  // A live session's value is the thread's choice, not the model's default.
+  const { currentValue: _selected, ...withoutDefault } = next;
+  return withoutDefault;
+}
+
+function sessionModelSlug(setup: SessionSetupResult): string | undefined {
+  const config = setup.configOptions?.find(
+    (option) => option.id === "model" || option.category === "model",
+  );
+  return config?.type === "select" ? config.currentValue : setup.models?.currentModelId;
+}
+
 export function buildAntigravityModelsFromSession(
   setup: SessionSetupResult,
   thinkingLevels: AntigravityThinkingLevels = new Map(),
   options?: {
+    readonly defaultModel?: string | undefined;
+    readonly authoritative?: boolean;
     readonly supportsAudioInput?: boolean;
   },
 ): ReadonlyArray<ServerProviderModel> {
@@ -107,6 +165,15 @@ export function buildAntigravityModelsFromSession(
             name: model.name,
           })) ?? [])
         : [];
+  const authoritative = options?.authoritative ?? true;
+  const defaultModel =
+    options?.defaultModel !== undefined
+      ? entries.some((entry) => entry.value === options.defaultModel)
+        ? options.defaultModel
+        : currentValue
+      : authoritative
+        ? currentValue
+        : undefined;
   const currentThinking = antigravityThinkingConfig(setup.configOptions);
   const seen = new Set<string>();
   // The agent can list two IDs under one name; label the later ones so the picker tells them apart.
@@ -118,14 +185,16 @@ export function buildAntigravityModelsFromSession(
     const name = names.has(baseName) ? `${baseName} (${entry.value})` : baseName;
     names.add(baseName);
     const observed =
-      entry.value === currentValue ? (currentThinking ?? null) : thinkingLevels.get(entry.value);
+      authoritative && entry.value === currentValue
+        ? (currentThinking ?? null)
+        : thinkingLevels.get(entry.value);
     return [
       {
         slug: entry.value,
         name,
         isCustom: false,
         ...(options?.supportsAudioInput ? { supportsAudioInput: true } : {}),
-        ...(entry.value === currentValue
+        ...(entry.value === defaultModel
           ? { isDefault: true, aliases: [ANTIGRAVITY_DEFAULT_MODEL] }
           : {}),
         // Levels differ per model. The registry keeps cached levels for a model reported without
@@ -233,8 +302,8 @@ interface AntigravityProviderOptions {
   /** Modes the last session advertised, saved because initialize alone does not report them. */
   readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   readonly rememberRuntimeModes?: (modes: ReadonlyArray<RuntimeMode>) => Effect.Effect<void>;
-  /** Last saved values, because passive health checks do not open an ACP session to observe slash commands or unversioned overrides. */
-  readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands">;
+  /** Last saved values, because passive health checks do not open an ACP session to observe slash commands, thinking levels, or unversioned overrides. */
+  readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands" | "models">;
 }
 
 const AUTO_USAGE_TICK = "1 minute";
@@ -307,16 +376,27 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   });
   // Preserve disk-discovered skills when callbacks replace workspace commands; the registry will not rescan them.
   const discoveredSkills = new Map<string, ServerProvider["skills"]>();
-  const thinkingLevels = new Map<string, ThinkingConfig | null>();
+  const thinkingLevels = new Map<string, ThinkingConfig | null>(
+    rememberedThinkingLevels(options.rememberedMetadata?.models ?? []),
+  );
+  let defaultModelSlug: string | undefined;
   const observeThinkingLevels = (
     configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption> | null | undefined,
+    authoritative: boolean,
   ) => {
     const model = configOptions?.find(
       (option) => option.id === "model" || option.category === "model",
     );
-    if (model?.type === "select" && model.currentValue) {
-      thinkingLevels.set(model.currentValue, antigravityThinkingConfig(configOptions) ?? null);
+    if (model?.type !== "select" || !model.currentValue) return;
+    const next = antigravityThinkingConfig(configOptions) ?? null;
+    if (authoritative) {
+      thinkingLevels.set(model.currentValue, next);
+      return;
     }
+    thinkingLevels.set(
+      model.currentValue,
+      mergeLiveThinkingConfig(thinkingLevels.get(model.currentValue), next),
+    );
   };
   const rememberRuntimeModes = Effect.fn("AntigravityProvider.rememberRuntimeModes")(function* (
     previous: ReadonlyArray<RuntimeMode> | undefined,
@@ -589,11 +669,21 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   const onSessionStarted = Effect.fn("AntigravityProvider.onSessionStarted")(function* (
     started: AcpSessionRuntime.AcpSessionRuntimeStartResult,
     cwd?: string,
+    session?: { readonly resumed?: boolean },
   ) {
     if (!settings.enabled) return;
+    const fresh = session?.resumed !== true;
+    const modelSlug = sessionModelSlug(started.sessionSetupResult);
+    // A new chat can start at another level than the one the catalog probe recorded for the model.
+    const authoritative =
+      fresh &&
+      (session === undefined ||
+        modelSlug === undefined ||
+        thinkingLevels.get(modelSlug)?.currentValue === undefined);
     const supportsAudioInput =
       started.initializeResult.agentCapabilities?.promptCapabilities?.audio === true;
-    observeThinkingLevels(started.sessionSetupResult.configOptions);
+    if (fresh && modelSlug) defaultModelSlug = modelSlug;
+    observeThinkingLevels(started.sessionSetupResult.configOptions, authoritative);
     const before = yield* SubscriptionRef.get(metadata);
     const supportsTextGeneration = yield* options.supportsTextGeneration;
     const accountEmail = options.readAccountEmail ? yield* options.readAccountEmail : undefined;
@@ -632,6 +722,8 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           },
           checkedAt: updatedAt,
           models: buildAntigravityModelsFromSession(started.sessionSetupResult, thinkingLevels, {
+            defaultModel: defaultModelSlug,
+            authoritative,
             supportsAudioInput,
           }),
           supportedRuntimeModes,
@@ -688,14 +780,20 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
 
   const onConfigOptionsUpdated = Effect.fn("AntigravityProvider.onConfigOptionsUpdated")(function* (
     configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption>,
+    update?: { readonly fromCatalogProbe?: boolean },
   ) {
-    observeThinkingLevels(configOptions);
-    yield* SubscriptionRef.update(metadata, (state) => {
-      if (state.draft.auth.status !== "authenticated") return state;
+    // Only catalog probes report a model's default level; live sessions carry per-thread overrides.
+    const authoritative = update?.fromCatalogProbe === true;
+    observeThinkingLevels(configOptions, authoritative);
+    yield* SubscriptionRef.updateSome(metadata, (state) => {
+      if (state.draft.auth.status !== "authenticated") return Option.none();
       const models = buildAntigravityModelsFromSession({ configOptions }, thinkingLevels, {
+        defaultModel: defaultModelSlug,
+        authoritative,
         supportsAudioInput: state.supportsAudioInput,
       });
-      return { ...state, draft: { ...state.draft, models } };
+      if (Equal.equals(state.draft.models, models)) return Option.none();
+      return Option.some({ ...state, draft: { ...state.draft, models } });
     });
   });
 
@@ -778,6 +876,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     yield* rememberRuntimeModes(previousModes, RUNTIME_MODES_WITHOUT_AUTO);
     discoveredSkills.clear();
     thinkingLevels.clear();
+    defaultModelSlug = undefined;
   });
 
   const snapshotForCwd = Effect.fn("AntigravityProvider.snapshotForCwd")(function* (

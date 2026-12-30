@@ -117,6 +117,7 @@ import IconPencil from "@tabler/icons-react-native/IconPencil";
 import IconPlug from "@tabler/icons-react-native/IconPlug";
 import IconPhoto from "@tabler/icons-react-native/IconPhoto";
 import IconPin from "@tabler/icons-react-native/IconPin";
+import IconPower from "@tabler/icons-react-native/IconPower";
 import IconPinnedOff from "@tabler/icons-react-native/IconPinnedOff";
 import IconPlayerPause from "@tabler/icons-react-native/IconPlayerPause";
 import IconPlayerPauseFilled from "@tabler/icons-react-native/IconPlayerPauseFilled";
@@ -147,6 +148,7 @@ import IconTextIncrease from "@tabler/icons-react-native/IconTextIncrease";
 import IconTool from "@tabler/icons-react-native/IconTool";
 import IconTrash from "@tabler/icons-react-native/IconTrash";
 import IconTypography from "@tabler/icons-react-native/IconTypography";
+import IconLetterCase from "@tabler/icons-react-native/IconLetterCase";
 import IconDownload from "@tabler/icons-react-native/IconDownload";
 import IconSitemap from "@tabler/icons-react-native/IconSitemap";
 import IconUpload from "@tabler/icons-react-native/IconUpload";
@@ -285,6 +287,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   photo: IconPhoto,
   pin: IconPin,
   "pin.slash": IconPinnedOff,
+  power: IconPower,
   play: IconPlayerPlay,
   "play.fill": IconPlayerPlayFilled,
   pause: IconPlayerPause,
@@ -330,6 +333,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   robot: IconRobot,
   "user.exclamation": IconUserExclamation,
   "text.word.spacing": IconLetterSpacing,
+  textformat: IconLetterCase,
   "textformat.size": IconTypography,
   "textformat.size.larger": IconTextIncrease,
   "textformat.size.smaller": IconTextDecrease,

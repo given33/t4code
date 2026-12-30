@@ -113,12 +113,7 @@ import {
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
-import {
-  hasThreadLinks,
-  hostedThreadLink,
-  parseThreadLinkHref,
-  threadLinkRefs,
-} from "@t3tools/shared/threadLinks";
+import { hasThreadLinks, hostedThreadLink, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import {
   parseComposerContextHref,
@@ -385,14 +380,13 @@ import {
 import {
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
-  useLiveThreadLinkLabels,
   useQuietThreadShellSelector,
   useThreadChipIcons,
 } from "../../state/entities";
+import { useLiveThreadLinkLabels } from "./useLiveThreadLinkLabels";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
-import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { useModelMentions } from "../../state/model-mentions";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -459,11 +453,6 @@ import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
 // composer, so a drag toward older messages dismisses it explicitly.
 const KEYBOARD_DISMISS_DRAG_DISTANCE = 16;
-
-const linkedThreadEnvironmentIds = (markdown: string, environmentId: EnvironmentId) =>
-  hasThreadLinks(markdown)
-    ? threadLinkRefs(markdown, environmentId).map((ref) => ref.environmentId)
-    : [];
 
 const WIDE_MARKDOWN_BLOCK_OPTIONS = {
   // iOS blockquotes and selectable text measure separately; definite bubble width matches UIKit's drawing width.
@@ -1518,14 +1507,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   const locale = useFormattingLocale();
   // Only an agent's reply holds a Codex question block; plans and reasoning stay as written.
   const answerMarkdown = useMemo(() => blankCodexQuestionFences(props.markdown), [props.markdown]);
-  const liveMarkdown = useLiveThreadLinkLabels(
-    answerMarkdown,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(answerMarkdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(answerMarkdown, props.environmentId),
-    ),
-  );
+  const liveMarkdown = useLiveThreadLinkLabels(answerMarkdown, props.environmentId);
   const [quoteSelection, setQuoteSelection] = useState<{
     markdown: string;
     selectors: ReturnType<typeof collectMobileAssistantTextSelectors>;
@@ -3205,14 +3187,7 @@ function UserMessageContent(props: UserMessageContentProps) {
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { selectedThread } = useThreadSelection();
-  const liveText = useLiveThreadLinkLabels(
-    props.text,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.text) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.text, props.environmentId),
-    ),
-  );
+  const liveText = useLiveThreadLinkLabels(props.text, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
   const checkpoints = useFileLinkCheckpoints(props.text, props.linkHandlers, props.reply);
   const displayLabel = (label: string, contextId: string) => {

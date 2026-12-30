@@ -6,6 +6,15 @@ import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 import { SettingsIconTile, type SettingsIconTileTone } from "./SettingsIconTile";
 
+export type RowTone = "good" | "danger" | "warning" | "muted";
+
+export const ROW_TONE_CLASS_NAMES = {
+  good: "text-adaptive-emerald-700-300",
+  danger: "text-danger-foreground",
+  warning: "text-warning-foreground",
+  muted: "text-foreground-muted",
+} as const satisfies Record<RowTone, string>;
+
 export interface ListRowContentProps {
   readonly icon?: AppSymbolName;
   readonly iconTileTone?: SettingsIconTileTone;
@@ -14,15 +23,22 @@ export interface ListRowContentProps {
   readonly leadingSize?: "default" | "tile";
   /** Right before the label, such as a status dot. */
   readonly mark?: ReactNode;
+  /** In place of the icon, for a bigger mark such as a machine's tile. */
+  readonly tile?: ReactNode;
   readonly label: string;
   readonly description?: string;
+  /** The description's color, where it says how something is. */
+  readonly descriptionTone?: RowTone;
   /** Why the row's last action failed, in the failure color. */
   readonly problem?: string | undefined;
   readonly detail?: string;
   readonly detailBadge?: boolean;
+  readonly detailTone?: RowTone;
   /** Rich secondary content under the description, such as scores with emphasized values. */
   readonly meta?: ReactNode;
   readonly disabled?: boolean;
+  /** Drawn as disabled while it can still be pressed. */
+  readonly dimmed?: boolean;
   /** Keeps what is under the label to one line, for a row that shows all of it when tapped. */
   readonly oneLine?: boolean;
 }
@@ -33,13 +49,17 @@ export function ListRowLayout({
   leading,
   leadingSize = "default",
   mark,
+  tile,
   label,
   description,
+  descriptionTone = "muted",
   problem,
   detail,
   detailBadge,
+  detailTone = "muted",
   meta,
   disabled,
+  dimmed,
   oneLine,
   accessory,
   tone = "default",
@@ -68,10 +88,12 @@ export function ListRowLayout({
         "min-h-[48px] flex-row items-center px-4 py-2.5",
         usesTileRail ? "gap-3.5" : "gap-3",
         (description || problem) && "min-h-15",
-        disabled && "opacity-45",
+        (disabled || dimmed) && "opacity-45",
       )}
     >
-      {icon && iconTileTone !== undefined ? (
+      {tile ? (
+        tile
+      ) : icon && iconTileTone !== undefined ? (
         <SettingsIconTile icon={icon} tone={iconTileTone} tintColorClassName={iconTintClassName} />
       ) : icon ? (
         <View className="size-6 items-center justify-center">
@@ -93,14 +115,18 @@ export function ListRowLayout({
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-center gap-1.5">
           {mark}
-          <AppText textRole="body" className={cn("shrink", labelColorClassName)}>
+          <AppText
+            textRole="body"
+            numberOfLines={oneLine ? 1 : undefined}
+            className={cn("shrink", labelColorClassName)}
+          >
             {label}
           </AppText>
         </View>
         {description ? (
           <AppText
             textRole="footnote"
-            className="text-foreground-muted"
+            className={ROW_TONE_CLASS_NAMES[descriptionTone]}
             numberOfLines={oneLine ? 1 : undefined}
           >
             {description}
@@ -117,7 +143,7 @@ export function ListRowLayout({
         ) : null}
         {meta}
         {detail && stackDetail ? (
-          <AppText textRole="footnote" className="text-foreground-muted">
+          <AppText textRole="footnote" className={ROW_TONE_CLASS_NAMES[detailTone]}>
             {detail}
           </AppText>
         ) : null}
@@ -126,7 +152,10 @@ export function ListRowLayout({
         detailBadge ? (
           <View className="h-[22px] min-w-[26px] shrink-0 items-center justify-center rounded-full bg-subtle px-2">
             <AppText
-              className="text-xs font-t3-medium tabular-nums text-foreground-muted"
+              className={cn(
+                "text-xs font-t3-medium tabular-nums",
+                ROW_TONE_CLASS_NAMES[detailTone],
+              )}
               numberOfLines={1}
             >
               {detail}
@@ -134,7 +163,10 @@ export function ListRowLayout({
           </View>
         ) : (
           <AppText
-            className="max-w-[44%] shrink text-right text-[15px] tabular-nums text-foreground-muted"
+            className={cn(
+              "max-w-[44%] shrink text-right text-[15px] tabular-nums",
+              ROW_TONE_CLASS_NAMES[detailTone],
+            )}
             numberOfLines={1}
             ellipsizeMode="middle"
           >

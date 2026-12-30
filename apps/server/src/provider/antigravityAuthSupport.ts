@@ -247,6 +247,8 @@ export interface AntigravityInstanceDirectories {
   readonly profile: string;
   /** Keep beside the profile: 120-character archive members under its longer name would exceed Windows' 260-character limit. */
   readonly runtimeTemp: string;
+  /** Shell shims of running shared processes. */
+  readonly shells: string;
 }
 
 /** Hashes the instance ID so case-only differences stay separate on case-insensitive filesystems. */
@@ -259,6 +261,7 @@ export const resolveAntigravityInstanceDirectories = Effect.fn(
   return {
     profile: path.join(stateDir, "providers", "antigravity", key),
     runtimeTemp: path.join(stateDir, "antigravity-tmp", key.slice(0, 12)),
+    shells: path.join(stateDir, "antigravity-shells"),
   } satisfies AntigravityInstanceDirectories;
 });
 
@@ -309,6 +312,24 @@ function antigravityEnvironment(
     ELECTRON_RUN_AS_NODE: "1",
   };
 }
+
+/**
+ * Separates what belongs to one thread, which a process that serves several must not carry. That is
+ * every T3 Code variable the thread adds: one left in would also keep each thread from sharing.
+ */
+export const splitSessionEnvironment = (
+  environment: NodeJS.ProcessEnv,
+  instanceEnvironment: NodeJS.ProcessEnv,
+) => {
+  const session: Record<string, string> = {};
+  const process: NodeJS.ProcessEnv = {};
+  for (const [name, value] of Object.entries(environment)) {
+    if (/^T3(?:CODE)?_/.test(name) && value !== instanceEnvironment[name]) {
+      if (value !== undefined) session[name] = value;
+    } else process[name] = value;
+  }
+  return { session, process };
+};
 
 /** Bundled Python may look for certificates at paths absent on this Linux distribution. */
 const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle")(function* (

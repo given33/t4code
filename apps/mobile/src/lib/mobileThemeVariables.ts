@@ -1,5 +1,6 @@
 import defaultThemeVariables from "../../generated-uniwind-default-theme-variables.json";
 import {
+  iconTileColor,
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
   getMobileThemeVariables,
@@ -118,5 +119,6 @@ function platformThemeVariables(
     "--color-header-foreground": variables["--color-drawer-foreground"],
     "--color-drawer": screen,
     "--color-grouped-card": groupedCard,
+    "--color-icon-tile": iconTileColor(groupedCard, variables["--color-subtle-strong"]),
   };
 }

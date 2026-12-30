@@ -62,7 +62,6 @@ export function canManagedInstallUpdateProvider(provider: ServerProvider) {
     provider.updateState?.status !== "queued"
   );
 }
-
 const Release = Schema.Struct({
   tag_name: Schema.String,
   draft: Schema.optionalKey(Schema.Boolean),

@@ -15,15 +15,15 @@ import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentOrder } from "../../state/use-environment-order";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { GoogleDirectorySection } from "../../t4/auth/GoogleDirectorySection";
 import { UnifiedEnvironmentList } from "../connection/UnifiedEnvironmentList";
 import { MobileEnvironmentMapView } from "../connection/map/MobileEnvironmentMapView";
 import {
-  applyShowcaseLocalEnvironmentDisplayUrls,
   SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
   SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
 } from "../showcase/showcaseEnvironmentRows";
-import { GoogleDirectorySection } from "../../t4/auth/GoogleDirectorySection";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { refreshServerUpdates, UpdateAllServersSection } from "./UpdateAllServersSection";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
@@ -46,26 +46,27 @@ export function SettingsEnvironmentsRouteScreen() {
   );
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [isDraggingEnvironment, setIsDraggingEnvironment] = useState(false);
-  const [isRefreshingCloud, setIsRefreshingCloud] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const { reorderEnvironments } = useEnvironmentOrder();
-  const cloudRefreshPendingRef = useRef(false);
+  const refreshPendingRef = useRef(false);
 
   const displayedEnvironments = SHOWCASE_ENABLED
     ? [
-        ...applyShowcaseLocalEnvironmentDisplayUrls(
-          connectedEnvironments.filter((environment) => !environment.isRelayManaged),
-        ),
+        ...connectedEnvironments.filter((environment) => !environment.isRelayManaged),
         ...SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
       ]
     : connectedEnvironments;
 
-  async function refreshCloudEnvironments() {
-    if (!relaySession || cloudRefreshPendingRef.current) return;
-    cloudRefreshPendingRef.current = true;
-    setIsRefreshingCloud(true);
-    await refreshRelayEnvironments();
-    cloudRefreshPendingRef.current = false;
-    setIsRefreshingCloud(false);
+  async function refreshEnvironments() {
+    if (refreshPendingRef.current) return;
+    refreshPendingRef.current = true;
+    setIsRefreshing(true);
+    await Promise.all([
+      refreshServerUpdates(),
+      ...(relaySession ? [refreshRelayEnvironments()] : []),
+    ]);
+    refreshPendingRef.current = false;
+    setIsRefreshing(false);
   }
 
   const openEnvironment = (environmentId: EnvironmentId) => {
@@ -75,15 +76,11 @@ export function SettingsEnvironmentsRouteScreen() {
   return (
     <SettingsScreen
       title={gt`Environments`}
-      refresh={
-        relaySession
-          ? {
-              accessibilityLabel: gt`Refresh cloud environments`,
-              disabled: isRefreshingCloud,
-              onPress: () => void refreshCloudEnvironments(),
-            }
-          : undefined
-      }
+      refresh={{
+        accessibilityLabel: gt`Refresh environments`,
+        disabled: isRefreshing,
+        onPress: () => void refreshEnvironments(),
+      }}
       actions={[
         {
           accessibilityLabel: gt`Add environment`,
@@ -105,12 +102,10 @@ export function SettingsEnvironmentsRouteScreen() {
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
         refreshControl={
-          relaySession ? (
-            <RefreshControl
-              refreshing={isRefreshingCloud}
-              onRefresh={() => void refreshCloudEnvironments()}
-            />
-          ) : undefined
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void refreshEnvironments()}
+          />
         }
       >
         <View className={viewMode === "map" ? "px-4" : undefined}>
@@ -137,22 +132,25 @@ export function SettingsEnvironmentsRouteScreen() {
             bottomInset={12}
           />
         ) : (
-          <UnifiedEnvironmentList
-            environments={displayedEnvironments}
-            onOpenEnvironment={openEnvironment}
-            onReconnectEnvironment={onReconnectEnvironment}
-            onSetEnvironmentEnabled={onSetEnvironmentEnabled}
-            onSetEnvironmentPinned={onSetEnvironmentPinned}
-            onRemoveEnvironment={onRemoveEnvironmentPress}
-            onReorderEnvironments={reorderEnvironments}
-            onDraggingChange={setIsDraggingEnvironment}
-            {...(SHOWCASE_ENABLED
-              ? {
-                  showcaseAvailableEnvironments: SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
-                  showcaseSignedIn: true,
-                }
-              : {})}
-          />
+          <>
+            <UpdateAllServersSection />
+            <UnifiedEnvironmentList
+              environments={displayedEnvironments}
+              onOpenEnvironment={openEnvironment}
+              onReconnectEnvironment={onReconnectEnvironment}
+              onSetEnvironmentEnabled={onSetEnvironmentEnabled}
+              onSetEnvironmentPinned={onSetEnvironmentPinned}
+              onRemoveEnvironment={onRemoveEnvironmentPress}
+              onReorderEnvironments={reorderEnvironments}
+              onDraggingChange={setIsDraggingEnvironment}
+              {...(SHOWCASE_ENABLED
+                ? {
+                    showcaseAvailableEnvironments: SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
+                    showcaseSignedIn: true,
+                  }
+                : {})}
+            />
+          </>
         )}
       </ScrollView>
     </SettingsScreen>

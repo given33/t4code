@@ -3,7 +3,7 @@ import { groupIconSvg } from "@t3tools/client-runtime/thread-group-editor";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
-import { useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
 import Svg, { Rect, SvgXml, Text } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
@@ -102,11 +102,11 @@ function captureTile(svg: Svg, tile: PendingTile) {
 
 function GlyphCapture(props: { readonly tile: PendingTile }) {
   const glyph = props.tile.glyph;
-  const started = useRef(false);
   const capture = (svg: Svg | null) => {
-    if (!svg || started.current) return;
-    started.current = true;
-    requestAnimationFrame(() => captureTile(svg, props.tile));
+    if (!svg) return;
+    const frame = requestAnimationFrame(() => captureTile(svg, props.tile));
+    // The tile stays pending: when Android recreates the activity, the new root captures it.
+    return () => cancelAnimationFrame(frame);
   };
   return (
     <View

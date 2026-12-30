@@ -32,6 +32,8 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
+import { useHiddenSettingsState, useOpenHiddenSettings } from "./useHiddenSettings";
+import { hiddenSettingsVisible } from "@t3tools/client-runtime/hidden-settings";
 import { filterSettingsSections, type SettingsSearchRow } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -78,6 +80,7 @@ export function SettingsListScreen(props: {
   const gt = useGT();
   const workspace = useWorkspaceTabs();
   const environmentMenu = useSettingsEnvironmentMenu();
+  const openHiddenSettings = useOpenHiddenSettings();
   return (
     <SettingsSidebarContext value={props.sidebar ? { selected: props.selected } : null}>
       <View className="flex-1 bg-screen">
@@ -90,7 +93,11 @@ export function SettingsListScreen(props: {
               ? {
                   value: workspace.state.tabs.settings.query,
                   onChangeText: (query) =>
-                    workspace.dispatch({ type: "query", tab: "settings", query }),
+                    workspace.dispatch({
+                      type: "query",
+                      tab: "settings",
+                      query: openHiddenSettings(query) ? "" : query,
+                    }),
                   placeholder: gt`Search settings`,
                 }
               : undefined
@@ -243,6 +250,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
+  const showsHiddenSettings = hiddenSettingsVisible(useHiddenSettingsState());
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
   const scopedProjectMembers =
@@ -306,6 +314,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
           gt`Source control & issues`,
         ),
         serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
+        page("SettingsDiffs", "file.diff", gt`Diffs`),
       ],
     },
     {
@@ -321,7 +330,10 @@ function useSettingsIndexSections(): SettingsListSection[] {
               : [],
         },
         serverPage("SettingsPlugins", "square.grid.2x2", gt`Plugins`),
-        page("SettingsLabs", "flask", gt`Labs`),
+        {
+          ...page("SettingsLabs", "flask", gt`Labs`),
+          terms: showsHiddenSettings ? [msg("Fold background updates")] : [],
+        },
         page("SettingsAbout", "info.circle", gt`About`),
         page("SettingsArchive", "archivebox", gt`Archive`),
       ],

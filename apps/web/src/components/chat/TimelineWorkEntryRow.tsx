@@ -618,7 +618,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       ? commandNotificationLabel(item)
       : undefined;
   const plainBody = expandedBody ? (
-    <pre className={toolCallExpandedBodyClassName}>{expandedBody}</pre>
+    <pre aria-keyshortcuts="Space Shift+Space" className={toolCallExpandedBodyClassName}>
+      {expandedBody}
+    </pre>
   ) : null;
   const showsPlainToolOutput =
     plainOutput !== undefined &&

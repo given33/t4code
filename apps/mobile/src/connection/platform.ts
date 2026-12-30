@@ -94,6 +94,9 @@ const layerCapabilities = Layer.effectContext(
           () => appAtomRegistry.get(managedRelayAccountStateAtom) === "signed-out",
         ),
         awaitLoaded: awaitManagedRelaySessionLoad(appAtomRegistry),
+        signIn: Effect.suspend(
+          () => appAtomRegistry.get(managedRelaySessionAtom)?.signIn ?? Effect.succeedNone,
+        ),
         clerkToken: Effect.gen(function* () {
           const session = appAtomRegistry.get(managedRelaySessionAtom);
           if (session === null) {

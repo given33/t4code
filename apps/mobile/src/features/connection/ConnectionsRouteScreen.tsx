@@ -13,7 +13,6 @@ import { NATIVE_GLASS_SHEET_BG_CLASS } from "../../native/sheet-surface";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
-import { LinkedEnvironmentsSection } from "./LinkedEnvironmentsSection";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { TailnetDevicesSection } from "./TailnetDevicesSection";
 
@@ -128,17 +127,6 @@ export function ConnectionsRouteScreen() {
           .filter((environment) => environment.connectionState === "connected")
           .map((environment) => (
             <Fragment key={environment.environmentId}>
-              <LinkedEnvironmentsSection
-                environmentId={environment.environmentId}
-                environmentLabel={environment.environmentLabel}
-                environmentLabelsById={
-                  new Map(
-                    connectedEnvironments.map(
-                      (candidate) => [candidate.environmentId, candidate.environmentLabel] as const,
-                    ),
-                  )
-                }
-              />
               <LinkSeveralEnvironmentsAction
                 environmentId={environment.environmentId}
                 environmentLabel={environment.environmentLabel}
@@ -149,7 +137,11 @@ export function ConnectionsRouteScreen() {
               />
             </Fragment>
           ))}
-        <PullRequestRoutingSettings />
+        {connectedEnvironments.length > 1 ? (
+          <View className="mt-6">
+            <PullRequestRoutingSettings title={gt`Pull request routing`} />
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );

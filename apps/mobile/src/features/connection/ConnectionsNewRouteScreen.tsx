@@ -112,6 +112,7 @@ function PairingForm({
     };
   }, []);
   const [scannerLocked, setScannerLocked] = useState(false);
+  const addsRoute = routeFor !== undefined && linked === null;
   // A good scan parks the camera so it can't re-read the code over later edits.
   const [scanComplete, setScanComplete] = useState(false);
 
@@ -223,12 +224,20 @@ function PairingForm({
   return (
     <SettingsScreen
       glass
-      title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add environment`}
+      title={
+        linked
+          ? gt`Connect to ${{ environment: linked.label }}`
+          : addsRoute
+            ? gt`Add route`
+            : gt`Add environment`
+      }
       actions={[
         {
           accessibilityLabel: connecting
             ? gt({ context: "connection status" })`Connecting`
-            : gt`Add environment`,
+            : addsRoute
+              ? gt`Add route`
+              : gt`Add environment`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,
@@ -306,7 +315,7 @@ function PairingForm({
           </View>
 
           {!routeFor && !routePairingUrl ? <GoogleDirectorySection /> : null}
-          {hasCloudPublicConfig() ? <T3ConnectSection /> : null}
+          {hasCloudPublicConfig() && !addsRoute ? <T3ConnectSection /> : null}
         </View>
       </ScrollView>
     </SettingsScreen>

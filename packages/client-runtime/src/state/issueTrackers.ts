@@ -1,5 +1,6 @@
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
+  IssueTrackerConnectionError,
   MAX_ISSUE_TRACKER_ADDITIONAL_SCOPES,
   issueTrackerBindingScopes,
   type IssueTrackerBindProjectInput,
@@ -9,6 +10,7 @@ import {
 } from "@t3tools/contracts/issue";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg, part, plural, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -18,6 +20,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
+import { createEnvironmentQueriesAtom } from "./environmentQueries.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
 
@@ -44,6 +47,7 @@ export function createIssueTrackerEnvironmentAtoms<R, E>(
   };
   return {
     connections,
+    connectionLists: createEnvironmentQueriesAtom(connections),
     /** Saves a credential the tracker accepted, or removes the stored one with a null token. */
     connect: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:issue-trackers:connect",
@@ -80,6 +84,14 @@ const SERVER_TRACKER_DETAILS = [msg("Issues cannot be browsed for this host yet.
 /** A tracker's `detail` from the issue list, translated when it is a fixed server line. */
 export function issueTrackerDetailText(detail: string, resolve: M = mSource): string {
   return knownTrackerSentence(detail, SERVER_TRACKER_DETAILS, resolve);
+}
+
+const isConnectionError = Schema.is(IssueTrackerConnectionError);
+
+/** Why connecting failed, in the tracker's own words rather than the error's "<kind> connection failed:" prefix. */
+export function issueTrackerConnectFailure(error: unknown): string | null {
+  if (isConnectionError(error)) return error.detail;
+  return error instanceof Error ? error.message : null;
 }
 
 /** Every project's binding, whichever account it was made with. */

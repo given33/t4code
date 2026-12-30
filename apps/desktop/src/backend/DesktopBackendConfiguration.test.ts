@@ -61,6 +61,7 @@ const layerServerExposure = Layer.succeed(DesktopServerExposure.DesktopServerExp
   setTailscaleServeEnabled: () => Effect.die("unexpected setTailscaleServeEnabled"),
   setTailscaleDirectEnabled: () => Effect.die("unexpected setTailscaleDirectEnabled"),
   setTailscaleSignInEnabled: () => Effect.die("unexpected setTailscaleSignInEnabled"),
+  disableRetiredTailscaleServe: Effect.void,
   getAdvertisedEndpoints: Effect.succeed([]),
 } satisfies DesktopServerExposure.DesktopServerExposure["Service"]);
 

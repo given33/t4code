@@ -6,6 +6,7 @@ import {
   isClientFromClerkApi,
   ManagedRelay,
   managedRelayAccountStateFromCloudAccount,
+  type ManagedRelaySessionInput,
   setManagedRelayAccountState,
   setManagedRelaySession,
 } from "@t3tools/client-runtime/relay";
@@ -22,7 +23,7 @@ import { useEffect, type ReactNode } from "react";
 import { environmentCatalog } from "../connection/catalog";
 import { runtime } from "../lib/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { resolveRelayClerkTokenOptions } from "./publicConfig";
+import { resolveCloudAuthMode, resolveRelayClerkTokenOptions } from "./publicConfig";
 
 const LAST_CLOUD_ACCOUNT_ID_STORAGE_KEY = "t4code:last-cloud-account-id";
 const PENDING_EXPLICIT_SIGNOUT_STORAGE_KEY = "t4code:pending-explicit-signout";
@@ -57,10 +58,12 @@ export function deactivateManagedRelayAuthentication(): void {
 export function activateManagedRelayAuthentication(
   accountId: string,
   readClerkToken: () => Promise<string | null>,
+  readSignIn?: ManagedRelaySessionInput["readSignIn"],
 ): void {
   setManagedRelaySession(appAtomRegistry, {
     accountId,
     readClerkToken,
+    ...(readSignIn ? { readSignIn } : {}),
   });
 }
 
@@ -79,6 +82,15 @@ async function expireManagedRelaySession(): Promise<void> {
   );
   reportAtomCommandResult(tokenReset, { label: "cloud session expiry" });
 }
+
+/** The plain session token only says who is signed in. Fresh, so a sign-out elsewhere shows. */
+const signInReader = (clerk: ClerkInstance) => () => {
+  if (resolveCloudAuthMode() === "relay-google") return null;
+  const { session } = clerk;
+  return session
+    ? { id: session.id, readToken: () => session.getToken({ skipCache: true }) }
+    : null;
+};
 
 let restoredAccountId: string | null = null;
 
@@ -119,7 +131,7 @@ export const managedRelayAccountService = createCloudAccountService<ClerkInstanc
   onSessionExpired: expireManagedRelaySession,
   cleanUp: cleanUpManagedRelayAccount,
   activate: ({ source, accountId }) =>
-    activateManagedRelayAuthentication(accountId, clerkTokenReader(source)),
+    activateManagedRelayAuthentication(accountId, clerkTokenReader(source), signInReader(source)),
 });
 
 const CLERK_RELOAD_RETRY_MS = 2_000;

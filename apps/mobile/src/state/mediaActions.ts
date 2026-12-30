@@ -23,6 +23,7 @@ import { imageMimeType } from "@t3tools/shared/image";
 import { assetImageCacheKey } from "../lib/assetImageSource";
 import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { VideoPlayer } from "expo-video";
 import * as Haptics from "expo-haptics";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";
@@ -36,6 +37,7 @@ import {
   downloadAttachmentForPreview,
   shareLocalAttachment,
 } from "../lib/attachmentDownload";
+import { copyVideoFrame } from "../lib/copyVideoFrame";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { loadLocalAttachmentPreview } from "../lib/localAttachmentPreview";
 import { mediaLibraryKind, saveToMediaLibrary } from "../lib/saveToMediaLibrary";
@@ -180,8 +182,9 @@ export function useMediaActions(
   const libraryKind = source ? mediaLibraryKind(source.mimeType) : null;
   const controller = useRef<AbortController | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [videoPlayer, setVideoPlayer] = useState<VideoPlayer | null>(null);
   const [busy, setBusy] = useState<
-    "share" | "save-to-library" | "quote-image" | "attach-file" | null
+    "share" | "save-to-library" | "quote-image" | "attach-file" | "copy-video-frame" | null
   >(null);
   const [saved, setSaved] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels page-owned work and stops updating busy state on unmount
@@ -209,17 +212,19 @@ export function useMediaActions(
       .catch((error: unknown) => {
         if (!signal.aborted) {
           Dialog.alert(
-            kind === "share"
-              ? m(msg("Could not share file"))
-              : kind === "quote-image"
-                ? m(msg("Could not quote image"))
-                : kind === "attach-file"
-                  ? /^(image|video)\//.test(source?.mimeType ?? "")
-                    ? m(msg("Could not attach photo or video"))
-                    : m(msg("Could not attach file"))
-                  : libraryKind === "video"
-                    ? m(msg("Could not save video"))
-                    : m(msg("Could not save image")),
+            kind === "copy-video-frame"
+              ? m(msg("Could not copy video frame"))
+              : kind === "share"
+                ? m(msg("Could not share file"))
+                : kind === "quote-image"
+                  ? m(msg("Could not quote image"))
+                  : kind === "attach-file"
+                    ? /^(image|video)\//.test(source?.mimeType ?? "")
+                      ? m(msg("Could not attach photo or video"))
+                      : m(msg("Could not attach file"))
+                    : libraryKind === "video"
+                      ? m(msg("Could not save video"))
+                      : m(msg("Could not save image")),
             errorDisplayMessage(error, m) ?? m(msg("Try again.")),
           );
         }
@@ -272,7 +277,11 @@ export function useMediaActions(
   const localMediaFile = async (
     source: MediaActionsSource,
     signal: AbortSignal,
-    options?: { readonly preferCachedUrl?: boolean; readonly allowInlineImage?: boolean },
+    options: {
+      readonly preferCachedUrl?: boolean;
+      readonly allowInlineImage?: boolean;
+      readonly background?: boolean;
+    } = {},
   ) => {
     if ("attachment" in source) return loadLocalAttachmentPreview(source.attachment, signal);
     const uri = await hostUri(source, signal, options);
@@ -282,7 +291,10 @@ export function useMediaActions(
       url: uri,
       attachment: { name: source.name, mimeType: source.mimeType },
       signal,
-      allowInlineImage: options?.allowInlineImage ?? false,
+      ...(options.allowInlineImage !== undefined
+        ? { allowInlineImage: options.allowInlineImage }
+        : {}),
+      ...(options.background !== undefined ? { background: options.background } : {}),
     });
   };
 
@@ -293,7 +305,7 @@ export function useMediaActions(
         savedTimer.current = null;
       }
       setSaved(false);
-      const file = await localMediaFile(source, signal);
+      const file = await localMediaFile(source, signal, { background: libraryKind === "video" });
       if (!file) return;
       const result = signal.aborted
         ? null
@@ -450,6 +462,17 @@ export function useMediaActions(
                 },
               ]
             : []),
+          ...(videoPlayer
+            ? [
+                {
+                  id: "copy-video-frame" as const,
+                  title: gt`Copy video frame`,
+                  disabled: busy !== null || !canReadMedia,
+                  run: () =>
+                    run("copy-video-frame", (_, signal) => copyVideoFrame(videoPlayer, signal)),
+                },
+              ]
+            : []),
           ...(libraryKind !== null
             ? [
                 {
@@ -483,6 +506,7 @@ export function useMediaActions(
   return {
     title: reference?.kind === "file" ? reference.path : reference?.url,
     actions,
+    setVideoPlayer,
     sharing: busy === "share",
     saving: busy === "save-to-library",
     saved,

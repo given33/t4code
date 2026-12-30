@@ -172,6 +172,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
         notifications.push(opts);
         return true;
       }),
+    isSupported: Effect.succeed(true),
+    create: () => Effect.die("unused"),
+    onActivation: () => Effect.void,
   } satisfies ElectronNotification.ElectronNotification["Service"]);
 
   const layerPowerMonitor = Layer.succeed(ElectronPowerMonitor.ElectronPowerMonitor, {

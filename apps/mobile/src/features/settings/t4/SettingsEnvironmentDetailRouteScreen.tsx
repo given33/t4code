@@ -6,6 +6,8 @@ import {
   connectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
+  environmentMcpUrl,
+  hasRelayRoute,
   hasSavedBearerRoute,
   hostFreezeNotice,
 } from "@t3tools/client-runtime/connection";
@@ -60,10 +62,12 @@ import { ScreenScrollView } from "../../../components/ui/ScreenScrollView";
 import { SettingsIconTile } from "../../../components/ui/SettingsIconTile";
 import type { MessageResolver } from "../../../i18n/messages";
 import { cn } from "../../../lib/cn";
+import { tryCopyTextWithHaptic } from "../../../lib/copyTextWithHaptic";
 import { tryOpenExternalUrl } from "../../../lib/openExternalUrl";
 import { environmentCatalog } from "../../../connection/catalog";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { environmentPresentations } from "../../../state/presentation";
+import { relayEnvironmentDiscovery } from "../../../state/relay";
 import type { ConnectedEnvironmentSummary } from "../../../state/remote-runtime-types";
 import { serverEnvironment } from "../../../state/server";
 import {
@@ -89,7 +93,6 @@ import { TailnetDevicesSection } from "../../connection/TailnetDevicesSection";
 import { environmentStatusText } from "../../connection/environmentStatusText";
 import { EnvironmentRoutesSection } from "../EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "../OutdatedServerUpdateSection";
-import { SharedThreadsSection } from "../SharedThreadsSection";
 import { SettingsScreen } from "../components/SettingsScreen";
 import { SettingsSection } from "../components/SettingsSection";
 import { SettingsSwitchRow } from "../components/SettingsSwitchRow";
@@ -158,6 +161,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   const [urlEditorOpen, setUrlEditorOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState(environment?.displayUrl ?? "");
+  const [draggedRoute, setDraggedRoute] = useState<string | null>(null);
   const [expandedProviders, setExpandedProviders] = useState<Readonly<Record<string, boolean>>>({});
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef(false);
@@ -175,6 +179,22 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const { diagnosis, state: connectionState } = useConnectionDiagnosis(environmentId, presentation);
 
   const connected = environment?.isEnabled === true && environment.connectionState === "connected";
+  const discoveredRelayHttpUrl = useAtomValue(
+    relayEnvironmentDiscovery.stateValueAtom,
+    ({ environments }) => environments.get(environmentId)?.environment.endpoint.httpBaseUrl,
+  );
+  const [lastRelayHttpUrl, setLastRelayHttpUrl] = useState(discoveredRelayHttpUrl);
+  if (discoveredRelayHttpUrl !== undefined && discoveredRelayHttpUrl !== lastRelayHttpUrl) {
+    setLastRelayHttpUrl(discoveredRelayHttpUrl);
+  }
+  const mcpUrl = catalogEntry
+    ? environmentMcpUrl({
+        entry: catalogEntry,
+        relayHttpBaseUrl:
+          discoveredRelayHttpUrl ?? (hasRelayRoute(catalogEntry) ? lastRelayHttpUrl : undefined),
+        connectedTarget: connected && Option.isSome(prepared) ? prepared.value.target : null,
+      })
+    : null;
   const unsupported = environment?.connectionState === "unsupported";
   const enabled = Boolean(environment?.isEnabled) && !unsupported;
   const canRetry = presentation !== null && hasSavedBearerRoute(presentation.entry);
@@ -501,6 +521,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     <SettingsScreen title={environment?.environmentLabel ?? gt`Environment`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
+        scrollEnabled={draggedRoute === null}
         className="flex-1"
         contentContainerClassName="gap-5 px-4 pt-3"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
@@ -675,6 +696,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
 
               <EnvironmentPullRequestRoutingRow environmentId={environmentId} topDivider />
 
+              {mcpUrl !== null ? (
+                <>
+                  <ListDivider inset="text" />
+                  <SettingsActionRow
+                    label={gt`Copy MCP URL`}
+                    onPress={() => void tryCopyTextWithHaptic(mcpUrl, { target: "MCP URL" })}
+                  />
+                </>
+              ) : null}
+
               {!environment.isRelayManaged ? (
                 <>
                   <ListDivider inset="text" />
@@ -745,13 +776,20 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               />
             </SettingsSection>
 
-            <EnvironmentRoutesSection
-              environmentId={environmentId}
-              connected={connected}
-              onAddRoute={() =>
-                navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
-              }
-            />
+            {presentation ? (
+              <EnvironmentRoutesSection
+                presentation={presentation}
+                active={activeRoute ?? null}
+                failure={connectionState.lastFailure}
+                onDragging={setDraggedRoute}
+                onOpen={(routeId) =>
+                  navigation.navigate("SettingsEnvironmentRoute", { environmentId, routeId })
+                }
+                onAdd={() =>
+                  navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
+                }
+              />
+            ) : null}
 
             {connected ? (
               <View className="gap-3">
@@ -759,7 +797,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   environmentId={environmentId}
                   environmentLabel={environment.environmentLabel}
                   environmentLabelsById={environmentLabelsById}
-                  className="gap-3"
+                  title={gt`Linked from ${{ environment: environment.environmentLabel }}`}
                 />
                 <LinkSeveralEnvironmentsAction
                   environmentId={environmentId}
@@ -811,8 +849,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 className="gap-3"
               />
             ) : null}
-
-            {connected ? <SharedThreadsSection environmentId={environmentId} /> : null}
 
             {config && !outdated ? (
               <>

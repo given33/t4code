@@ -5,6 +5,7 @@ import {
   type ConnectionRouteTransport,
 } from "@t3tools/client-runtime/connection";
 import type { PeerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
+import { peerLinkStatusText } from "@t3tools/client-runtime/link-form";
 import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
@@ -43,11 +44,7 @@ import {
   linkNeedsAttention,
   linkTroubleRank,
 } from "@t3tools/client-runtime/environments-map";
-import {
-  peerLinkStatusText,
-  peerLinkTransportLabel,
-  useForgetPeerLink,
-} from "./LinkedEnvironmentsSettings";
+import { peerLinkTransportLabel, useForgetPeerLink } from "./LinkedEnvironmentsSettings";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
 
 type GT = ReturnType<typeof useGT>;
@@ -901,7 +898,7 @@ function LinkDetails({
           )}
         >
           <HealthGlyph health={health} />
-          <span>{peerLinkStatusText(health, gt)}</span>
+          <span>{peerLinkStatusText(health, m)}</span>
           {health.kind === "reachable" && link.latencyMs != null ? (
             <>
               <span aria-hidden className="text-muted-foreground">

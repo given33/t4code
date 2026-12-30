@@ -18,6 +18,7 @@ import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "~/env";
 import { useTheme } from "~/hooks/useTheme";
+import { isKeyForDialog } from "~/lib/openModal";
 import { cn } from "~/lib/utils";
 import { useRelayEnvironmentDiscovery } from "~/state/environments";
 import { relayEnvironmentDiscovery } from "~/state/relay";
@@ -237,7 +238,7 @@ function StartPage({
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     // An open dialog has its own Escape and Enter.
-    if ((event.target as Element).closest?.('[role="dialog"]')) return;
+    if (isKeyForDialog(event)) return;
     if (event.key === "Escape") close();
     else if (
       event.key === "Enter" &&

@@ -2,6 +2,7 @@ import type { getClerkInstance } from "@clerk/expo";
 import {
   createCloudAccountService,
   ManagedRelay,
+  type ManagedRelaySessionInput,
   managedRelayAccountStateFromCloudAccount,
   setManagedRelayAccountState,
   setManagedRelaySession,
@@ -33,7 +34,7 @@ import {
 } from "../agent-awareness/remoteRegistration";
 import { removeCloudEnvironments } from "./cloud-drafts";
 import { clearConnectOnboardingRequest, requestConnectOnboarding } from "./connectOnboarding";
-import { resolveRelayClerkTokenOptions } from "./publicConfig";
+import { resolveMobileCloudAuthMode, resolveRelayClerkTokenOptions } from "./publicConfig";
 
 type ClerkInstance = ReturnType<typeof getClerkInstance>;
 
@@ -45,11 +46,13 @@ export function deactivateCloudRelayAccount(): void {
 export function activateCloudRelayAccount(
   accountId: string,
   tokenProvider: () => Promise<string | null>,
+  readSignIn?: ManagedRelaySessionInput["readSignIn"],
 ): void {
   setAgentAwarenessRelayTokenProvider(tokenProvider, accountId);
   setManagedRelaySession(appAtomRegistry, {
     accountId,
     readClerkToken: tokenProvider,
+    ...(readSignIn ? { readSignIn } : {}),
   });
 }
 
@@ -67,6 +70,14 @@ const expireCloudSession = async () => {
   reportAtomCommandResult(tokenReset, { label: "cloud session expiry" });
 };
 
+/** The plain session token only says who is signed in. Fresh, so a sign-out elsewhere shows. */
+const signInReader = (clerk: ClerkInstance) => () => {
+  if (resolveMobileCloudAuthMode() === "relay-google") return null;
+  const { session } = clerk;
+  return session
+    ? { id: session.id, readToken: () => session.getToken({ skipCache: true }) }
+    : null;
+};
 const cleanUpCloudAccount = async (
   clerk: ClerkInstance,
   accountId: string | null,
@@ -127,7 +138,7 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
     await restoreCloudComposerDrafts(accountId);
   },
   activate: ({ source, accountId, isAccountTransition, isSameAccountReconnect }) => {
-    activateCloudRelayAccount(accountId, clerkTokenReader(source));
+    activateCloudRelayAccount(accountId, clerkTokenReader(source), signInReader(source));
     // Issued after cleanup so the sheet never lists the previous account's environments,
     // and skipped when re-authenticating the same account after passive session expiry.
     if (isAccountTransition && !isSameAccountReconnect) requestConnectOnboarding(accountId);
