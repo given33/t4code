@@ -178,7 +178,7 @@ export function CustomRelayUrlSetting() {
       targetUrl,
       desktopProbeRelay ? { desktopProbe: desktopProbeRelay } : {},
     );
-    if (result.ok && result.authMode) {
+    if (result.ok && result.authMode === "relay-google") {
       writeCachedWebRelayAuthMode(targetUrl, result.authMode);
     }
     if (probeSerialRef.current !== serial) return;
@@ -195,7 +195,7 @@ export function CustomRelayUrlSetting() {
       initialProbeUrl,
       desktopProbeRelay ? { desktopProbe: desktopProbeRelay } : {},
     ).then((result) => {
-      if (result.ok && result.authMode) {
+      if (result.ok && result.authMode === "relay-google") {
         writeCachedWebRelayAuthMode(initialProbeUrl, result.authMode);
       }
       if (probeSerialRef.current !== serial) return;
@@ -234,7 +234,6 @@ export function CustomRelayUrlSetting() {
           resolvedClerkKey = null;
           resolvedCliClientId = null;
         } else if (probe.ok && probe.authMode === "clerk") {
-          writeCachedWebRelayAuthMode(next.relayUrl, "clerk");
           setProbeState({
             status: "done",
             targetHost: relayHostLabel(next.relayUrl),

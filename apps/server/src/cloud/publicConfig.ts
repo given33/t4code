@@ -129,14 +129,22 @@ export interface CloudCliOAuthConfig {
 
 const decodeT4RelayAuthDiscovery = Schema.decodeUnknownOption(T4RelayAuthDiscovery);
 
+function discoveryError(reason: string) {
+  return new Config.ConfigError(
+    new ConfigProvider.SourceError({
+      message: `Relay authentication discovery failed (${reason}). Check T3CODE_RELAY_URL and ${T4_RELAY_AUTH_DISCOVERY_PATH}.`,
+    }),
+  );
+}
+
 /**
  * Resolves CLI OAuth endpoints for the active relay. For self-hosted T4 relays
  * exposing `/.well-known/t4-relay-auth`, points loopback + device auth directly
- * at the relay without requiring Clerk keys; otherwise uses the Clerk config.
+ * at the relay. Only an explicit 404 allows fallback to configured legacy Clerk credentials.
  */
 export const resolveCloudCliOAuthConfig = Effect.fn("cloud.publicConfig.resolveCliOAuth")(
   function* () {
-    const relayUrlOption = yield* Effect.option(relayUrlConfig);
+    const relayUrlOption = yield* Config.option(relayUrlConfig);
     if (Option.isSome(relayUrlOption) && !isOfficialRelayOrigin(relayUrlOption.value)) {
       const origin = normalizeRelayOrigin(relayUrlOption.value);
       if (origin) {
@@ -147,29 +155,44 @@ export const resolveCloudCliOAuthConfig = Effect.fn("cloud.publicConfig.resolveC
           HttpClientRequest.setHeader("accept", "application/json"),
           httpClient.execute,
           Effect.timeout(Duration.seconds(6)),
-          Effect.option,
+          Effect.mapError(() => discoveryError("unreachable or timed out")),
         );
-        if (Option.isSome(discoveryResponse) && discoveryResponse.value.status === 200) {
-          const raw = yield* discoveryResponse.value.json.pipe(Effect.option);
-          const decoded = Option.isSome(raw)
-            ? decodeT4RelayAuthDiscovery(raw.value)
-            : Option.none();
-          if (Option.isSome(decoded) && normalizeRelayOrigin(decoded.value.issuer) === origin) {
-            const relayConfig: CloudCliOAuthConfig = {
-              tokenEndpoint: decoded.value.token_endpoint,
-              deviceAuthorizationEndpoint:
-                decoded.value.device_authorization_endpoint ??
-                `${origin}${T4_RELAY_AUTH_DEVICE_PATH}`,
-              authorizationEndpoint: decoded.value.authorization_endpoint,
-              issuer: origin,
-              clientId: "t4-cli",
-              loopbackPort: CLOUD_CLI_OAUTH_LOOPBACK_PORT,
-              redirectUri: connectLoopbackRedirectUri(CLOUD_CLI_OAUTH_LOOPBACK_PORT),
-              scopes: CLOUD_CLI_OAUTH_SCOPES,
-            };
-            return relayConfig;
-          }
+        if (discoveryResponse.status === 404) {
+          const legacyConfig =
+            origin === buildTimeRelayUrl
+              ? cloudCliOAuthConfig
+              : makeCloudCliOAuthConfig({
+                  clerkPublishableKeyFallback: "",
+                  clerkCliOAuthClientIdFallback: "",
+                });
+          const legacy: CloudCliOAuthConfig = yield* legacyConfig.pipe(
+            Effect.mapError(() => discoveryError("HTTP 404, no legacy Clerk configuration")),
+          );
+          return legacy;
         }
+        if (discoveryResponse.status !== 200) {
+          return yield* Effect.fail(discoveryError(`HTTP ${discoveryResponse.status}`));
+        }
+        const raw = yield* discoveryResponse.json.pipe(
+          Effect.timeout(Duration.seconds(6)),
+          Effect.mapError(() => discoveryError("expected JSON")),
+        );
+        const decoded = decodeT4RelayAuthDiscovery(raw);
+        if (Option.isNone(decoded)) return yield* Effect.fail(discoveryError("invalid response"));
+        if (normalizeRelayOrigin(decoded.value.issuer) !== origin)
+          return yield* Effect.fail(discoveryError("issuer mismatch"));
+        const relayConfig: CloudCliOAuthConfig = {
+          tokenEndpoint: decoded.value.token_endpoint,
+          deviceAuthorizationEndpoint:
+            decoded.value.device_authorization_endpoint ?? `${origin}${T4_RELAY_AUTH_DEVICE_PATH}`,
+          authorizationEndpoint: decoded.value.authorization_endpoint,
+          issuer: origin,
+          clientId: "t4-cli",
+          loopbackPort: CLOUD_CLI_OAUTH_LOOPBACK_PORT,
+          redirectUri: connectLoopbackRedirectUri(CLOUD_CLI_OAUTH_LOOPBACK_PORT),
+          scopes: CLOUD_CLI_OAUTH_SCOPES,
+        };
+        return relayConfig;
       }
     }
     const clerkConfig: CloudCliOAuthConfig = yield* cloudCliOAuthConfig;

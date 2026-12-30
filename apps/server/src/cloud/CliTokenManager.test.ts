@@ -331,3 +331,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
     );
   },
 );
+
+it.effect(
+  "never sends the previous Relay's stored token after switching accounts to another issuer",
+  () =>
+    Effect.gen(function* () {
+      const manager = yield* CliTokenManager.CloudCliTokenManager;
+      for (const expiresAtEpochMs of [Number.MAX_SAFE_INTEGER, 0]) {
+        yield* manager.store({
+          accessToken: "test-access",
+          refreshToken: "test-refresh",
+          issuer: "https://previous.example.test",
+          clientId: "t4-cli",
+          expiresAtEpochMs,
+        });
+        assert.isTrue(Option.isNone(yield* manager.getExisting));
+      }
+    }).pipe(
+      provideRefreshManager(
+        HttpClient.make(() => Effect.die("unexpected request for another issuer")),
+      ),
+    ),
+);

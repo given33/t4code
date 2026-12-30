@@ -3,6 +3,7 @@ import * as NodeHttp from "node:http";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
@@ -27,11 +28,13 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { buildConnectAuthorizeRequestUrl } from "@t3tools/shared/connectAuth";
+import { isOfficialRelayOrigin } from "@t3tools/shared/t4RelayAuth";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ExternalLauncher from "../process/externalLauncher.ts";
 import {
   hostedAppUrlConfig,
+  relayUrlConfig,
   resolveCloudCliOAuthConfig,
   type CloudCliOAuthConfig,
 } from "./publicConfig.ts";
@@ -600,32 +603,20 @@ export const make = Effect.gen(function* () {
   const getExistingNoLock = Effect.fn("cloud.cli_token.get_existing_no_lock")(function* () {
     const token = yield* read();
     if (Option.isNone(token)) return token;
-    const metadataOption = yield* Effect.option(resolveCloudCliOAuthConfig());
-    if (Option.isSome(metadataOption)) {
-      const metadata = metadataOption.value;
-      // Never send a stored refresh token to a different relay issuer or client after switching relays.
-      if (metadata.issuer && token.value.issuer !== metadata.issuer) {
-        return Option.none<PersistedToken>();
-      }
-      if (!metadata.issuer && token.value.issuer) {
-        return Option.none<PersistedToken>();
-      }
-      const now = yield* Clock.currentTimeMillis;
-      if (token.value.expiresAtEpochMs - CLOUD_CLI_OAUTH_REFRESH_EARLY_MS > now) {
-        return token;
-      }
-      return Option.some(
-        // The endpoint can rotate the refresh token before shutdown interrupts us.
-        // Keep the lock through persistence; the exchange still times out internally.
-        yield* refresh(token.value, metadata).pipe(Effect.flatMap(persist), Effect.uninterruptible),
-      );
-    }
-    const now = yield* Clock.currentTimeMillis;
-    if (token.value.expiresAtEpochMs - CLOUD_CLI_OAUTH_REFRESH_EARLY_MS > now) {
-      return token;
-    }
+    const relay = Option.getOrUndefined(yield* Config.option(relayUrlConfig));
+    const { issuer, clientId, expiresAtEpochMs } = token.value;
+    if (issuer && issuer !== relay) return Option.none<PersistedToken>();
+    const fresh =
+      expiresAtEpochMs - CLOUD_CLI_OAUTH_REFRESH_EARLY_MS > (yield* Clock.currentTimeMillis);
+    // A fresh, issuer-bound token can release a tunnel during shutdown without a discovery round trip.
+    if (fresh && (issuer || !relay || isOfficialRelayOrigin(relay))) return token;
     const metadata = yield* resolveCloudCliOAuthConfig();
+    if (metadata.issuer !== issuer || (clientId && clientId !== metadata.clientId))
+      return Option.none<PersistedToken>();
+    if (fresh) return token;
     return Option.some(
+      // The endpoint can rotate the refresh token before shutdown interrupts us.
+      // Keep the lock through persistence; the exchange still times out internally.
       yield* refresh(token.value, metadata).pipe(Effect.flatMap(persist), Effect.uninterruptible),
     );
   });
