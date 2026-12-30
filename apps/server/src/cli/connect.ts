@@ -849,12 +849,12 @@ const connectStatusCommand = Command.make("status", {
 const connectPublishCommand = Command.make("publish", {
   ...projectLocationFlags,
   disable: Flag.Boolean("disable").pipe(
-    Flag.withDescription("Stop publishing agent activity to your mobile clients."),
+    Flag.withDescription("Stop publishing agent activity."),
     Flag.withDefault(false),
   ),
 }).pipe(
   Command.withDescription(
-    "Toggle publishing agent activity (push notifications and Live Activities) to your mobile clients.",
+    "Toggle publishing agent activity. Notifications and Live Activities require push support on the relay.",
   ),
   Command.withHandler((flags) =>
     runCloudCommand(

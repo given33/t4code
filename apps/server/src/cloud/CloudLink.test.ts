@@ -215,6 +215,12 @@ const withService = <A, E>(
           HttpClient.HttpClient,
           HttpClient.make((request) =>
             Effect.sync(() => {
+              if (request.url === "https://relay.test/health") {
+                return HttpClientResponse.fromWeb(
+                  request,
+                  Response.json({ ok: true, service: "relay" }),
+                );
+              }
               const bodyText =
                 request.body._tag === "Uint8Array"
                   ? new TextDecoder().decode(request.body.body)
@@ -476,3 +482,30 @@ it.effect("keeps a new link retryable when the tunnel config cannot be saved", (
     }),
   ),
 );
+
+it.effect("omits unsupported offline webhooks on read and after saving other preferences", () => {
+  let probes = 0;
+  return withService(
+    {
+      onHttpRequest: (url) => {
+        assert.equal(url, "https://relay.test/health");
+        probes++;
+        return Effect.succeed(
+          Response.json({
+            ok: true,
+            service: "relay",
+            capabilities: { offlineWebhooks: false, remotePush: false },
+          }),
+        );
+      },
+    },
+    ({ link }) =>
+      Effect.gen(function* () {
+        assert.isUndefined((yield* link.linkState()).holdWebhooksWhileOffline);
+        const updated = yield* link.updatePreferences({ publishAgentActivity: true });
+        assert.isTrue(updated.publishAgentActivity);
+        assert.isUndefined(updated.holdWebhooksWhileOffline);
+        assert.equal(probes, 1);
+      }),
+  );
+});

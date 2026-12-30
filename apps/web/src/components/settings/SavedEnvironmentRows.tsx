@@ -788,7 +788,7 @@ function ConfiguredCloudLinkRow({
         type: "success",
         title: enabled ? gt`Agent activity enabled` : gt`Agent activity disabled`,
         description: enabled
-          ? gt`This environment publishes agent activity to your mobile clients.`
+          ? gt`This environment shares agent activity with your account.`
           : gt`This environment will stop publishing agent activity.`,
       });
     }
@@ -894,8 +894,8 @@ function ConfiguredCloudLinkRow({
           title={setting("publish-agent-activity").title}
           description={
             signedOut
-              ? gt`Sign in to send activity to mobile notifications and Live Activities.`
-              : gt`Send activity to mobile notifications and Live Activities without T4 Connect.`
+              ? gt`Sign in to share agent activity with your account.`
+              : gt`Share agent activity. Mobile notifications and Live Activities require push support on your Relay.`
           }
           managed={connectDenial}
           control={
@@ -903,7 +903,7 @@ function ConfiguredCloudLinkRow({
               signInButton
             ) : (
               <CloudLinkSwitch
-                ariaLabel={gt`Publish agent activity to mobile clients`}
+                ariaLabel={setting("publish-agent-activity").title}
                 checked={publishAgentActivity}
                 disabled={switchDisabled || publishNeedsConfigure}
                 disabledReason={disabledReason ?? (publishNeedsConfigure ? configureReason : null)}
@@ -913,7 +913,9 @@ function ConfiguredCloudLinkRow({
           }
         />
       )}
-      {managedTunnelActive && !signedOut ? (
+      {managedTunnelActive &&
+      !signedOut &&
+      cloudLinkState.data?.holdWebhooksWhileOffline !== undefined ? (
         <SettingsRow
           title={setting("hold-webhooks-while-offline").title}
           description={gt`Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: T4 Connect only forwards requests and stores nothing.`}

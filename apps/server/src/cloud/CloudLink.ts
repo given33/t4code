@@ -104,6 +104,7 @@ import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { relayUrlConfig } from "./publicConfig.ts";
+import { makeRelayCapabilities } from "./t4/relayCapabilities.ts";
 import {
   filterRelayResponse,
   relayRequestError,
@@ -566,6 +567,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const cliTokenManager = yield* CliTokenManager.CloudCliTokenManager;
   const httpClient = yield* HttpClient.HttpClient;
+  const relayCapabilities = yield* makeRelayCapabilities(httpClient);
   const httpServer = yield* HttpServer.HttpServer;
   const requestAwarenessCatchUp = options?.requestAwarenessCatchUp ?? (() => Effect.void);
   const forgetAwarenessLink = options?.forgetAwarenessLink ?? Effect.void;
@@ -1514,18 +1516,27 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
       configured: Option.isSome(endpointRuntimeConfig),
       connectorPid: connector?.pid ?? null,
     });
+    const linkedUrl = Option.isSome(relayUrl) ? bytesToString(relayUrl.value) : null;
+    const capabilities =
+      Option.isSome(cloudUserId) && Option.isNone(revoked)
+        ? yield* relayCapabilities(linkedUrl)
+        : undefined;
     return {
       linked: Option.isSome(cloudUserId),
       linkRevoked: Option.isSome(cloudUserId) && Option.isSome(revoked),
       cloudUserId: Option.isSome(cloudUserId) ? bytesToString(cloudUserId.value) : null,
-      relayUrl: Option.isSome(relayUrl) ? bytesToString(relayUrl.value) : null,
+      relayUrl: linkedUrl,
       relayIssuer: Option.isSome(relayIssuer) ? bytesToString(relayIssuer.value) : null,
       managedTunnelActive: Option.isSome(endpointRuntimeConfig),
       publishAgentActivity: Option.isSome(publishAgentActivity)
         ? bytesToString(publishAgentActivity.value) === "true"
         : false,
-      holdWebhooksWhileOffline:
-        Option.isSome(holdWebhooks) && bytesToString(holdWebhooks.value) === "true",
+      ...(capabilities?.offlineWebhooks === false
+        ? {}
+        : {
+            holdWebhooksWhileOffline:
+              Option.isSome(holdWebhooks) && bytesToString(holdWebhooks.value) === "true",
+          }),
       ...(Option.isSome(latestReachability) ? { reachability: latestReachability.value } : {}),
       ...(connector?.hostname ? { tunnelHostname: connector.hostname } : {}),
     } satisfies EnvironmentCloudLinkStateResult;

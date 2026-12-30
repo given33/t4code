@@ -17,7 +17,8 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { readRelayPushSupport } from "@t3tools/client-runtime/t4/auth";
 import { Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -54,7 +55,11 @@ import {
   updateLinkedEnvironmentLiveActivityPreference,
 } from "../cloud/linkEnvironment";
 import { refreshManagedRelayEnvironments } from "../cloud/managedRelayState";
-import { hasCloudPublicConfig, resolveRelayClerkTokenOptions } from "../cloud/publicConfig";
+import {
+  hasCloudPublicConfig,
+  resolveCloudPublicConfig,
+  resolveRelayClerkTokenOptions,
+} from "../cloud/publicConfig";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -211,10 +216,28 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
-  const agentAwarenessPushAvailable = supportsAgentAwarenessPush();
+  const relayUrl = resolveCloudPublicConfig().relay.url;
+  const [unsupportedRelay, setUnsupportedRelay] = useState<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read this Relay's advertised push support while the settings screen is open
+  useEffect(() => {
+    if (!relayUrl) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    void readRelayPushSupport(relayUrl, controller.signal).then((supported) => {
+      clearTimeout(timeout);
+      if (!controller.signal.aborted) setUnsupportedRelay(supported === false ? relayUrl : null);
+    });
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [relayUrl]);
+  const pushUnavailable = relayUrl !== null && relayUrl === unsupportedRelay;
+  const agentAwarenessPushAvailable = !pushUnavailable && supportsAgentAwarenessPush();
   const agentAwarenessPlatform = resolveAgentAwarenessPlatformPresentation(Platform.OS, m);
-  const agentAwarenessSubtitle =
-    Platform.OS === "android" && !agentAwarenessPushAvailable
+  const agentAwarenessSubtitle = pushUnavailable
+    ? gt`This Relay does not support remote notifications.`
+    : Platform.OS === "android" && !agentAwarenessPushAvailable
       ? gt`Install a newer app build to enable notifications`
       : agentAwarenessPlatform.subtitle;
   const insets = useSafeAreaInsets();

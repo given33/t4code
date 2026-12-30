@@ -53,6 +53,7 @@ import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as DpopProofs from "./auth/DpopProofs.ts";
 import * as IdentityProvider from "./auth/IdentityProvider.ts";
 import * as RelayTokens from "./auth/RelayTokens.ts";
+import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as RelayConfiguration from "./Config.ts";
 import * as RelayDb from "./db.ts";
 import * as CloudflareApiPause from "./environments/CloudflareApiPause.ts";
@@ -318,7 +319,13 @@ const StandaloneConfig = Config.all({
 const program = Effect.scoped(
   Effect.gen(function* () {
     const env = yield* StandaloneConfig;
-    const relayPublicOrigin = env.relayPublicOrigin.replace(/\/+$/u, "");
+    const relayPublicOrigin = normalizeSecureRelayUrl(env.relayPublicOrigin);
+    if (!relayPublicOrigin) {
+      return yield* new StandaloneRelayBootError({
+        message:
+          "RELAY_PUBLIC_ORIGIN must be an HTTPS origin without credentials, a path, a query or a fragment (for example https://relay.example.com).",
+      });
+    }
     const migrationsDir =
       env.migrationsDir.trim() ||
       NodePath.resolve(
@@ -424,6 +431,7 @@ const program = Effect.scoped(
     };
 
     const relaySettings: RelayConfiguration.RelayConfiguration["Service"] = {
+      capabilities: { offlineWebhooks: false, remotePush: false },
       relayIssuer: relayPublicOrigin,
       apns: null,
       apnsDeliveryJobSigningSecret: Redacted.make(keys.apnsDeliveryJobSigningSecret),
@@ -775,7 +783,7 @@ const program = Effect.scoped(
 
     const runtimeContext = yield* Layer.build(layerServer);
     yield* Effect.logInfo(
-      `Standalone relay listening on http://${env.host}:${env.port} (public: ${relayPublicOrigin}, auth: ${t4GoogleAuthEnabled ? (clerkEnabled ? "t4-google+clerk" : "t4-google") : "clerk"}, maxTunnels: ${relaySettings.maxManagedTunnels}, allowlist: ${allowedUserIds.length > 0 ? `${allowedUserIds.length} user(s)` : "open"}, docs: ${env.exposeDocs ? "enabled" : "hidden"}, tunnelDomain: ${relaySettings.managedEndpointBaseDomain ?? "disabled"})`,
+      `Standalone relay listening on http://${env.host}:${env.port} (public: ${relayPublicOrigin}, auth: ${t4GoogleAuthEnabled ? (clerkEnabled ? "t4-google+clerk" : "t4-google") : "clerk"}, maxTunnels: ${relaySettings.maxManagedTunnels}, googleSignup: ${!t4GoogleAuthEnabled ? "off" : t4AuthConfigValue.allowPublicSignup ? "public" : `allowlist(${t4AuthConfigValue.allowedEmails.size})`}, userIdAllowlist: ${allowedUserIds.length > 0 ? `${allowedUserIds.length} user(s)` : "open"}, docs: ${env.exposeDocs ? "enabled" : "hidden"}, tunnelDomain: ${relaySettings.managedEndpointBaseDomain ?? "disabled"})`,
     );
     yield* Effect.forkScoped(
       maintenanceSweep.pipe(

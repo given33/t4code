@@ -100,6 +100,8 @@ describe("consumeCloudReplayGuards", () => {
 describe("releaseManagedTunnelOnShutdown", () => {
   const cliToken: CliTokenManager.PersistedToken = {
     accessToken: "cli-access-token",
+    issuer: "https://relay.example.test",
+    clientId: "t4-cli",
     refreshToken: "cli-refresh-token",
     expiresAtEpochMs: Number.MAX_SAFE_INTEGER,
   };

@@ -237,7 +237,7 @@ function ConfiguredConnectOnboardingDialog() {
       title: gt`T4 Connect enabled`,
       description: exposeEnvironment
         ? gt`This environment is available to your other devices through T4 Connect.`
-        : gt`This environment publishes agent activity to your mobile clients.`,
+        : gt`This environment shares agent activity with your account.`,
     });
     setStep("devices");
   };
@@ -386,7 +386,7 @@ function PublishStep({
         />
         <OnboardingToggleRow
           title={gt`Publish agent activity`}
-          description={gt`Send activity from this environment to your mobile clients for push notifications and Live Activities.`}
+          description={gt`Share agent activity. Mobile notifications and Live Activities require push support on your Relay.`}
           checked={publishAgentActivity}
           disabled={disabled}
           onCheckedChange={onPublishAgentActivityChange}

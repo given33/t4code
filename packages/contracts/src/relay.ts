@@ -1079,8 +1079,15 @@ export const RelayPublishResponse = Schema.Struct({
 });
 export type RelayPublishResponse = typeof RelayPublishResponse.Type;
 
+export const RelayCapabilities = Schema.Struct({
+  offlineWebhooks: Schema.Boolean,
+  remotePush: Schema.Boolean,
+});
+export type RelayCapabilities = typeof RelayCapabilities.Type;
+
 export const RelayHealthResponse = Schema.Struct({
   ok: Schema.Boolean,
+  capabilities: Schema.optionalKey(RelayCapabilities),
   service: Schema.Literal("relay"),
 });
 export type RelayHealthResponse = typeof RelayHealthResponse.Type;

@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/global-timers -- Promise-based fetch timeout at browser/mobile boundary.
+import { RelayHealthResponse } from "@t3tools/contracts/relay";
 import {
   isOfficialRelayOrigin,
   normalizeRelayOrigin,
@@ -8,7 +9,25 @@ import {
 } from "@t3tools/shared/t4RelayAuth";
 import * as Schema from "effect/Schema";
 
+const isRelayHealth = Schema.is(RelayHealthResponse);
 const decodeDiscovery = Schema.decodeUnknownOption(T4RelayAuthDiscovery);
+
+export async function readRelayPushSupport(
+  relayUrl: string,
+  signal: AbortSignal,
+  fetchImpl: typeof fetch = globalThis.fetch,
+) {
+  const origin = normalizeRelayOrigin(relayUrl);
+  if (!origin || isOfficialRelayOrigin(origin)) return undefined;
+  try {
+    const response = await fetchImpl(origin + "/health", { signal, credentials: "omit" });
+    if (!response.ok) return undefined;
+    const data: unknown = await response.json();
+    return isRelayHealth(data) && data.ok ? data.capabilities?.remotePush : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export type RelayAuthProbeResult =
   | {

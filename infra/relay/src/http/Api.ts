@@ -555,7 +555,8 @@ export const layerHealthApi = HttpApiBuilder.group(
       Effect.fn("relay.api.health")(
         function* () {
           yield* db.execute(drizzleSql`SELECT 1`);
-          return { ok: true, service: "relay" as const };
+          const { capabilities } = yield* RelayConfiguration.RelayConfiguration;
+          return { ok: true, service: "relay" as const, ...(capabilities ? { capabilities } : {}) };
         },
         Effect.catch(() => relayInternalErrorResponse("database_unavailable")),
       ),
@@ -1790,6 +1791,15 @@ export const layerServerApi = HttpApiBuilder.group(
         Effect.fn("relay.api.server.updateLinkPreferences")(function* ({ params, payload }) {
           yield* requireOwnEnvironment(params.environmentId);
           const principal = yield* RelayEnvironmentPrincipal;
+          if (
+            payload.holdWebhooksWhileOffline &&
+            (yield* RelayConfiguration.RelayConfiguration).capabilities?.offlineWebhooks === false
+          ) {
+            return HttpServerResponse.jsonUnsafe(
+              { error: "offline_webhooks_not_supported" },
+              { status: 400 },
+            );
+          }
           yield* heldHooks.setHoldWhileOffline({
             environmentId: params.environmentId,
             environmentPublicKey: principal.environmentPublicKey,

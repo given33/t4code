@@ -114,7 +114,7 @@ export function AccessSettingsSection() {
     approval: gt`Devices that sign in to your T4 Connect account wait until someone already connected approves them.`,
     tunnel: gt`Makes environments available to your other devices through T4 Connect.`,
     preview: gt`Lets other devices open an environment's local servers. Off: browser tabs stream from it instead.`,
-    activity: gt`Sends activity to mobile notifications and Live Activities. Works without T4 Connect.`,
+    activity: gt`Share agent activity. Mobile notifications and Live Activities require push support on your Relay.`,
     webhooks: gt`Keeps webhook requests for up to 24 hours while an environment is offline, then delivers them.`,
   };
   return (
