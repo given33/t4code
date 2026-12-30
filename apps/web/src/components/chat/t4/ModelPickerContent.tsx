@@ -177,7 +177,12 @@ function adjacentModelPickerProvider(input: {
 const EMPTY_MODEL_JUMP_LABELS = new Map<string, string>();
 const MODEL_LIST_ESTIMATED_ITEM_SIZE = 32;
 const MODEL_LIST_ROW_STRIDE = 34;
-const MODEL_LIST_VERTICAL_PADDING = 12;
+const MODEL_LIST_VERTICAL_PADDING_EACH = 6;
+const MODEL_LIST_VERTICAL_PADDING = MODEL_LIST_VERTICAL_PADDING_EACH * 2;
+const MODEL_LIST_CONTENT_STYLE = {
+  paddingTop: MODEL_LIST_VERTICAL_PADDING_EACH,
+  paddingBottom: MODEL_LIST_VERTICAL_PADDING_EACH,
+} as const;
 // 8 full 34px rows + 6px top padding = 278px; 314px frames the 9th row right inside the bottom blur-fade cue with zero dead gap.
 const MODEL_LIST_MAX_HEIGHT = 314;
 const MODEL_PICKER_LAST_TAB_STORAGE_KEY = "t4code:model-picker-last-tab:v1";
@@ -297,40 +302,64 @@ function ModelPickerProviderNotices({
 function ModelPickerList({
   listRef,
   itemKeys,
+  resetScrollKey,
   extraData,
   renderItem,
 }: {
   listRef: RefObject<LegendListRef | null>;
   itemKeys: ReadonlyArray<string>;
+  resetScrollKey: string;
   extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
 }) {
-  const listKeySignature = `${itemKeys.length}:${itemKeys[0] ?? ""}:${itemKeys.at(-1) ?? ""}`;
+  const gt = useGT();
+  const listKeySignature = itemKeys.join("\0");
+  const prevResetScrollKeyRef = useRef(resetScrollKey);
   const [measured, setMeasured] = useState<{
     readonly signature: string;
     readonly contentHeight: number;
+    readonly viewportHeight: number;
     readonly isAtEnd: boolean;
   } | null>(null);
+
+  // LegendList runs its data-change layout in a microtask during commit, so schedule scroll
+  // resets after that microtask when switching provider tabs or filtering via search.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- synchronizes LegendList scroll offset to top after its data-change microtask when the active tab or search query changes
+  useLayoutEffect(() => {
+    const prevKey = prevResetScrollKeyRef.current;
+    prevResetScrollKeyRef.current = resetScrollKey;
+    if (resetScrollKey === prevKey) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      void listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [listRef, resetScrollKey]);
 
   const updateScrollMetrics = () => {
     const metrics = listRef.current?.getState();
     if (!metrics) return;
-    const rawContentHeight = Math.ceil(metrics.contentLength);
-    if (rawContentHeight <= 0) return;
-    // LegendList's contentLength sums item + separator heights; add py-1.5 container padding.
-    const contentHeight = rawContentHeight + MODEL_LIST_VERTICAL_PADDING;
-    const viewportHeight = Math.min(MODEL_LIST_MAX_HEIGHT, contentHeight);
+    // LegendList extracts numeric paddingTop/paddingBottom from contentContainerStyle into contentLength.
+    const contentHeight = Math.ceil(metrics.contentLength);
+    if (contentHeight <= 0) return;
+    const targetHeight = Math.min(MODEL_LIST_MAX_HEIGHT, Math.max(44, contentHeight));
+    const viewportHeight =
+      metrics.scrollLength > 0 ? Math.min(targetHeight, metrics.scrollLength) : targetHeight;
     const isAtEnd =
-      contentHeight <= MODEL_LIST_MAX_HEIGHT + 2 ||
+      contentHeight <= viewportHeight + 2 ||
       metrics.isAtEnd ||
       metrics.scroll + viewportHeight >= contentHeight - 4;
     setMeasured((prev) =>
       prev &&
       prev.signature === listKeySignature &&
       prev.contentHeight === contentHeight &&
+      prev.viewportHeight === viewportHeight &&
       prev.isAtEnd === isAtEnd
         ? prev
-        : { signature: listKeySignature, contentHeight, isAtEnd },
+        : { signature: listKeySignature, contentHeight, viewportHeight, isAtEnd },
     );
   };
   const scrollRef = useLegendListRef(listRef, updateScrollMetrics);
@@ -343,7 +372,8 @@ function ModelPickerList({
   const contentHeight = activeMeasured?.contentHeight ?? estimatedContentHeight;
   const listHeight =
     itemKeys.length > 0 ? Math.min(MODEL_LIST_MAX_HEIGHT, Math.max(44, contentHeight)) : 0;
-  const isOverflowing = contentHeight > MODEL_LIST_MAX_HEIGHT + 2;
+  const effectiveViewportHeight = activeMeasured?.viewportHeight ?? listHeight;
+  const isOverflowing = contentHeight > effectiveViewportHeight + 2;
   const showBottomScrollFade = isOverflowing && !(activeMeasured?.isAtEnd ?? false);
 
   return (
@@ -352,20 +382,22 @@ function ModelPickerList({
       style={itemKeys.length > 0 ? { height: listHeight } : undefined}
       className={cn(
         "model-picker-list-fade relative min-h-0 overflow-hidden",
-        itemKeys.length > 0 ? "shrink-0" : "h-0",
+        itemKeys.length > 0 ? "flex-initial" : "h-0",
       )}
     >
-      <ComboboxListVirtualized>
+      <ComboboxListVirtualized flush aria-label={gt`Models`}>
         <LegendList<string>
           ref={scrollRef}
           data={itemKeys}
+          initialScrollOffset={0}
           extraData={extraData}
           keyExtractor={(modelKey) => modelKey}
           renderItem={renderItem}
           estimatedItemSize={MODEL_LIST_ESTIMATED_ITEM_SIZE}
           drawDistance={480}
           recycleItems
-          contentContainerClassName="px-2 py-1.5"
+          contentContainerClassName="px-2.5"
+          contentContainerStyle={MODEL_LIST_CONTENT_STYLE}
           ItemSeparatorComponent={ModelListSeparator}
           onLayout={updateScrollMetrics}
           onScroll={updateScrollMetrics}
@@ -944,7 +976,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(
       <div
         ref={pickerContentRef}
         className={cn(
-          "relative flex flex-col overflow-hidden bg-popover",
+          "relative flex min-h-0 flex-col overflow-hidden bg-popover",
           props.docked ? "w-full" : "w-84 max-w-full",
         )}
         data-model-picker-content="true"
@@ -1142,6 +1174,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(
             <ModelPickerList
               listRef={modelListRef}
               itemKeys={filteredItemKeys}
+              resetScrollKey={`${selectedInstanceId}:${searchQuery.trim()}`}
               extraData={modelListExtraData}
               renderItem={({ item: modelKey, index }) => {
                 const subProviderSection = subProviderSectionByKey.get(modelKey);

@@ -453,14 +453,145 @@ it("fits short model lists tightly and caps long lists at 314px with a bottom sc
   };
 
   {
-    await using screen = await renderWithCount(5);
+    await using screen = await renderWithCount(4);
     await screen.getByRole("button", { name: "Model 1" }).click();
-    await expect.element(page.getByRole("option", { name: /Model 5/ })).toBeVisible();
+    await expect.element(page.getByRole("option", { name: /Model 4/ })).toBeVisible();
 
     const list = document.querySelector<HTMLElement>(".model-picker-list-fade");
+    const scroller = list?.querySelector<HTMLElement>(".model-picker-scrollbar-none");
     expect(list).not.toBeNull();
-    expect(list!.offsetHeight).toBeLessThan(240);
-    expect(list!.dataset.scrollBottom).toBeUndefined();
+    expect(scroller).not.toBeNull();
+    await vi.waitFor(() => {
+      expect(list!.offsetHeight).toBeLessThan(240);
+      expect(list!.dataset.scrollBottom).toBeUndefined();
+      expect(scroller!.scrollHeight).toBeLessThanOrEqual(scroller!.clientHeight);
+      expect(scroller!.scrollTop).toBe(0);
+    });
+    const listRect = list!.getBoundingClientRect();
+    const firstRect = page
+      .getByRole("option", { name: /Model 1/ })
+      .element()
+      .getBoundingClientRect();
+    const lastRect = page
+      .getByRole("option", { name: /Model 4/ })
+      .element()
+      .getBoundingClientRect();
+    expect(Math.round(firstRect.top - listRect.top)).toBe(6);
+    expect(Math.round(listRect.bottom - lastRect.bottom)).toBe(6);
+
+    // Navigating through every row in a short list must never introduce scroll drift.
+    for (let step = 0; step < 3; step += 1) {
+      await userEvent.keyboard("{ArrowDown}");
+    }
+    expect(scroller!.scrollTop).toBe(0);
+    expect(
+      Math.round(
+        page
+          .getByRole("option", { name: /Model 1/ })
+          .element()
+          .getBoundingClientRect().top - list!.getBoundingClientRect().top,
+      ),
+    ).toBe(6);
+  }
+
+  {
+    const previousRootFontSize = document.documentElement.style.fontSize;
+    document.documentElement.style.fontSize = "18px";
+    try {
+      await using screen = await renderWithCount(4);
+      await screen.getByRole("button", { name: "Model 1" }).click();
+      await expect.element(page.getByRole("option", { name: /Model 4/ })).toBeVisible();
+
+      const list = document.querySelector<HTMLElement>(".model-picker-list-fade");
+      const scroller = list?.querySelector<HTMLElement>(".model-picker-scrollbar-none");
+      expect(list).not.toBeNull();
+      expect(scroller).not.toBeNull();
+      await vi.waitFor(() => {
+        expect(list!.dataset.scrollBottom).toBeUndefined();
+        expect(scroller!.scrollHeight).toBeLessThanOrEqual(scroller!.clientHeight);
+        expect(scroller!.scrollTop).toBe(0);
+      });
+    } finally {
+      document.documentElement.style.fontSize = previousRootFontSize;
+    }
+  }
+
+  {
+    const claudeId = ProviderInstanceId.make("claudeAgent");
+    const multiEntries = deriveProviderInstanceEntries([
+      {
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        enabled: true,
+        installed: true,
+        version: null,
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "2026-01-01T00:00:00.000Z",
+        models: [],
+        slashCommands: [],
+        skills: [],
+      },
+      {
+        instanceId: claudeId,
+        driver: ProviderDriverKind.make("claudeAgent"),
+        enabled: true,
+        installed: true,
+        version: null,
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "2026-01-01T00:00:00.000Z",
+        models: [],
+        slashCommands: [],
+        skills: [],
+      },
+    ]);
+    window.localStorage.clear();
+    await using screen = await render(
+      <ProviderModelPicker
+        environmentId={null}
+        activeInstanceId={instanceId}
+        model="codex-1"
+        lockedProvider={null}
+        instanceEntries={multiEntries}
+        modelOptionsByInstance={
+          new Map([
+            [
+              instanceId,
+              Array.from({ length: 12 }, (_, index) => ({
+                slug: `codex-${index + 1}`,
+                name: `Codex ${index + 1}`,
+              })),
+            ],
+            [
+              claudeId,
+              Array.from({ length: 4 }, (_, index) => ({
+                slug: `claude-${index + 1}`,
+                name: `Claude ${index + 1}`,
+              })),
+            ],
+          ])
+        }
+        onInstanceModelChange={() => {}}
+      />,
+    );
+    await screen.getByRole("button", { name: "Codex 1" }).click();
+    await expect.element(page.getByRole("option", { name: /Codex 9/ })).toBeVisible();
+
+    const list = document.querySelector<HTMLElement>(".model-picker-list-fade");
+    const scroller = list?.querySelector<HTMLElement>(".model-picker-scrollbar-none");
+    expect(list).not.toBeNull();
+    expect(scroller).not.toBeNull();
+    scroller!.scrollTop = 96;
+    scroller!.dispatchEvent(new Event("scroll"));
+
+    await page.getByRole("button", { name: /^Claude/ }).click();
+    await expect.element(page.getByRole("option", { name: /Claude 4/ })).toBeVisible();
+    await vi.waitFor(() => {
+      expect(list!.dataset.scrollBottom).toBeUndefined();
+      expect(scroller!.scrollHeight).toBeLessThanOrEqual(scroller!.clientHeight);
+      expect(scroller!.scrollTop).toBe(0);
+    });
   }
 
   {
@@ -469,10 +600,13 @@ it("fits short model lists tightly and caps long lists at 314px with a bottom sc
     await expect.element(page.getByRole("option", { name: /Model 9/ })).toBeVisible();
 
     const list = document.querySelector<HTMLElement>(".model-picker-list-fade");
+    const scroller = list?.querySelector<HTMLElement>(".model-picker-scrollbar-none");
     expect(list).not.toBeNull();
+    expect(scroller).not.toBeNull();
     await vi.waitFor(() => {
       expect(list!.offsetHeight).toBe(314);
       expect(list!.dataset.scrollBottom).toBe("true");
+      expect(scroller!.scrollHeight).toBeGreaterThan(scroller!.clientHeight);
     });
   }
 });
