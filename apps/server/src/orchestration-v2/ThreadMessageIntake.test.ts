@@ -45,8 +45,10 @@ import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import * as UsageLimitCooldownStore from "./UsageLimitCooldownStore.ts";
 import {
   makeMessage,
+  makeRun,
   makeThread,
   messageUpdatedEvent,
+  runEvent,
   threadCreatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
