@@ -531,7 +531,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     modelOptions: mentionModelOptions,
     modelProviders: props.serverConfig?.providers,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
-    onForkLatest: props.onForkLatest,
+    onForkLatest:
+      props.onForkLatest &&
+      (async (consume) => props.onForkLatest?.(() => !nativePasteSubmit.isPending() && consume())),
     offersSideChat: props.offersSideChat === true,
     ...useComposerMentionPreferences(props.serverConfig),
     ...(canAddSecret ? { onAddSecret: openAddSecret } : {}),
