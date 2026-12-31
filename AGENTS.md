@@ -1,23 +1,6 @@
 # T4 Code (Fork of T3 Code)
 
-> **T4 Code Locked Customizations:**
-> When porting upstream changes, refactoring shared UI/server modules, or cutting a release, run `vp run check:t4-locks` (or search [T4_CUSTOMIZATIONS.md](T4_CUSTOMIZATIONS.md) for the touched path) and read only the matching `<!-- t4-lock: ... -->` section(s) rather than loading the whole file upfront.
->
-> - Preserve all `Locked` T4 features (e.g., redesigned Web/Mobile model selector, Task Board `/board`, Project Todos `/todos`, synced drafts, mobile tab dock & Nowdex widgets, usage limits, T4 branding, zero-telemetry, and self-hosted relay); run `vp run check:t4-locks` and `vp run check:t4-branding` when porting upstream PRs.
-> - **Fork hygiene & upstream tracking:**
->   - Keep new T4 features and cohesive blocks (`>= ~20` lines) in isolated `t4/` modules or `apps/web/src/t4-overrides.css` with minimal 1–3 line hook points into upstream files; put T4-specific regression tests in standalone `*.t4.test.ts(x)` or `t4/*.test.ts(x)` files instead of appending into upstream test suites, and avoid adding broad directory locks covering untouched upstream files.
->   - Track upstream sync state in [.t4-upstream-sync.json](.t4-upstream-sync.json) and follow [.agents/skills/t4-upstream-sync/SKILL.md](.agents/skills/t4-upstream-sync/SKILL.md) (or `vp run check:t4-upstream-audit` / `vp run t4:sync-prep`). Default to porting non-redline upstream fixes (skipping telemetry/analytics, marketing/website, branding-only, or lock-conflicting regressions) so unlocked modules do not drift. When upstream deletes or heavily prunes upstream test files, default to `upstream` (`theirs`) instead of `ours` so zombie tests never re-accumulate, and run `vp run check:t4-upstream-audit --footprint` before and after syncs to track unlocked drift and test bloat. Do not hand-merge `*/i18n/translations/*.json`; regenerate them with `vp run sync:t4-i18n`.
-> - If an upstream change looks genuinely better than a locked T4 customization, stop and ask the user with a side-by-side comparison before replacing it.
-> - **Product universality & privacy boundary:** T4 Code ships to external users as a general-purpose product—never hardcode personal business logic, private store/SKU algorithms, personal account counts, internal company identifiers, or machine-specific script paths (e.g., `~/.t3/probes/*.mjs`) into product source, built-in templates, UI placeholders, tests, or i18n catalogs. Keep personal workflows strictly in user-local settings, Bot Charters, or local Skills.
-
-- **Release ownership & verification boundary:** Do not run `scripts/release-t4.ts`, `scripts/package-t4-ios.ts`, `gh release`, or trigger release workflows from feature/research threads—releases are handled exclusively by the user or dedicated release workflow. Rely on fast 0-token static checks (`check:t4-locks`, `check:t4-branding`, `i18n:check`), typecheck, and targeted unit tests (do not spawn external AI blind-review threads unless explicitly requested). When modifying server Effect Layer wiring (e.g., `apps/server/src/server.ts` or `T4Services.ts`), verify a real server startup against an isolated temporary state directory in addition to typechecking so runtime `Service not found` errors cannot slip through.
-
-> - **GPT delegation routing:** When delegating to GPT (`codex`) on request, default to `gpt-6.2-astra` for complex work (heavy conflict resolution, architecture, debugging/refactors) and `gpt-6.2-sol` for lighter/routine tasks.
-> - Record newly finalized T4 custom features or UI redesigns in [T4_CUSTOMIZATIONS.md](T4_CUSTOMIZATIONS.md) in the same commit.
-
----
-
-# T3 Code
+> **T4 Fork Rules:** Open [docs/t4/README.md](docs/t4/README.md) for directory/task routing (`vp run check:t4-precommit` before commit, `vp run t4:verify` before handoff, [REVIEW.md](REVIEW.md) for code review). Never touch `~/.t3/userdata`, trigger releases (`release-t4.ts`, `package-t4-ios.ts`, `gh release`), add external telemetry, or replace T4 Google OAuth/Relay.
 
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server connects web, desktop, and mobile clients to provider CLIs and SDKs.
 
@@ -72,7 +55,7 @@ Use your judgment on defaults. Get the developer’s approval before overriding 
 
 - Wait while `.t3/setup-running` names a live PID. Never race installs. Check `.t3/setup-failed` for errors. If no `.t3/setup-*` marker exists, run `vp i`. Put extra worktrees next to this one and remove them when done.
 - [Dev setup, ports and auth](docs/operations/00_development.md). Keep browser dev single-origin for remote users. Leave `VITE_HTTP_URL` and `VITE_WS_URL` unset.
-- To share, run `vp run dev --share` and give the user the full `pairingUrl:` unopened. Never consume their link or configure `tailscale serve` manually. Mint a replacement with `node apps/server/src/bin.ts pair`.
+- To share, run `vp run dev --share --home-dir .t3` from the repo root and give the user the full `pairingUrl:` unopened. Never consume their link or configure `tailscale serve` manually. Mint a replacement with `node apps/server/src/bin.ts pair --base-dir .t3` from the same root.
 
 ## Hit every surface
 

@@ -30,7 +30,7 @@ Skip this for trivial copy edits, mechanical renames, or one-line fixes.
 ### 2. Launch an Isolated Cross-Model Challenger
 
 - Pick a strong model from a **different provider family** than the author, choosing from the models reported by `orchestrator_capabilities`:
-  - Authored by Gemini or Claude → delegate to Codex (`gpt-6.2-astra`, `reasoningEffort: "high"` for core/concurrency changes or `"medium"` for standard).
+  - Authored by Gemini or Claude → delegate to Codex (`gpt-6.3-astra`, `reasoningEffort: "high"` for core/concurrency changes or `"medium"` for standard).
   - Authored by Codex → delegate to Claude (`claude-opus-5-5` with `effort: "medium"` unless the user specifies another effort) or Gemini.
 - Launch a fresh `delegate_task` (`mode: "async"`) with a brief covering:
   1. **Goal & invariants** (what must hold true, including any relevant `T4_CUSTOMIZATIONS.md` lock invariants).

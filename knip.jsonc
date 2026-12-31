@@ -41,8 +41,9 @@
         "macos-after-pack.ts",
         "mobile-behavior/fake-fx.ts",
         "mobile-behavior/run.ts",
-        // The T4 sync skill invokes the baseline checker directly.
+        // The T4 sync skill invokes the baseline checker directly; Claude hooks run standalone .mjs files.
         "t4-typecheck-diff.ts",
+        "t4-hooks/*.{mjs,d.mts}",
         "mobile-native-client.ts",
         // e2e loads its config and the scenarios by path, and starts the app script.
         "e2e.config.ts",
