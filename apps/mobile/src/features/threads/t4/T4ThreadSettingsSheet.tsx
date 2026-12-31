@@ -1,3 +1,4 @@
+import { withStoredModelOptions } from "@t3tools/client-runtime/model-option-memory";
 import {
   getPromptControlledTraits,
   getTraitSelectChange,
@@ -17,6 +18,7 @@ import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
+  normalizeSelectionOptions,
 } from "@t3tools/shared/model";
 import {
   modelFavoriteChanges,
@@ -78,7 +80,6 @@ import {
   buildModelOptions,
   groupByProvider,
   serverConfigForCwd,
-  withStoredThreadModelOptions,
   type ModelOption,
   type ProviderGroup,
 } from "../../../lib/modelOptions";
@@ -599,7 +600,15 @@ function ThreadSettingsSessionProvider(
     const restored = props.restoreSelection
       ? { ...option, selection: props.restoreSelection(option.selection) }
       : option;
-    props.onSelectModel(restored);
+    props.onSelectModel({
+      ...restored,
+      selection: normalizeSelectionOptions(
+        restored.selection,
+        restored.providerDriver,
+        restored.capabilities,
+        props.selectedModel,
+      ),
+    });
     const mode = compatibleRuntimeModeForChoices(
       props.runtimeMode,
       runtimeModeChoicesForSupportedModes(restored.supportedRuntimeModes),
@@ -2127,12 +2136,14 @@ export function ExistingThreadSettingsRouteScreen({
       prompt={prompt}
       onPromptChange={(text) => setComposerDraftText(draftKey, text)}
       reportedModelSelection={reportedModelSelection}
-      onSelectModel={(option) => {
-        const selection = withStoredThreadModelOptions(option, selectedThread.modelSelection);
+      onSelectModel={({ selection }) => {
         rememberModelOptions(selection);
         updateModelSelection(selection);
       }}
-      restoreSelection={withRememberedModelOptions}
+      // Rows built after a pick on another model carry no options for the thread's own model.
+      restoreSelection={(pick) =>
+        withStoredModelOptions(withRememberedModelOptions(pick), selectedThread.modelSelection)
+      }
       onUpdateOptionSelections={(options) => {
         const selection = { ...modelSelection, options };
         rememberModelOptions(selection);
