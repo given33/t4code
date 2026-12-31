@@ -1,3 +1,4 @@
+import { changesBaseRefLabel } from "@t3tools/client-runtime/state/vcs";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
 import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
@@ -933,8 +934,13 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   variant="outline"
                   size="sm"
                   className="w-full"
-                  onClick={() => {
-                    void openLink(publishResult.repository.url).catch(() => undefined);
+                  onClick={(event) => {
+                    void openLink(publishResult.repository.url, { event }).catch(() => undefined);
+                  }}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) {
+                      void openLink(publishResult.repository.url, { event }).catch(() => undefined);
+                    }
                   }}
                 >
                   <T>
@@ -1129,11 +1135,13 @@ function CheckoutGitActionsControl({
   );
   const changesTotals = resolvedChangesTotals ?? { insertions: 0, deletions: 0 };
   const changesBreakdown = resolvedChangesTotals?.breakdown ?? null;
-  const changesBaseLabel = resolvedChangesTotals
-    ? resolvedChangesTotals.baseRef === null
+  const baseRef = resolvedChangesTotals?.baseRef;
+  const formatComparison = (ref: string) => gt`vs ${{ ref }}`;
+  const changesBaseLabel = baseRef
+    ? formatComparison(changesBaseRefLabel(baseRef, gitStatus))
+    : resolvedChangesTotals
       ? gt`Uncommitted`
-      : gt`vs ${{ ref: resolvedChangesTotals.baseRef }}`
-    : null;
+      : null;
 
   const commitFilesStatusQuery = useEnvironmentQuery(
     isCommitDialogOpen && activeEnvironmentId !== null && gitCwd !== null
@@ -1879,7 +1887,9 @@ function CheckoutGitActionsControl({
                       className="pointer-events-auto min-w-0 truncate font-normal text-muted-foreground"
                     />
                   }
-                  label={<bdi dir="ltr">{changesBaseLabel}</bdi>}
+                  label={
+                    <bdi dir="ltr">{baseRef ? formatComparison(baseRef) : changesBaseLabel}</bdi>
+                  }
                   className="max-w-96 break-words"
                 >
                   {changesBaseLabel}
