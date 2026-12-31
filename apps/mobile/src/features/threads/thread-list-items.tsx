@@ -48,6 +48,7 @@ import {
 } from "../../state/use-composer-drafts";
 import { useThreadActiveWaitsBadgeKey } from "../../state/activeWaits";
 import { ActiveWaitsRowPill } from "./ActiveWaitsRowPill";
+import { WorkingWaterIcon } from "./t4/WorkingWaterIcon";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
@@ -194,6 +195,8 @@ import {
 interface StatusLabel {
   // Null when the icon and timer carry the status on their own.
   readonly label: string | Msg | null;
+  readonly accessibleLabel?: string | Msg | undefined;
+  readonly animatedWorking?: boolean | undefined;
   readonly icon: AppSymbolName;
   readonly className: string;
   readonly iconTintClassName: string;
@@ -245,12 +248,15 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
   },
   preparing: {
     label: msg({ context: "thread status, its workspace is being set up" })`Setting up`,
+    animatedWorking: true,
     icon: "circle.dashed",
     className: "text-adaptive-sky-600-400",
     iconTintClassName: "accent-adaptive-sky-600-400",
   },
   working: {
-    label: msg({ context: "thread status" })`Working`,
+    label: null,
+    accessibleLabel: msg({ context: "thread status" })`Working`,
+    animatedWorking: true,
     icon: "circle.dashed",
     className: "text-adaptive-sky-600-400",
     iconTintClassName: "accent-adaptive-sky-600-400",
@@ -343,6 +349,7 @@ export function ThreadRowStatus(props: {
   readonly environmentId: EnvironmentId;
   readonly selected: boolean;
   readonly value: ThreadRowStatusValue;
+  readonly phaseKey?: string | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -378,32 +385,42 @@ export function ThreadRowStatus(props: {
     );
   }
   const { label } = value;
+  const hasVisibleText = label.label !== null || value.timerStartedAt !== null;
   return (
     <View className="flex-row items-center gap-1">
-      <SymbolView
-        name={label.icon}
-        size={STATUS_ICON_SIZE}
-        tintColorClassName={
-          selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName
-        }
-        type="monochrome"
-        weight="semibold"
-      />
-      <Text
-        className={cn(
-          "text-xs font-t3-bold",
-          selected ? selectedThreadRowColors.foregroundClassName : label.className,
-        )}
-      >
-        {label.label === null ? null : m(label.label)}
-        {value.timerStartedAt === null ? null : (
-          <ThreadListDuration
-            environmentId={props.environmentId}
-            startedAt={value.timerStartedAt}
-            leadingSpace={label.label !== null}
-          />
-        )}
-      </Text>
+      {label.animatedWorking ? (
+        <WorkingWaterIcon
+          colorClassName={selected ? selectedThreadRowColors.foregroundClassName : label.className}
+          phaseKey={props.phaseKey}
+        />
+      ) : (
+        <SymbolView
+          name={label.icon}
+          size={STATUS_ICON_SIZE}
+          tintColorClassName={
+            selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName
+          }
+          type="monochrome"
+          weight="semibold"
+        />
+      )}
+      {hasVisibleText ? (
+        <Text
+          className={cn(
+            "text-xs font-t3-bold",
+            selected ? selectedThreadRowColors.foregroundClassName : label.className,
+          )}
+        >
+          {label.label === null ? null : m(label.label)}
+          {value.timerStartedAt === null ? null : (
+            <ThreadListDuration
+              environmentId={props.environmentId}
+              startedAt={value.timerStartedAt}
+              leadingSpace={label.label !== null}
+            />
+          )}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1675,7 +1692,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   });
   const statusLabel = statusEntry && {
     ...statusEntry,
-    label: statusEntry.label === null ? null : m(statusEntry.label),
+    label:
+      statusEntry.label !== null
+        ? m(statusEntry.label)
+        : statusEntry.accessibleLabel !== undefined
+          ? m(statusEntry.accessibleLabel)
+          : null,
   };
   const recede = shouldRecedeThreadListRow({
     status,
@@ -2523,6 +2545,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     <ThreadRowStatus
       environmentId={thread.environmentId}
       selected={selected}
+      phaseKey={thread.id}
       value={{
         kind: "run",
         label: statusEntry,

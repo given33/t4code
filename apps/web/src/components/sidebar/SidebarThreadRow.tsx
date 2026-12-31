@@ -4,6 +4,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
+import { WorkingWaterIcon } from "./t4/WorkingWaterIcon";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -760,7 +761,16 @@ const TOP_STATUS_ICONS = {
 export function TopStatusIcon(props: {
   icon: keyof typeof TOP_STATUS_ICONS;
   className?: string | undefined;
+  phaseKey?: string | undefined;
 }) {
+  if (props.icon === "working") {
+    return (
+      <WorkingWaterIcon
+        phaseKey={props.phaseKey}
+        className={cn("size-3.5 shrink-0 -translate-y-[0.5px]", props.className)}
+      />
+    );
+  }
   const Icon = TOP_STATUS_ICONS[props.icon];
   // Icons center on the line box; Inter's caps sit half a pixel above its middle.
   return (
@@ -787,6 +797,7 @@ export function resolveThreadStatusPresentation(
             : input.goal
               ? gt({ context: "thread status: working on a goal" })`Goal`
               : gt({ context: "thread status" })`Working`,
+        hideVisualLabel: input.status === "working" && !input.goal,
         icon: "working" as const,
         className: "text-info-foreground",
       }
@@ -889,7 +900,10 @@ export function resolveSidebarThreadStatus(
 export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   status: ThreadListStatus;
-  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
+  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime"> & {
+    readonly id?: string | undefined;
+  };
+  className?: string | undefined;
 }) {
   const { topStatus, status, thread } = props;
   const durationStart =
@@ -898,13 +912,20 @@ export function ThreadTopStatusLabel(props: {
       : status === "waiting"
         ? resolveThreadWaitingStartedAt(thread)
         : null;
+  const hideVisualLabel = "hideVisualLabel" in topStatus && topStatus.hideVisualLabel === true;
   return (
-    <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
-      <TopStatusIcon icon={topStatus.icon} />
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 font-medium",
+        topStatus.className,
+        props.className,
+      )}
+    >
+      <TopStatusIcon icon={topStatus.icon} phaseKey={thread.id} />
       {/* Not a live region: a collapsed sidebar is inert, so
           BackgroundThreadAnnouncer and the open thread's
           timeline speak status changes instead. */}
-      {topStatus.label}
+      {hideVisualLabel ? <span className="sr-only">{topStatus.label}</span> : topStatus.label}
       {durationStart !== null ? (
         <span aria-hidden>
           <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
@@ -2123,15 +2144,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-xs font-medium",
-                        topStatus.className,
-                      )}
-                    >
-                      <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
-                    </span>
+                    outline ? (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 text-xs font-medium",
+                          topStatus.className,
+                        )}
+                      >
+                        <TopStatusIcon icon={topStatus.icon} phaseKey={thread.id} />
+                      </span>
+                    ) : (
+                      <ThreadTopStatusLabel
+                        topStatus={topStatus}
+                        status={status}
+                        thread={thread}
+                        className="text-xs"
+                      />
+                    )
                   ) : outline ? null : (
                     <span className="text-xs">
                       <RelativeTimeLabel
