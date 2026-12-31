@@ -2755,5 +2755,3 @@ export function summarizeT3ToolCalls(
   }
   return { label, failedCount };
 }
-
-export { readResult as readT3ToolResult };

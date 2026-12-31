@@ -115,8 +115,6 @@ export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedul
   );
 }
 
-export const MISSED_FIXED_TIME_ERROR =
-  "Missed a scheduled run because the server was not running at that time.";
 const MISSED_FIXED_TIME_GRACE_MS = 10 * MINUTE_MS;
 
 export function isMissedFixedTimeRun(

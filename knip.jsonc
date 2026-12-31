@@ -77,7 +77,11 @@
         "graphql.config.ts",
       ],
       // The generated operations export every selection's class.
-      "ignoreIssues": { "**/*.graphql.ts": ["exports", "types", "namespaceMembers"] },
+      "ignoreIssues": {
+        "**/*.graphql.ts": ["exports", "types", "namespaceMembers"],
+        // orchestrationStage is consumed only by skipped analytics in McpToolAccess.ts (Hard Redline #1).
+        "src/mcp/ToolFailures.ts": ["exports"],
+      },
       // Keep the transitive Effect runtime pinned for standalone npm installs.
       // The Vite+ web build prerequisite.
       // Native and disk-loaded provider packages stay external to the bundle; the
@@ -129,7 +133,11 @@
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
-      "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
+      "ignoreIssues": {
+        "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"],
+        // promptLinkFor is unused while Lock #32 hides hosted app.t3.codes prompt link copy actions.
+        "src/components/promptLinks/copyPromptLink.ts": ["exports"],
+      },
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
@@ -153,6 +161,13 @@
         "@expo-google-fonts/dm-sans",
         "@t3tools/mobile-review-diff-native",
         "@t3tools/mobile-terminal-native",
+      ],
+      // Replaced by Lock #15 (features/settings/t4/SettingsEnvironmentDetailRouteScreen.tsx).
+      "ignore": [
+        "src/features/settings/EnvironmentHeader.tsx",
+        "src/features/settings/EnvironmentIconPicker.tsx",
+        "src/features/settings/EnvironmentListRows.tsx",
+        "src/features/settings/useEnvironmentUpdate.ts",
       ],
     },
     "apps/mobile/modules/t3-highlights": {
@@ -193,12 +208,28 @@
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
     },
+    "packages/client-runtime": {
+      "includeEntryExports": true,
+      // Upstream exports consumed only by excluded apps/mobile-nitro or Lock #15's replaced screen.
+      "ignoreIssues": {
+        "src/appLinks.ts": ["exports"],
+        "src/browserAddressEdit.ts": ["exports"],
+        "src/environmentEditing.ts": ["exports"],
+        "src/environmentPage.ts": ["exports"],
+        "src/pullRequestList.ts": ["exports"],
+        "src/pullRequestRoutingOptions.ts": ["exports"],
+        "src/queuedRunEdit.ts": ["exports"],
+        "src/state/threadListLayout.ts": ["exports"],
+      },
+    },
     "packages/shared": {
       "includeEntryExports": true,
       // The HTML render generator bundles these entries by path.
       "entry": [
         "src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage,selection}.js!",
       ],
+      // findCustomMobileTheme is consumed only by excluded apps/mobile-nitro.
+      "ignoreIssues": { "src/mobileTheme.ts": ["exports"] },
     },
     "packages/effect-acp": {
       "includeEntryExports": true,

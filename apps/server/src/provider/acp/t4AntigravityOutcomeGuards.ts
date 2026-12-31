@@ -83,7 +83,7 @@ export function antigravityAccountSuspension(input: {
   });
 }
 
-export function isLocationUnsupported(
+function isLocationUnsupported(
   httpStatus: string | undefined,
   status: string | undefined,
   message: string,
@@ -96,7 +96,7 @@ export function isLocationUnsupported(
 }
 
 /** One delayed resume for a likely-transient GeoIP 400, counted in its own retry bucket. */
-export function transientLocationResume(failure: OrchestrationV2ProviderFailure) {
+function transientLocationResume(failure: OrchestrationV2ProviderFailure) {
   return {
     failure,
     threadDisposition: "reusable" as const,
@@ -131,7 +131,7 @@ function hasRecentProfileSuccess(profileRoot: string, nowMs: number): boolean {
  * Per-profile GeoIP bookkeeping: a location 400 may resume once for a profile that recently
  * reached the model, and stays blocked after a failed retry until a newer turn reaches the model.
  */
-export function makeLocationRetryGate(input: {
+function makeLocationRetryGate(input: {
   readonly profileRoot: string;
   readonly watchStartedAtMs: number;
   readonly isOutcomeResume: boolean;
@@ -215,7 +215,7 @@ export const makeAntigravityOutcomeGuard = Effect.fnUntraced(function* (
   });
 });
 
-export const RECENT_SESSION_ACTIVITY_WINDOW_MS = RECENT_PROFILE_SUCCESS_WINDOW_MS;
+const RECENT_SESSION_ACTIVITY_WINDOW_MS = RECENT_PROFILE_SUCCESS_WINDOW_MS;
 
 export function antigravityApiFailure(
   httpStatus: string,

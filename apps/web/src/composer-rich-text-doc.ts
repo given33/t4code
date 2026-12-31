@@ -54,7 +54,6 @@ export {
 export {
   ComposerBlockExtensions,
   serializeEditorDoc,
-  renumberFollowingItems,
   SharedComposerBoldExtension as ComposerBoldExtension,
   SharedComposerItalicExtension as ComposerItalicExtension,
   SharedComposerStrikeExtension as ComposerStrikeExtension,
