@@ -188,9 +188,17 @@ export function threadGroupRowLayout(
   differences: GroupDifferences,
   rowLayout: SidebarRowLayout,
 ): SidebarRowLayout {
-  return rowLayout.hidden.some((token) => token.id === "subagents")
-    ? differences.layout
-    : (DIFFERENCES_WITH_SUBAGENTS.get(differences) ?? differences.layout);
+  const hidden = new Set(rowLayout.hidden.map((token) => token.id));
+  const effective =
+    DIFFERENCES[
+      (differences.environment && !hidden.has("environment") ? 1 : 0) |
+        (differences.model && !hidden.has("agents") ? 2 : 0) |
+        (differences.pullRequest && !hidden.has("pullRequest") ? 4 : 0) |
+        (differences.project && !hidden.has("projectIcon") ? 8 : 0)
+    ]!;
+  return hidden.has("subagents")
+    ? effective.layout
+    : (DIFFERENCES_WITH_SUBAGENTS.get(effective) ?? effective.layout);
 }
 
 function groupDifferences<T extends GroupMember>(
@@ -224,7 +232,9 @@ export interface ThreadGroupRow {
 export function groupRowsEqual(a: ThreadGroupRow | undefined, b: ThreadGroupRow | undefined) {
   return (
     a === b ||
-    (a?.heading === b?.heading && a?.endsGroup === b?.endsGroup && a?.differences === b?.differences)
+    (a?.heading === b?.heading &&
+      a?.endsGroup === b?.endsGroup &&
+      a?.differences === b?.differences)
   );
 }
 
