@@ -247,7 +247,7 @@ describe("ConnectionResolver", () => {
         _tag: "ConnectionBlockedError",
         reason: "configuration",
       });
-      const prepared = yield* broker.prepare(serve.entry);
+      const prepared = yield* ConnectionResolver.withTicket(yield* broker.prepare(serve.entry));
 
       expect(prepared.httpAuthorization).toMatchObject({ tailnetCredentialId: "pinned" });
       expect(yield* Ref.get(authorized)).toEqual(["https://studio.tail1234.ts.net/"]);
@@ -330,7 +330,7 @@ describe("ConnectionResolver", () => {
         expect(yield* Effect.flip(broker.prepare(paired.entry))).toMatchObject({
           _tag: "ConnectionTransientError",
         });
-        const prepared = yield* broker.prepare(paired.entry);
+        const prepared = yield* ConnectionResolver.withTicket(yield* broker.prepare(paired.entry));
         const profiles = yield* ConnectionProfileStore.ConnectionProfileStore;
         const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
         return {
@@ -473,9 +473,11 @@ describe("ConnectionResolver", () => {
           // Without a relay route on the entry, the expired bearer error stands.
           expect(yield* Effect.flip(broker.prepare(serve.entry))).toBe(ended);
           // With a Connect relay route, it falls back to Connect DPoP and persists the upgrade.
-          const first = yield* broker.prepare(entryWithRelay);
+          const first = yield* ConnectionResolver.withTicket(yield* broker.prepare(entryWithRelay));
           // A second connect with the stale catalog entry immediately uses the saved upgrade.
-          const second = yield* broker.prepare(entryWithRelay);
+          const second = yield* ConnectionResolver.withTicket(
+            yield* broker.prepare(entryWithRelay),
+          );
           const profiles = yield* ConnectionProfileStore.ConnectionProfileStore;
           return {
             prepared: second ?? first,

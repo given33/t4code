@@ -184,6 +184,19 @@ const makeHarness = Effect.fn("TestRemoteAuthorization.makeHarness")(function* (
         next.delete(environmentId);
         return next;
       }),
+    markTunnelFailed: (environmentId, tunnelUrl) =>
+      Ref.update(tokens, (current) => {
+        const existing = current.get(environmentId);
+        if (existing === undefined || existing.endpoint.httpBaseUrl !== tunnelUrl) {
+          return current;
+        }
+        const next = new Map(current);
+        next.set(
+          environmentId,
+          new TokenStore.RemoteDpopAccessToken({ ...existing, tunnelFailed: true }),
+        );
+        return next;
+      }),
   });
   const signer = ManagedRelay.ManagedRelayDpopSigner.of({
     thumbprint: Ref.get(thumbprint),
@@ -397,27 +410,29 @@ describe("RemoteEnvironmentAuthorization", () => {
     }),
   );
 
-  it.effect("removes a newly refreshed token when websocket ticket authorization fails", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        responses: [
-          Response.json(DESCRIPTOR),
-          accessToken("unusable-access-token"),
-          new Response("endpoint unavailable", { status: 503 }),
-        ],
-      });
-
-      yield* Effect.gen(function* () {
-        const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
-        return yield* remote.authorizeDpop({
-          expectedEnvironmentId: ENVIRONMENT_ID,
+  it.effect(
+    "marks a newly refreshed token's tunnel failed when websocket ticket authorization fails",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          responses: [
+            Response.json(DESCRIPTOR),
+            accessToken("unusable-access-token"),
+            new Response("endpoint unavailable", { status: 503 }),
+          ],
         });
-      }).pipe(Effect.provide(harness.layer), Effect.flip);
 
-      expect((yield* Ref.get(harness.tokens)).has(ENVIRONMENT_ID)).toBe(false);
-      expect(yield* Ref.get(harness.bootstrapCalls)).toBe(1);
-      expect(harness.fetch.calls).toHaveLength(3);
-    }),
+        yield* Effect.gen(function* () {
+          const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+          return yield* remote.authorizeDpop({
+            expectedEnvironmentId: ENVIRONMENT_ID,
+          });
+        }).pipe(Effect.provide(harness.layer), Effect.flip);
+
+        expect((yield* Ref.get(harness.tokens)).get(ENVIRONMENT_ID)?.tunnelFailed).toBe(true);
+        expect(yield* Ref.get(harness.bootstrapCalls)).toBe(1);
+        expect(harness.fetch.calls).toHaveLength(3);
+      }),
   );
 
   it.effect("waits for the cloud session to load on launch instead of failing", () =>

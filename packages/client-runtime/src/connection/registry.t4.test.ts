@@ -417,6 +417,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
         next.delete(environmentId);
         return next;
       }),
+    markTunnelFailed: () => Effect.void,
   });
   const sshGateway = ClientCapabilities.SshEnvironmentGateway.of({
     provision: () => Effect.die(new Error("SSH provisioning is not used.")),
@@ -471,6 +472,7 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
                   config: { directEndpoints: options.directEndpoints } as ServerConfig,
                 })),
           ready: Effect.void,
+          socketOpened: Effect.void,
           probe: Effect.void,
           inboundFrames: Effect.succeed(0),
           awaitingReply: Effect.succeed(false),

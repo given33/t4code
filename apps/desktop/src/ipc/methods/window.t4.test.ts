@@ -134,11 +134,13 @@ describe("wheelZoom (T4)", () => {
         handleBackendNotReady: unexpected,
         flushMainWindowBounds: unexpected,
         prepareCaptureReveal: unexpected,
+        activateForCapture: unexpected,
         dispatchMenuAction: () => unexpected,
         dispatchSnapShotEvent: () => unexpected,
         allowThreadPopout: () => unexpected,
         revealThreadPopout: () => unexpected,
         threadPopout: () => unexpected,
+        workingThreadPopout: Effect.succeedNone,
         runMainContentsCommand: () => unexpected,
         syncAppearance: unexpected,
         zoomMain: (direction) =>

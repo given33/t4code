@@ -5,13 +5,16 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { BearerConnectionProfile, type ConnectionCatalogEntry } from "./catalog.ts";
+import * as Connectivity from "./connectivity.ts";
 import * as ConnectionDriver from "./driver.ts";
+import * as ConnectionWakeups from "./wakeups.ts";
 import {
   BearerConnectionTarget,
   RelayConnectionTarget,
@@ -60,6 +63,17 @@ describe("ConnectionDriver", () => {
                 ),
             }),
             Layer.mock(RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization)({}),
+            Layer.succeed(
+              Connectivity.Connectivity,
+              Connectivity.Connectivity.of({
+                status: Effect.succeed("online"),
+                changes: Stream.empty,
+              }),
+            ),
+            Layer.succeed(
+              ConnectionWakeups.ConnectionWakeups,
+              ConnectionWakeups.ConnectionWakeups.of({ changes: Stream.empty }),
+            ),
             // SSH routes have no HTTP check, so the driver never sends a request.
             FetchHttpClient.layer,
           ),
@@ -72,7 +86,7 @@ describe("ConnectionDriver", () => {
           (progress) => Ref.update(stages, (all) => [...all, progress.stage]),
           () => Effect.void,
         )
-        .pipe(Effect.scoped, Effect.flip);
+        .pipe(Effect.flip);
 
       expect(yield* Ref.get(stages)).toEqual([
         "preparing",
@@ -81,7 +95,7 @@ describe("ConnectionDriver", () => {
         "preparing",
         "opening",
       ]);
-    }),
+    }).pipe(Effect.scoped),
   );
 
   it.effect("gives public direct routes a 1500ms head start before falling back to relay", () =>
