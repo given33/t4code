@@ -1501,7 +1501,7 @@ function TranscriptionTest(props: {
                 onSkipPostProcessing={() => speech.skipPostProcessing()}
               />
             )}
-            {speech.available ? (
+            {speech.available && !speech.destinationDisconnected ? (
               speech.state.phase === "idle" ? (
                 <Button
                   size="sm"

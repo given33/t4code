@@ -12,6 +12,12 @@ export const ScreenScrollViewSurface = createContext<string | undefined>(undefin
 
 const DEFAULT_READABLE_MAX_WIDTH = 720;
 
+/** What a screen's scrolling content must clear at the bottom besides the safe area. */
+export function useScreenScrollBottomInset(): number {
+  const inset = use(ScreenScrollViewBottomInset);
+  return Platform.OS === "ios" ? inset : 0;
+}
+
 export function ScreenScrollView({
   maxWidth = DEFAULT_READABLE_MAX_WIDTH,
   ...props
@@ -19,7 +25,7 @@ export function ScreenScrollView({
   /** Caps content width on wide displays. Pass null for full-width dashboards/maps. */
   readonly maxWidth?: number | null;
 }) {
-  const bottomInset = use(ScreenScrollViewBottomInset);
+  const bottomInset = useScreenScrollBottomInset();
   const surface = use(ScreenScrollViewSurface);
   const readableWidthStyle =
     !props.horizontal && maxWidth !== null
@@ -39,7 +45,7 @@ export function ScreenScrollView({
       }
       className={Platform.OS === "ios" && surface ? cn(surface, props.className) : props.className}
       contentInset={
-        Platform.OS === "ios" && bottomInset > 0
+        bottomInset > 0
           ? { ...props.contentInset, bottom: (props.contentInset?.bottom ?? 0) + bottomInset }
           : props.contentInset
       }

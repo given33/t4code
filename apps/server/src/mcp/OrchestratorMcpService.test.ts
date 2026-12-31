@@ -198,6 +198,8 @@ describe("OrchestratorMcpService", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: (threadId) =>
             Effect.sync(() => {
               if (threadId !== parentThreadId) {
@@ -380,6 +382,8 @@ describe("OrchestratorMcpService", () => {
                 ? parentProjection
                 : { ...childProjection, runs: childRuns },
             ),
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           delegatedTaskResultPending: () =>
             readFails
               ? Effect.fail(new OrchestratorProjectionError({ threadId: childThreadId }))
@@ -541,6 +545,8 @@ describe("OrchestratorMcpService", () => {
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadRecords: (threadId) =>
             Effect.succeed(threadId === parentThreadId ? parentProjection : childProjection()),
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           delegatedTaskResultPending: () => Effect.succeed(false),
           recoveredQuestionPending: () => Effect.succeed(false),
           dispatch: () => Effect.succeed({} as never),
@@ -595,11 +601,13 @@ describe("OrchestratorMcpService", () => {
       const childThreadId = ThreadId.make("thread:mcp-next-child");
       const taskId = NodeId.make("node:mcp-next-task");
       const followupTaskId = NodeId.make("node:mcp-next-peer-followup");
+      const remoteTaskId = NodeId.make("node:mcp-next-remote-task");
       let finished = false;
       let firstRun = false;
       let restarted = false;
       let quietFollowup = false;
       let joined = false;
+      let remoteDisposed = false;
       let pendingRequest: "live" | "message" | null = null;
       const parentProjection = () =>
         ({
@@ -617,6 +625,24 @@ describe("OrchestratorMcpService", () => {
               status: finished ? "completed" : "running",
               result: finished ? "done" : null,
               completionDelivery: { state: "pending" },
+            },
+            {
+              id: remoteTaskId,
+              threadId: parentThreadId,
+              origin: "app_owned",
+              childThreadId: null,
+              remoteChild: {
+                environmentId: EnvironmentId.make("environment:mcp-next-box"),
+                threadId: ThreadId.make("thread:mcp-next-remote-child"),
+                label: "Box",
+              },
+              driver: "codex",
+              model: "gpt-5.6-terra",
+              status: finished ? "completed" : "running",
+              result: finished ? "remote done" : null,
+              completionDelivery: {
+                state: remoteDisposed ? "disposed" : "pending",
+              },
             },
             ...(quietFollowup
               ? [
@@ -691,6 +717,8 @@ describe("OrchestratorMcpService", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: (threadId) =>
             Effect.succeed(threadId === parentThreadId ? parentProjection() : childProjection()),
           getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
@@ -712,7 +740,9 @@ describe("OrchestratorMcpService", () => {
         }),
         Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
         Layer.mock(SecretRequests.SecretRequests)({}),
-        Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+        Layer.mock(RemoteDelegation.RemoteDelegation)({
+          runStatus: () => Effect.succeed(null),
+        }),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
       );
       const scope: McpInvocationScope = {
@@ -733,6 +763,14 @@ describe("OrchestratorMcpService", () => {
         const running = yield* service.taskStatus(scope, taskId);
         assert.equal(running.status, "running");
         assert.equal(running.next, ORCHESTRATOR_MCP_RUNNING_TASK_NEXT);
+        const runningRemote = yield* service.taskStatus(scope, remoteTaskId);
+        assert.equal(runningRemote.status, "running");
+        assert.equal(runningRemote.next, ORCHESTRATOR_MCP_RUNNING_TASK_NEXT);
+        remoteDisposed = true;
+        const disposedRemote = yield* service.taskStatus(scope, remoteTaskId);
+        assert.equal(disposedRemote.status, "running");
+        assert.notProperty(disposedRemote, "next");
+        remoteDisposed = false;
         const waiting = yield* service.waitForThread(scope, { threadId: childThreadId });
         assert.isTrue(waiting.timedOut);
         assert.equal(waiting.next, ORCHESTRATOR_MCP_RUNNING_TASK_NEXT);
@@ -771,6 +809,9 @@ describe("OrchestratorMcpService", () => {
         const completed = yield* service.taskStatus(scope, taskId);
         assert.equal(completed.status, "completed");
         assert.notProperty(completed, "next");
+        const completedRemote = yield* service.taskStatus(scope, remoteTaskId);
+        assert.equal(completedRemote.status, "completed");
+        assert.notProperty(completedRemote, "next");
         const waited = yield* service.waitForThread(scope, { threadId: childThreadId });
         assert.equal(waited.status, "completed");
         assert.notProperty(waited, "next");
@@ -852,6 +893,8 @@ describe("OrchestratorMcpService", () => {
                 : Effect.succeed(childProjection),
             getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
             listAppOwnedChildThreadIds: () => Effect.succeed([]),
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             delegatedTaskResultPending: () => Effect.succeed(false),
             recoveredQuestionPending: () => Effect.succeed(false),
             stopDelegatedTasks: () => Effect.void,
@@ -952,6 +995,8 @@ describe("OrchestratorMcpService", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: (threadId) =>
             Effect.succeed(threadId === parentThreadId ? parentProjection : childProjection),
           getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
@@ -1046,6 +1091,8 @@ describe("OrchestratorMcpService", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: (threadId) =>
             Effect.succeed(threadId === parentThreadId ? parentProjection : childProjection),
           getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
@@ -1202,6 +1249,8 @@ describe("OrchestratorMcpService", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: (threadId, fields, filter) =>
             ((fields as ReadonlyArray<string>).includes("subagents")
               ? Ref.update(subagentReads, (reads) => [...reads, filter])
@@ -1450,6 +1499,8 @@ describe("OrchestratorMcpService provider resolution", () => {
     "child run completion",
     "child question",
     "child approval",
+    "thread.metadata-updated",
+    "thread.settled",
     "Node fetch's 300 s idle timeout",
   ] as const)("a task wait still returns on %s", (wake) =>
     Effect.gen(function* () {
@@ -1459,13 +1510,16 @@ describe("OrchestratorMcpService provider resolution", () => {
       const childRunId = RunId.make("run:mcp-wait-child");
       const childRootId = NodeId.make("node:mcp-wait-child-root");
       const eventThreadId = wake === "parent completion" ? parentThreadId : childThreadId;
-      const eventType =
-        wake === "child run completion"
+      const stopsRecovery = wake === "thread.metadata-updated" || wake === "thread.settled";
+      const eventType = stopsRecovery
+        ? wake
+        : wake === "child run completion"
           ? "run.updated"
           : wake === "child question" || wake === "child approval"
             ? "runtime-request.updated"
             : "subagent.updated";
-      const terminal = wake.endsWith("completion");
+      const terminal = stopsRecovery || wake.endsWith("completion");
+      let watchesEvent = false;
       let ready = false;
       const task = () => ({
         id: taskId,
@@ -1477,7 +1531,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         driver: "codex",
         childThreadId,
         model: "gpt-5.4",
-        status: ready && terminal ? "completed" : "running",
+        status: ready && terminal && !stopsRecovery ? "completed" : "running",
         result: ready && wake === "parent completion" ? "done" : null,
       });
       const child = () =>
@@ -1487,15 +1541,26 @@ describe("OrchestratorMcpService provider resolution", () => {
             {
               id: childRunId,
               ordinal: 1,
-              status:
-                wake === "nested child completion" || (ready && terminal) ? "completed" : "running",
+              status: stopsRecovery
+                ? "failed"
+                : wake === "nested child completion" || (ready && terminal)
+                  ? "completed"
+                  : "running",
               startedAt: DateTime.makeUnsafe(0),
-              completedAt: ready && terminal ? DateTime.makeUnsafe(1) : null,
+              completedAt: stopsRecovery || (ready && terminal) ? DateTime.makeUnsafe(1) : null,
             },
           ],
           subagents:
-            wake === "nested child completion"
-              ? [{ id: nestedId, status: ready ? "completed" : "running" }]
+            wake === "nested child completion" || stopsRecovery
+              ? [
+                  {
+                    id: nestedId,
+                    status: stopsRecovery || ready ? "completed" : "running",
+                    ...(stopsRecovery && {
+                      completionDelivery: { state: "claimed" },
+                    }),
+                  },
+                ]
               : [],
           nodes: [{ id: childRootId, runId: childRunId }],
           runtimeRequests:
@@ -1522,15 +1587,21 @@ describe("OrchestratorMcpService provider resolution", () => {
           getThreadRecords: (threadId) =>
             Effect.sync(() => (threadId === parentThreadId ? parentProjection([task()]) : child())),
           getThreadEventSequence: () => Effect.succeed(0),
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({
+              limitedRunIds: new Set(),
+              subagents: stopsRecovery && ready ? [] : subagents,
+            }),
           delegatedTaskResultPending: () => Effect.succeed(false),
           recoveredQuestionPending: () => Effect.succeed(false),
-          streamStoredEventsFrom: (input) =>
-            input?.threadId === eventThreadId && input.eventType === eventType
-              ? Stream.fromEffect(Deferred.succeed(subscribed, undefined)).pipe(
-                  Stream.drain,
-                  Stream.concat(Stream.fromQueue(events)),
-                )
-              : Stream.never,
+          streamStoredEventsFrom: (input) => {
+            const matches = input?.threadId === eventThreadId && input.eventType === eventType;
+            watchesEvent ||= matches;
+            return Stream.fromEffect(Deferred.succeed(subscribed, undefined)).pipe(
+              Stream.drain,
+              Stream.concat(matches ? Stream.fromQueue(events) : Stream.never),
+            );
+          },
           dispatch: () =>
             Effect.succeed({
               sequence: 1,
@@ -1557,6 +1628,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           .delegateTask(scope, { task: "Review the change.", mode: "wait" })
           .pipe(Effect.forkChild);
         yield* Deferred.await(subscribed);
+        assert.isTrue(watchesEvent, `missing subscription to ${eventType}`);
         if (wake === "Node fetch's 300 s idle timeout") {
           // Nothing is written during the wait, so undici drops the call at 300 s, before any handle.
           const beforeClientTimeout = yield* Fiber.join(waiting).pipe(
@@ -1588,16 +1660,24 @@ describe("OrchestratorMcpService provider resolution", () => {
         }
         yield* Queue.offer(events, {
           sequence: 3,
-          event: {
-            type: eventType,
-            threadId: eventThreadId,
-            payload: { id: wake === "parent completion" ? taskId : nestedId },
-          },
+          event: stopsRecovery
+            ? {
+                id: EventId.make("event:stop-recovery"),
+                type: wake,
+                threadId: childThreadId,
+                occurredAt: DateTime.makeUnsafe(0),
+                payload: child().thread,
+              }
+            : {
+                type: eventType,
+                threadId: eventThreadId,
+                payload: { id: wake === "parent completion" ? taskId : nestedId },
+              },
         } as unknown as OrchestrationV2StoredEvent);
         const result = yield* Fiber.join(waiting);
         assert.isFalse(result.waitTimedOut);
         if (terminal) {
-          assert.equal(result.status, "completed");
+          assert.equal(result.status, stopsRecovery ? "failed" : "completed");
           if (wake === "parent completion") assert.equal(result.summary, "done");
         } else {
           assert.equal(result.status, "running");
@@ -1654,6 +1734,8 @@ describe("OrchestratorMcpService provider resolution", () => {
               input.threadId === parentThreadId ? parentProjection([task]) : childProjection,
             ),
           getThreadEventSequence: () => Effect.succeed(0),
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           delegatedTaskResultPending: () => Effect.succeed(false),
           recoveredQuestionPending: () => Effect.succeed(false),
           streamStoredEventsFrom: () =>
@@ -1757,6 +1839,8 @@ describe("OrchestratorMcpService provider resolution", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: () => Effect.succeed({ ...parentProjection([]), turnItems: [] }),
           dispatch: (command) => {
             if (command.type !== "secret_request.record") return Effect.die("Unexpected command");
@@ -1809,6 +1893,8 @@ describe("OrchestratorMcpService provider resolution", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: () =>
             Ref.get(runId).pipe(
               Effect.map((id) => {
@@ -1936,6 +2022,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             getThreadRecords: () => Effect.succeed(parentProjection([])),
           }),
           ServerSettings.layerTest({
@@ -2156,6 +2244,8 @@ describe("OrchestratorMcpService provider resolution", () => {
                 NodeServices.layer,
                 NodeCrypto.layer,
                 Layer.mock(ThreadManagementService.ThreadManagementService)({
+                  delegatedWaitState: (_, { subagents }) =>
+                    Effect.succeed({ limitedRunIds: new Set(), subagents }),
                   getThreadRecords: () =>
                     Effect.succeed(
                       parentProjection([], { instanceId: codexInstanceId, model: "gpt-3" }),
@@ -2320,6 +2410,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             hasReceipt: () => Effect.succeed(false),
             getThreadRecords: (threadId) =>
               Effect.succeed(
@@ -2404,6 +2496,8 @@ describe("OrchestratorMcpService provider resolution", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           getThreadRecords: () => Effect.succeed(parentProjection([])),
         }),
         ServerSettings.layerTest({
@@ -2472,6 +2566,8 @@ describe("OrchestratorMcpService provider resolution", () => {
         };
         const dependencies = Layer.mergeAll(
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             hasReceipt: () => Effect.succeed(false),
             getThreadRecords: (threadId) =>
               Effect.succeed(
@@ -2591,6 +2687,8 @@ describe("OrchestratorMcpService provider resolution", () => {
         };
         const dependencies = Layer.mergeAll(
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             hasReceipt: () => Effect.succeed(false),
             getThreadRecords: (threadId) =>
               Effect.succeed(
@@ -2700,6 +2798,8 @@ describe("OrchestratorMcpService provider resolution", () => {
                 NodeServices.layer,
                 NodeCrypto.layer,
                 Layer.mock(ThreadManagementService.ThreadManagementService)({
+                  delegatedWaitState: (_, { subagents }) =>
+                    Effect.succeed({ limitedRunIds: new Set(), subagents }),
                   getThreadRecords: () =>
                     Effect.succeed({
                       ...parentProjection([]),
@@ -2766,6 +2866,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             hasReceipt: () => Effect.succeed(false),
             getThreadRecords: (threadId) =>
               Effect.succeed(
@@ -2948,6 +3050,8 @@ describe("OrchestratorMcpService provider resolution", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           hasReceipt: () => Effect.succeed(false),
           getThreadRecords: (threadId) =>
             Effect.succeed(
@@ -3063,6 +3167,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             hasReceipt: () => Effect.succeed(false),
             getThreadRecords: (threadId) =>
               Effect.succeed(threadId === parentThreadId ? parentProjection([]) : childProjection),
@@ -3217,6 +3323,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             getThreadRecords: (threadId) =>
               Effect.all([Ref.get(accepted), Ref.get(parentLimited)]).pipe(
                 Effect.map(([isAccepted, limited]) => {
@@ -4009,6 +4117,8 @@ describe("OrchestratorMcpService provider resolution", () => {
             NodeServices.layer,
             NodeCrypto.layer,
             Layer.mock(ThreadManagementService.ThreadManagementService)({
+              delegatedWaitState: (_, { subagents }) =>
+                Effect.succeed({ limitedRunIds: new Set(), subagents }),
               hasReceipt: () => Effect.succeed(false),
               hasAcceptedReceipt: () => Effect.succeed(false),
               assertProviderInstanceEnabled: () => Effect.void,
@@ -4235,6 +4345,8 @@ describe("OrchestratorMcpService provider resolution", () => {
             NodeServices.layer,
             NodeCrypto.layer,
             Layer.mock(ThreadManagementService.ThreadManagementService)({
+              delegatedWaitState: (_, { subagents }) =>
+                Effect.succeed({ limitedRunIds: new Set(), subagents }),
               getThreadShell: (threadId) =>
                 Effect.succeed(threadId === boundThreadId ? boundThread : null),
             }),
@@ -4467,6 +4579,8 @@ describe("OrchestratorMcpService provider resolution", () => {
             NodeServices.layer,
             NodeCrypto.layer,
             Layer.mock(ThreadManagementService.ThreadManagementService)({
+              delegatedWaitState: (_, { subagents }) =>
+                Effect.succeed({ limitedRunIds: new Set(), subagents }),
               getThreadShell: () => Effect.succeed(null),
             }),
             ServerSettings.layerTest(
@@ -5071,6 +5185,8 @@ describe("OrchestratorMcpService provider resolution", () => {
             NodeServices.layer,
             NodeCrypto.layer,
             Layer.mock(ThreadManagementService.ThreadManagementService)({
+              delegatedWaitState: (_, { subagents }) =>
+                Effect.succeed({ limitedRunIds: new Set(), subagents }),
               hasReceipt: () => Effect.succeed("retry" in testCase),
               getThreadShell: (id) =>
                 Effect.succeed({ ...liveThreadShell(id), modelSelection: testCase.expected }),
@@ -5268,6 +5384,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             hasReceipt: () => Effect.succeed(false),
             assertProviderInstanceEnabled: () => Effect.void,
             getThreadRecords: (threadId) =>
@@ -5369,6 +5487,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             getThreadRecords: () => Effect.succeed(parentProjection([])),
             interruptThread: (input) => {
               calls.push({ runId: input.runId, followRestart: input.followRestart });
@@ -5459,6 +5579,8 @@ describe("OrchestratorMcpService thread lookup", () => {
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             getThreadShell: (threadId) =>
               Effect.succeed(shells.find((shell) => shell.id === threadId) ?? null),
             sendToThread: () => Ref.update(sent, (count) => count + 1).pipe(Effect.as({} as never)),
@@ -5569,6 +5691,8 @@ describe("OrchestratorMcpService thread list", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          delegatedWaitState: (_, { subagents }) =>
+            Effect.succeed({ limitedRunIds: new Set(), subagents }),
           listActiveThreadPage: ({ projectId, cursor, limit }) => {
             const active = activeShells.filter(
               (thread) =>

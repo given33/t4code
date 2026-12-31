@@ -1,3 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
+import { appLinkIcon } from "@t3tools/client-runtime/app-links";
+import { assetEnvironment } from "../state/assets";
 import { modelChipIcon } from "../lib/contextChipIconSource";
 import { useMemo } from "react";
 import {
@@ -69,6 +72,7 @@ export function withChipIcon(
 
 function presentation(
   url: string,
+  appIcon: string | undefined,
   props: Pick<
     SelectableMarkdownTextProps,
     "linkCustomization" | "skills" | "models" | "textStyle" | "localFileLinks"
@@ -106,12 +110,20 @@ function presentation(
     };
   }
   const link = resolveMarkdownLinkPresentation(url);
-  if (link.kind === "file" && props.localFileLinks !== false)
+  if (link.kind === "file" && props.localFileLinks !== false) {
+    if (appLinkIcon(link.path)) {
+      return {
+        color: props.textStyle.fileTextColor,
+        icon: appIcon ? { uri: appIcon } : CONTEXT_CHIP_ICON_SOURCES["app-window"],
+        ...(appIcon ? {} : { iconTintColor: props.textStyle.fileTextColor }),
+      };
+    }
     return {
       label: link.label,
       icon: markdownFileIconSource(link.icon),
       chip: { accent: contextChipPresentation("mention").accent, tintsIcon: false },
     };
+  }
   if (
     link.kind === "external" &&
     pluginEnrichment &&
@@ -147,6 +159,9 @@ export function useEnrichedLinkVariants(
     fileEmbedLabel,
     localFileLinks = true,
   } = props;
+  const appIcons = useAtomValue(
+    assetEnvironment.appLinkIcons(localFileLinks ? props.appLinkContext : undefined, urls),
+  );
   const theme = useUniwindTheme();
   const { fontFamilies } = useAppearancePreferences();
   const pluginEnrichments = useMobilePluginLinkEnrichments(
@@ -173,6 +188,7 @@ export function useEnrichedLinkVariants(
           ? { color: textStyle.inlineCodeColor, plainInline: true }
           : presentation(
               url,
+              appIcons.get(url),
               { linkCustomization, skills, models, textStyle, localFileLinks },
               pluginEnrichments.get(url),
             );
@@ -181,6 +197,7 @@ export function useEnrichedLinkVariants(
     return byUrl;
   }, [
     urls,
+    appIcons,
     linkCustomization,
     skills,
     models,

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { useWindowDimensions } from "react-native";
 
@@ -17,6 +17,7 @@ import {
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
 import { buildT4ThreadHeaderControls, resolveT4ThreadHeaderTitle } from "./t4/t4ThreadHeader";
+import { useThreadServersMenu } from "./useThreadServersMenu";
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -47,6 +48,14 @@ export function ThreadHeader(props: {
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
+  const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
+  const serversMenu = useThreadServersMenu(
+    {
+      environmentId,
+      threadId: ThreadId.make(props.gitControls.threadId),
+    },
+    terminalMenu !== null,
+  );
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const compactToolsMenu = deviceType !== "pad";
   const renameAction: AppBarAction | null = props.onRenameThread
@@ -72,13 +81,17 @@ export function ThreadHeader(props: {
     gitMenu && props.activityMenu
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
+  const terminalMenuWithServers =
+    terminalMenu && serversMenu
+      ? { ...terminalMenu, items: [...terminalMenu.items, serversMenu] }
+      : terminalMenu;
 
   const { actions, menus } = buildT4ThreadHeaderControls({
     compactToolsMenu,
     workspaceMenuTitle: gt`Workspace`,
     renameAction,
     filesAction,
-    terminalMenu,
+    terminalMenu: terminalMenuWithServers,
     threadMenu,
   });
 

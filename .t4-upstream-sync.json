@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "b5bd152def9492fca495f3869467b7ff9db4fca1",
+  "lastSyncedUpstreamCommit": "fef5e73d5402b74b3132d34131c6020e51ccf5ad",
   "lastSyncedAt": "2026-12-30",
   "syncPolicy": {
     "hardRedlines": [

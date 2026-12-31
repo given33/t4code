@@ -395,19 +395,11 @@ function isOffered(state: DesktopUpdateState): boolean {
 }
 
 function shouldBroadcastDownloadProgress(
-  currentState: DesktopUpdateState,
+  currentPercent: number | null,
   nextPercent: number,
   nowMs: number,
   lastBroadcastAtMs: number,
 ): boolean {
-  if (currentState.status === "downloaded") {
-    return false;
-  }
-  if (currentState.status !== "downloading") {
-    return true;
-  }
-
-  const currentPercent = currentState.downloadPercent;
   if (currentPercent === null) {
     return true;
   }
@@ -1871,14 +1863,14 @@ export const make = Effect.gen(function* () {
           const outcome = yield* stateMutex.withPermits(1)(
             Effect.gen(function* () {
               const state = yield* Ref.get(updateStateRef);
-              if (state.status === "downloaded") {
+              if (state.status !== "downloading") {
                 return "ignored" as const;
               }
               const nowMs = yield* Clock.currentTimeMillis;
               const lastBroadcastAtMs = yield* Ref.get(lastProgressBroadcastAtRef);
               if (
                 !shouldBroadcastDownloadProgress(
-                  state,
+                  state.downloadPercent,
                   progress.percent,
                   nowMs,
                   lastBroadcastAtMs,
@@ -1939,7 +1931,7 @@ export const make = Effect.gen(function* () {
               version: info.version,
               channel: state.channel,
             });
-            // Its progress events left the updater "downloading", which would block every check.
+            // Staying "downloading" would block every check.
             if (state.status === "downloading") {
               yield* setState(
                 reduceDesktopUpdateStateOnNoUpdate(state, yield* currentIsoTimestamp),

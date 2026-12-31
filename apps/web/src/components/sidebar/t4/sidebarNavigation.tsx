@@ -5,6 +5,7 @@ import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { isElectron } from "../../../env";
 import { useClientSettings, useClientSettingsHydrated } from "../../../hooks/useSettings";
 import { isModelPickerOpen } from "../../../modelPickerVisibility";
+import { isKeyForDialog } from "../../../lib/openModal";
 import { registerCommands, registerMenuAction } from "../../../shortcuts/dispatcher";
 import { HistorySwipeNavigation } from "../../HistorySwipeNavigation";
 import { closeAppModalWithRouter, getMainAppHref, isSidebarUtilityPage } from "../mainAppLocation";
@@ -45,7 +46,12 @@ function registerUtilityPageEscapeCommand(router: AnyRouter): () => void {
           event.repeat ||
           event.isComposing ||
           event.keyCode === 229 ||
-          event.key !== "Escape"
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.shiftKey ||
+          event.key !== "Escape" ||
+          isKeyForDialog(event)
         ) {
           return;
         }

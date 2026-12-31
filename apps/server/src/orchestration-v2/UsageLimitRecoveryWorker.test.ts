@@ -245,6 +245,11 @@ const failedThread = (failedAgoMs: number, resetAgoMs: number) => {
     pendingRuntimeRequest: null,
     limitRecovery: null,
     snoozedUntil: null,
+    lineage: {
+      parentThreadId: null,
+      rootThreadId: ThreadId.make("thread:limited"),
+      relationshipToParent: null,
+    },
   };
   return candidate;
 };
@@ -493,6 +498,11 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
       pendingRuntimeRequest: null,
       limitRecovery: null,
       snoozedUntil: null,
+      lineage: {
+        parentThreadId: null,
+        rootThreadId: ThreadId.make("thread:agy-1"),
+        relationshipToParent: null,
+      },
     };
     return candidate;
   };
@@ -673,6 +683,11 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
                       pendingRuntimeRequest: null,
                       limitRecovery: null,
                       snoozedUntil: null,
+                      lineage: {
+                        parentThreadId: null,
+                        rootThreadId: ThreadId.make("thread:agy-1"),
+                        relationshipToParent: null,
+                      },
                     },
                   ],
             ),
@@ -758,6 +773,11 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
                   pendingRuntimeRequest: null,
                   limitRecovery: null,
                   snoozedUntil: null,
+                  lineage: {
+                    parentThreadId: null,
+                    rootThreadId: ThreadId.make("thread:agy-x"),
+                    relationshipToParent: null,
+                  },
                 },
                 // Thread Y failed on the configured fallback model (Claude Opus 5.5) later in the same sweep.
                 {
@@ -779,6 +799,11 @@ describe("fallbackSwitchCommand and fallbackRestoreCommand", () => {
                   pendingRuntimeRequest: null,
                   limitRecovery: null,
                   snoozedUntil: null,
+                  lineage: {
+                    parentThreadId: null,
+                    rootThreadId: ThreadId.make("thread:claude-y"),
+                    relationshipToParent: null,
+                  },
                 },
               ]),
             getFallbackRestoreCandidates: Effect.succeed([]),

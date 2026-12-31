@@ -15,6 +15,7 @@ import {
   prewarmEnvironmentSpeech,
   selectEnvironmentSpeechModel,
   VoiceTranscriptionError,
+  voiceDestinationDisconnected,
   voiceInputBlocksSubmission,
 } from "@t3tools/client-runtime/voice-input";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
@@ -165,6 +166,7 @@ export function useVoiceTranscriptionDestination() {
       ? grant.destination.environmentId
       : null;
   const environment = useEnvironment(environmentId);
+  const disconnected = voiceDestinationDisconnected(environment?.connection.phase);
   const clientHost = useIsClientHostEnvironment(environmentId);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryIsClientHost = useIsClientHostEnvironment(primaryEnvironmentId);
@@ -208,6 +210,8 @@ export function useVoiceTranscriptionDestination() {
         ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`
         : (environment?.label ?? null),
     prepared: supported && canDictate && !staleEndpoint ? connection : null,
+    // Names the chosen environment while it is out of reach.
+    ...(disconnected && environment !== null ? { disconnectedLabel: environment.label } : {}),
   };
 }
 
@@ -597,8 +601,28 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   );
 
   const start = useStableCallback(async () => {
-    if (latestRef.current.input.disabled || (session && voiceInputBlocksSubmission(session.state)))
+    if (session && voiceInputBlocksSubmission(session.state)) return;
+    if (!rawAudio && destination.disconnectedLabel !== undefined) {
+      // Never another machine: that would send audio somewhere the person did not choose.
+      // Shown even while disabled: a thread on that same machine disables its composer.
+      const notice = toastManager.add({
+        id: "voice-destination-disconnected",
+        type: "error",
+        title: m(msg`${{ environment: destination.disconnectedLabel }} is not connected.`),
+        description: m(
+          msg("Reconnect it, or choose another place to transcribe in Voice settings."),
+        ),
+        actionProps: {
+          children: m(msg("Voice settings")),
+          onClick: () => {
+            toastManager.close(notice);
+            void navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
+          },
+        },
+      });
       return;
+    }
+    if (latestRef.current.input.disabled) return;
     if (session !== destinationSession && session?.state.phase === "error") session.cancel();
     if (rawAudio) {
       if (destinationSession) await destinationSession.start(createTarget());
@@ -729,6 +753,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       ? Boolean(destination.localDefaultEnvironmentId) ||
         (Boolean(destination.offerFirstRunSetup) && input.offerSetup !== false)
       : onDevice ||
+        destination.disconnectedLabel !== undefined ||
         (prepared !== null &&
           (cloudProvider !== undefined ||
             (status?.prepared === prepared && status.value?.supported !== false)));
@@ -743,6 +768,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     status: currentStatus,
     transcriptionEnvironmentId: destination.environmentId,
     transcriptionEnvironmentLabel: destination.label,
+    /** A press only explains that the chosen machine is not connected; it never records. */
+    ...(!rawAudio && destination.disconnectedLabel !== undefined
+      ? { destinationDisconnected: true }
+      : {}),
     setup: {
       ...setupState,
       open: setup.open && !rawAudio,

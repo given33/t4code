@@ -180,6 +180,7 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
+import * as ToolFailures from "./ToolFailures.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
@@ -208,12 +209,17 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import { openQuestionsText } from "../peer/remoteQuestion.ts";
 
 const DEFAULT_SECRET_REQUEST_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
 const TASK_WAKE_EVENTS = [
   { thread: "parent", eventType: "subagent.updated" },
   { thread: "child", eventType: "run.updated" },
+  { thread: "child", eventType: "run.created" },
+  { thread: "child", eventType: "thread.metadata-updated" },
+  { thread: "child", eventType: "thread.settled" },
+  { thread: "child", eventType: "thread.archived" },
   { thread: "child", eventType: "subagent.updated" },
   { thread: "child", eventType: "provider-thread.updated" },
   { thread: "child", eventType: "runtime-request.updated" },
@@ -349,13 +355,22 @@ export function threadManagementFailure(error: unknown): OrchestratorMcpFailure 
     case "ThreadManagementThreadNotInterruptibleError":
       return failure("thread_not_interruptible", error.message);
     case "ThreadManagementProjectionLoadError":
-    case "ThreadManagementProjectThreadsListError":
+      return ToolFailures.orchestrationFailure(
+        error.afterDispatch ? "post_dispatch" : "target",
+        error.message,
+      );
     case "ThreadManagementDurableRunProjectionError":
+      return ToolFailures.orchestrationFailure("post_dispatch", error.message);
+    case "ThreadManagementProjectThreadsListError":
       return failure("orchestration_error", error.message);
     case "ThreadManagementProviderInstanceDisabledError":
       return failure("invalid_request", error.message);
   }
 }
+
+const threadRecordFailure =
+  (stage: "caller" | "target" | "timeline" | "messages" | "acknowledge") => (error: unknown) =>
+    ToolFailures.atStage(threadManagementFailure(error), stage);
 
 // Without a reason, a Stop reads as the user's (see RUN_STOPPED_BY_USER_REASON).
 function agentStopReason(reason: string | undefined): string {
@@ -856,9 +871,13 @@ function delegatedTaskWork(
     "runs" | "messages" | "contextTransfers" | "subagents" | "providerThreads"
   >,
   task: OrchestrationV2Subagent,
+  limitedRunIds: ReadonlySet<RunId>,
 ) {
   const childRun = delegatedTaskRun(child, task);
-  const progress = delegatedTaskProgress(child);
+  const progress = delegatedTaskProgress(child, {
+    unsettled: task.result === null && task.cancelledRunId === undefined,
+    limitedRunIds,
+  });
   const followupRuns =
     childRun?.delegatedTaskId === task.id ? delegatedTaskRuns(child, task.id) : undefined;
   const taskResultRun =
@@ -867,6 +886,7 @@ function delegatedTaskWork(
       : delegatedTaskResultRun(
           followupRuns,
           task.cancelledRunId === undefined ? child.messages : [],
+          limitedRunIds,
         );
   return { childRun, progress, followupRuns, taskResultRun };
 }
@@ -886,11 +906,12 @@ function followupWakesParent(
 function hasPendingChildRuns(
   childProjection: Pick<OrchestrationV2ThreadProjection, "runs">,
   delegatedRun: OrchestrationV2Run | undefined,
+  limitedRunIds: ReadonlySet<RunId>,
 ): boolean {
   return childProjection.runs.some(
     (run) =>
       !ThreadManagementService.isTerminalRunStatus(run.status) &&
-      !(run.status === "queued" && run.queueHeld === true) &&
+      !(run.status === "queued" && (run.queueHeld === true || limitedRunIds.has(run.id))) &&
       (delegatedRun === undefined || run.ordinal > delegatedRun.ordinal),
   );
 }
@@ -1985,7 +2006,7 @@ const make = Effect.gen(function* () {
   const loadCallerRecords = <K extends "runs">(threadId: ThreadId, fields: ReadonlyArray<K>) =>
     loadThreadRecords(threadId, fields, {
       runStatuses: ThreadManagementService.ACTIVE_RUN_STATUSES,
-    });
+    }).pipe(Effect.mapError((error) => ToolFailures.atStage(error, "caller")));
 
   // A dispatcher thread holds thousands of tasks, each with its full prompt; read only the ones named.
   const loadTasks = (threadId: ThreadId, taskIds: ReadonlyArray<NodeId>) =>
@@ -2046,7 +2067,7 @@ const make = Effect.gen(function* () {
   ) {
     const shell = yield* threadManagement
       .getThreadShell(threadId)
-      .pipe(Effect.mapError(threadManagementFailure));
+      .pipe(Effect.mapError(threadRecordFailure("target")));
     if (shell === null || shell.deletedAt !== null) {
       return yield* threadNotFound(
         threadManagement,
@@ -2107,7 +2128,7 @@ const make = Effect.gen(function* () {
     if (parent.thread.archivedAt === null && activeRun === undefined) {
       // Decide from this one fresh snapshot: a run may have started since `parent` was read.
       return threadManagement.getThreadShell(parent.thread.id).pipe(
-        Effect.mapError(threadManagementFailure),
+        Effect.mapError(threadRecordFailure("caller")),
         Effect.flatMap((shell) =>
           isLiveCallerShell(shell, scope.thread?.providerInstanceId)
             ? Effect.void
@@ -2151,14 +2172,14 @@ const make = Effect.gen(function* () {
     const { parent } = yield* loadCaller(scope, []);
     const exactShell = yield* threadManagement
       .getThreadShell(threadId)
-      .pipe(Effect.mapError(threadManagementFailure));
+      .pipe(Effect.mapError(threadRecordFailure("target")));
     const candidate = exactShell === null ? readableDelegatedTaskId(threadId) : null;
     const shell =
       candidate === null
         ? exactShell
         : yield* threadManagement
             .getThreadShell(candidate)
-            .pipe(Effect.mapError(threadManagementFailure));
+            .pipe(Effect.mapError(threadRecordFailure("target")));
     if (shell === null || shell.deletedAt !== null) {
       return yield* threadNotFound(
         threadManagement,
@@ -2194,7 +2215,7 @@ const make = Effect.gen(function* () {
         runtimeRequestStatuses: ["pending"],
       }),
       threadManagement.getRunCount(shell.id),
-    ]).pipe(Effect.mapError(threadManagementFailure));
+    ]).pipe(Effect.mapError(threadRecordFailure("target")));
     const { providerTurns } =
       records.runs.length === 0
         ? { providerTurns: [] }
@@ -2612,7 +2633,7 @@ const make = Effect.gen(function* () {
     if (task.childThreadId === null) {
       return yield* readRemoteTask(scope, task, waitTimedOut, source);
     }
-    const childControls = yield* threadManagement
+    const records = yield* threadManagement
       .getThreadRecords(
         task.childThreadId,
         [
@@ -2634,9 +2655,14 @@ const make = Effect.gen(function* () {
         },
       )
       .pipe(Effect.mapError(threadManagementFailure));
+    const { limitedRunIds, subagents } = yield* threadManagement
+      .delegatedWaitState(task.childThreadId, records)
+      .pipe(Effect.mapError(threadManagementFailure));
+    const childControls = { ...records, subagents };
     const { childRun, progress, followupRuns, taskResultRun } = delegatedTaskWork(
       childControls,
       task,
+      limitedRunIds,
     );
     const taskWorkState =
       followupRuns === undefined
@@ -2764,7 +2790,7 @@ const make = Effect.gen(function* () {
       childNodeId: task.id,
       status,
       workState,
-      hasPendingChildRuns: hasPendingChildRuns(childControls, childRun),
+      hasPendingChildRuns: hasPendingChildRuns(childControls, childRun, limitedRunIds),
       providerInstanceId: modelSelection.instanceId,
       model: modelSelection.model,
       executedModel: runExecutedModel(childControls, executionRun),
@@ -2904,6 +2930,12 @@ const make = Effect.gen(function* () {
     ) {
       yield* acknowledgeTask(scope, task.id, source);
     }
+    // A parent that reads the result here may never get the completion message that says this too.
+    const next = terminal
+      ? openQuestionsText([task]).trimEnd()
+      : task.completionDelivery?.state === "disposed"
+        ? ""
+        : ORCHESTRATOR_MCP_RUNNING_TASK_NEXT;
     return {
       taskId: task.id,
       childThreadId: null,
@@ -2934,6 +2966,7 @@ const make = Effect.gen(function* () {
       hasPendingQuestion: false,
       pendingApproval: null,
       waitTimedOut,
+      ...(next === "" ? {} : { next }),
     } satisfies OrchestratorMcpDelegateTaskResult;
   });
 
@@ -4692,7 +4725,7 @@ const make = Effect.gen(function* () {
           view,
           ...(input.itemId === undefined ? {} : { itemId: input.itemId }),
         })
-        .pipe(Effect.mapError(threadManagementFailure));
+        .pipe(Effect.mapError(threadRecordFailure("timeline")));
       const { itemId } = input;
       const exactActivity = view === "activity" && itemId !== undefined;
       let timeline = visible;
@@ -4704,7 +4737,7 @@ const make = Effect.gen(function* () {
       ) {
         const { contextHandoffs } = yield* threadManagement
           .getThreadRecords(shell.id, ["contextHandoffs"], { fullHandoffOmittingItemId: itemId })
-          .pipe(Effect.mapError(threadManagementFailure));
+          .pipe(Effect.mapError(threadRecordFailure("timeline")));
         // The handoff records fork-time visibility. Live timelines hide side chat prefixes
         // and runs the source later rewound, even when a descendant inherited them.
         if (contextHandoffs.length > 0) {
@@ -4748,7 +4781,7 @@ const make = Effect.gen(function* () {
         ([threadId, messageIds]) =>
           threadManagement.getThreadRecords(threadId, ["messages"], { messageIds }).pipe(
             Effect.map((records) => [threadId, records.messages] as const),
-            Effect.mapError(threadManagementFailure),
+            Effect.mapError(threadRecordFailure("messages")),
           ),
         { concurrency: 1 },
       );
@@ -4813,7 +4846,7 @@ const make = Effect.gen(function* () {
                 subagents: yield* loadTasks(
                   parent.thread.id,
                   directChildTaskIds(target, returnedRunIds),
-                ),
+                ).pipe(Effect.mapError((error) => ToolFailures.atStage(error, "acknowledge"))),
               },
               target,
               returnedRunIds,
@@ -4836,7 +4869,7 @@ const make = Effect.gen(function* () {
               turnItemRunIds: [run.id],
               turnItemTypes: SUBAGENT_RESULT_TURN_ITEM_TYPES,
             })
-            .pipe(Effect.mapError(threadManagementFailure));
+            .pipe(Effect.mapError(threadRecordFailure("acknowledge")));
           if (
             pageIncludesTerminalTaskResult({
               items,
@@ -4844,7 +4877,9 @@ const make = Effect.gen(function* () {
               target: { ...target, ...resultRecords },
             })
           ) {
-            yield* readTask(scope as McpThreadInvocationScope, task.id, "t3_thread_read");
+            yield* readTask(scope as McpThreadInvocationScope, task.id, "t3_thread_read").pipe(
+              Effect.mapError((error) => ToolFailures.atStage(error, "acknowledge")),
+            );
           }
         }
       }
@@ -4904,8 +4939,8 @@ const make = Effect.gen(function* () {
               : error._tag === "OrchestratorSteerBlockedByQuestionError" ||
                   error._tag === "OrchestratorSubagentThreadReadOnlyError"
                 ? failure("thread_not_sendable", error.message)
-                : failure(
-                    "orchestration_error",
+                : ToolFailures.orchestrationFailure(
+                    "dispatch",
                     `Unable to send to thread ${input.threadId}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
                   ),
           ),
@@ -5030,7 +5065,10 @@ const make = Effect.gen(function* () {
             },
           )
           .pipe(Effect.mapError(threadManagementFailure));
-        const { taskResultRun } = delegatedTaskWork(child, ownedTask);
+        const { limitedRunIds } = yield* threadManagement
+          .delegatedWaitState(input.threadId, child)
+          .pipe(Effect.mapError(threadManagementFailure));
+        const { taskResultRun } = delegatedTaskWork(child, ownedTask, limitedRunIds);
         wakesCaller =
           taskResultRun === undefined ||
           !(yield* threadManagement

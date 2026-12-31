@@ -324,65 +324,80 @@ describe("DesktopUpdates automatic updates (T4)", () => {
     }),
   );
 
-  it.effect("broadcasts fine-grained download progress with speed and byte totals", () => {
-    const harness = makeHarness({ autoUpdateMode: "manual" });
+  it.effect("broadcasts fine-grained download progress with speed and byte totals", () =>
+    Effect.gen(function* () {
+      const downloadStarted = yield* Deferred.make<void>();
+      const releaseDownload = yield* Deferred.make<void>();
+      const harness = makeHarness({
+        autoUpdateMode: "manual",
+        downloadUpdate: Deferred.succeed(downloadStarted, undefined).pipe(
+          Effect.andThen(Deferred.await(releaseDownload)),
+        ),
+      });
 
-    return Effect.scoped(
-      Effect.gen(function* () {
-        const updates = yield* DesktopUpdates.DesktopUpdates;
-        yield* updates.configure;
-        harness.emit("update-available", { version: "1.2.4" });
-        yield* flushCallbacks;
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          harness.emit("update-available", { version: "1.2.4" });
+          yield* flushCallbacks;
 
-        harness.emit("download-progress", {
-          percent: 12.2,
-          bytesPerSecond: 4_200_000,
-          transferred: 12_200_000,
-          total: 100_000_000,
-        });
-        yield* flushCallbacks;
-        const first = yield* updates.getState;
-        assert.equal(first.status, "downloading");
-        assert.equal(first.downloadPercent, 12.2);
-        assert.equal(first.downloadBytesPerSecond, 4_200_000);
-        assert.equal(first.downloadTransferredBytes, 12_200_000);
-        assert.equal(first.downloadTotalBytes, 100_000_000);
+          const downloadFiber = yield* updates.download.pipe(Effect.forkScoped);
+          yield* Deferred.await(downloadStarted);
 
-        const countAfterFirst = harness.sentStates.length;
-        harness.emit("download-progress", {
-          percent: 12.6,
-          bytesPerSecond: 3_900_000,
-          transferred: 12_600_000,
-          total: 100_000_000,
-        });
-        yield* flushCallbacks;
-        assert.equal(harness.sentStates.length, countAfterFirst);
+          harness.emit("download-progress", {
+            percent: 12.2,
+            bytesPerSecond: 4_200_000,
+            transferred: 12_200_000,
+            total: 100_000_000,
+          });
+          yield* flushCallbacks;
+          const first = yield* updates.getState;
+          assert.equal(first.status, "downloading");
+          assert.equal(first.downloadPercent, 12.2);
+          assert.equal(first.downloadBytesPerSecond, 4_200_000);
+          assert.equal(first.downloadTransferredBytes, 12_200_000);
+          assert.equal(first.downloadTotalBytes, 100_000_000);
 
-        harness.emit("download-progress", {
-          percent: 13.1,
-          bytesPerSecond: 5_100_000,
-          transferred: 13_100_000,
-          total: 100_000_000,
-        });
-        yield* flushCallbacks;
-        const second = yield* updates.getState;
-        assert.equal(second.downloadPercent, 13.1);
-        assert.equal(second.downloadBytesPerSecond, 5_100_000);
+          const countAfterFirst = harness.sentStates.length;
+          harness.emit("download-progress", {
+            percent: 12.6,
+            bytesPerSecond: 3_900_000,
+            transferred: 12_600_000,
+            total: 100_000_000,
+          });
+          yield* flushCallbacks;
+          assert.equal(harness.sentStates.length, countAfterFirst);
 
-        yield* TestClock.adjust("500 millis");
-        harness.emit("download-progress", {
-          percent: 13.4,
-          bytesPerSecond: 2_800_000,
-          transferred: 13_400_000,
-          total: 100_000_000,
-        });
-        yield* flushCallbacks;
-        const third = yield* updates.getState;
-        assert.equal(third.downloadBytesPerSecond, 2_800_000);
-        assert.equal(third.downloadTransferredBytes, 13_400_000);
-      }),
-    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
-  });
+          harness.emit("download-progress", {
+            percent: 13.1,
+            bytesPerSecond: 5_100_000,
+            transferred: 13_100_000,
+            total: 100_000_000,
+          });
+          yield* flushCallbacks;
+          const second = yield* updates.getState;
+          assert.equal(second.downloadPercent, 13.1);
+          assert.equal(second.downloadBytesPerSecond, 5_100_000);
+
+          yield* TestClock.adjust("500 millis");
+          harness.emit("download-progress", {
+            percent: 13.4,
+            bytesPerSecond: 2_800_000,
+            transferred: 13_400_000,
+            total: 100_000_000,
+          });
+          yield* flushCallbacks;
+          const third = yield* updates.getState;
+          assert.equal(third.downloadBytesPerSecond, 2_800_000);
+          assert.equal(third.downloadTransferredBytes, 13_400_000);
+
+          yield* Deferred.succeed(releaseDownload, undefined);
+          yield* Fiber.join(downloadFiber);
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    }),
+  );
 
   it.effect("broadcasts installing state while restarting and clears it if install fails", () => {
     let sawInstallingDuringStop = false;
