@@ -129,12 +129,14 @@ describe("ThreadDetailsContext & ThreadDetailsConnectors", () => {
       </StrictMode>,
     );
 
-    const toggle = page.getByRole("button", { name: "Context: 44% used" });
+    const toggle = page.getByRole("button", { name: /^Context: 44% used/ });
     await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(toggle.getByText("106k / 240k")).toBeVisible();
     await expect.element(page.getByText("System prompt")).not.toBeInTheDocument();
 
     await userEvent.click(toggle);
     expect(onRefresh).toHaveBeenCalledTimes(1);
+    await expect.element(toggle.getByText("44%")).toBeVisible();
     await expect.element(page.getByText("106k / 240k tokens")).toBeVisible();
     await expect.element(page.getByText("System prompt")).toBeVisible();
     await expect.element(page.getByText("MCP tools (deferred)")).toBeVisible();
@@ -156,7 +158,7 @@ describe("ThreadDetailsContext & ThreadDetailsConnectors", () => {
     ).toBe(true);
   });
 
-  it("renders a clean non-expandable single row for providers without native categories", async () => {
+  it("switches between tokens and percent without expanding estimated categories", async () => {
     resetState();
     await using _screen = await render(
       <StrictMode>
@@ -192,8 +194,14 @@ describe("ThreadDetailsContext & ThreadDetailsConnectors", () => {
       </StrictMode>,
     );
 
-    await expect.element(page.getByText("39%")).toBeVisible();
-    await expect.element(page.getByRole("button", { name: /Context/i })).not.toBeInTheDocument();
+    const row = page.getByRole("button", { name: /Context/i });
+    await expect.element(row.getByText("78k / 200k")).toBeVisible();
+    await expect.element(row).not.toHaveAttribute("aria-expanded");
+    await userEvent.click(row);
+    await expect.element(row.getByText("39%")).toBeVisible();
+    await expect.element(page.getByText("Messages")).not.toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(row.getByText("78k / 200k")).toBeVisible();
   });
 
   it("shows connector attention count collapsed and supports reconnect and toggle when expanded", async () => {

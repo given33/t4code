@@ -258,7 +258,10 @@ function setup(input: {
     state.configLoaded
       ? {
           scratchWorkspaceRoot: SCRATCH_ROOT,
-          environment: { capabilities: { pullRequests: true } },
+          environment: {
+            capabilities: { pullRequests: true },
+            platform: { os: "darwin", arch: "arm64" },
+          },
           settings: {},
         }
       : undefined,

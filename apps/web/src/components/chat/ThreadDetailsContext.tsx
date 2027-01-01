@@ -1,4 +1,7 @@
-import type { ProviderContextBreakdown, ProviderContextCategoryId } from "@t3tools/contracts/provider";
+import type {
+  ProviderContextBreakdown,
+  ProviderContextCategoryId,
+} from "@t3tools/contracts/provider";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react";
@@ -102,7 +105,7 @@ export function ThreadDetailsContext({
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const [expanded, setExpanded] = useState(false);
+  const [display, setDisplay] = useState<"tokens" | "percent" | "breakdown">("tokens");
   const [hoveredSegmentKey, setHoveredSegmentKey] = useState<string | null>(null);
   const [mcpToolsOpen, setMcpToolsOpen] = useState(false);
   const [memoryFilesOpen, setMemoryFilesOpen] = useState(false);
@@ -137,7 +140,11 @@ export function ThreadDetailsContext({
       mcpTools.length > 0 ||
       memoryFiles.length > 0 ||
       skills.length > 0);
-  const isExpanded = expanded && hasExpandableDetails;
+  const isExpanded = hasExpandableDetails && display === "breakdown";
+  const percentValue = view.usedPercent !== null ? `${view.usedPercent}%` : null;
+  const canTogglePercent =
+    !hasExpandableDetails && view.maxTokens !== null && percentValue !== null;
+  const showPercent = isExpanded || (canTogglePercent && display === "percent");
 
   const showCompactAction = Boolean(compaction?.available);
   const showCompactionFooter =
@@ -194,7 +201,11 @@ export function ThreadDetailsContext({
       ? gt`Context: ${{ used: view.usedPercent }}% used`
       : gt`Context: ${{ usedTokens: usedTokensText }} tokens used`;
 
-  const percentLabel = (
+  const tokenSummary =
+    view.maxTokens !== null
+      ? gt`${{ used: view.totalTokens.toLocaleString(locale) }} of ${{ max: view.maxTokens.toLocaleString(locale) }} tokens`
+      : null;
+  const valueLabel = (
     <span
       className={cn(
         "shrink-0 text-xs font-medium tabular-nums",
@@ -205,7 +216,7 @@ export function ThreadDetailsContext({
             : "text-foreground/80",
       )}
     >
-      {view.usedPercent !== null ? `${view.usedPercent}%` : usedTokensText}
+      {showPercent ? percentValue : compactValue}
     </span>
   );
 
@@ -219,17 +230,21 @@ export function ThreadDetailsContext({
         <Tooltip>
           <TooltipTrigger
             render={
-              hasExpandableDetails ? (
+              hasExpandableDetails || canTogglePercent ? (
                 <ThreadDetailsControl
                   variant="ghost"
                   size="sm"
                   part="row"
-                  aria-expanded={isExpanded}
-                  aria-label={rowAriaLabel}
+                  aria-expanded={hasExpandableDetails ? isExpanded : undefined}
+                  aria-pressed={canTogglePercent ? showPercent : undefined}
+                  aria-label={tokenSummary ? `${rowAriaLabel}. ${tokenSummary}` : rowAriaLabel}
                   onClick={() => {
-                    const next = !expanded;
-                    setExpanded(next);
-                    if (next) onRefresh?.();
+                    if (canTogglePercent) {
+                      setDisplay(showPercent ? "tokens" : "percent");
+                      return;
+                    }
+                    setDisplay(isExpanded ? "tokens" : "breakdown");
+                    if (!isExpanded) onRefresh?.();
                   }}
                 />
               ) : (
@@ -258,7 +273,7 @@ export function ThreadDetailsContext({
                 {renderProgressBar("h-[5px]", false)}
               </span>
             )}
-            {percentLabel}
+            {valueLabel}
             {hasExpandableDetails ? (
               <ChevronDownIcon
                 aria-hidden
@@ -273,11 +288,7 @@ export function ThreadDetailsContext({
           <TooltipPopup side="left" sideOffset={16}>
             <div className="flex flex-col gap-0.5">
               <span className="text-foreground">{rowAriaLabel}</span>
-              {view.maxTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {gt`${{ used: view.totalTokens.toLocaleString(locale) }} of ${{ max: view.maxTokens.toLocaleString(locale) }} tokens`}
-                </span>
-              ) : null}
+              {tokenSummary ? <span className="text-muted-foreground">{tokenSummary}</span> : null}
               {view.autoCompactThreshold !== null && view.autoCompactThreshold > 0 ? (
                 <span className="text-muted-foreground">
                   {formatContextWindowCompactionMessage(view.autoCompactThreshold, m)}
