@@ -3,6 +3,7 @@ import {
   isIntermediateCheckpointBaseline,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2ProjectedTurnItem,
@@ -709,6 +710,12 @@ export function projectContextHandoffForWire(
   };
 }
 
+function projectMessageForWire(message: OrchestrationV2ConversationMessage) {
+  if (message.sentFrom === undefined) return message;
+  const { sentFrom: _sentFrom, ...projected } = message;
+  return projected;
+}
+
 export function projectThreadProjectionForWire(
   projection: OrchestrationV2ThreadProjection,
   options?: WireProjectionOptions,
@@ -724,6 +731,7 @@ export function projectThreadProjectionForWire(
   };
   return {
     ...projection,
+    messages: projection.messages.map(projectMessageForWire),
     checkpoints: projection.checkpoints.map(projectRewindCheckpoint),
     contextHandoffs: projection.contextHandoffs.map(projectContextHandoffForWire),
     ...(options?.compactItemBodies === true
@@ -740,6 +748,10 @@ export function projectThreadProjectionForWire(
 export function projectDomainEventForWire(
   event: OrchestrationV2DomainEvent,
 ): OrchestrationV2DomainEvent {
+  if (event.type === "message.updated") {
+    const payload = projectMessageForWire(event.payload);
+    return payload === event.payload ? event : { ...event, payload };
+  }
   return event.type === "turn-item.updated"
     ? { ...event, payload: projectTurnItemForWire(event.payload) }
     : event.type === "context-handoff.updated"

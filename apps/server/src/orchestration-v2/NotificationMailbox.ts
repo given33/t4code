@@ -45,7 +45,8 @@ function isThreadMessage(message: PromptMessage, opensThread: boolean) {
     !message.context?.records.length &&
     message.createdBy === "agent" &&
     (message.senderThreadId !== undefined || message.linkedSender !== undefined) &&
-    withMessageSenderNote(message, message.text) !== message.text
+    // Test whether the text can take a reference even if the user's sender notes are off.
+    withMessageSenderNote(message, message.text, { mode: "default" }) !== message.text
   );
 }
 
