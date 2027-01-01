@@ -959,7 +959,13 @@ it("picks the highlighted suggestion by keyboard and pointer, and forgets the hi
     }),
   );
   using _environment = installFakeEnvironment([thread]);
-  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`, () =>
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+      mentionMenu: { threads: "off", machines: "off", models: "off", files: "always" },
+    }),
+  );
   const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
   await userEvent.click(editor);
   // Enter inserts the row the editor names, so it must be the one shown as selected.
