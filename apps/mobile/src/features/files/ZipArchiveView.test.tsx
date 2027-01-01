@@ -22,6 +22,7 @@ vi.mock("../../state/assets", () => ({
   useFreshAssetUrl: () => AsyncResult.success({ url: "file:///first.zip", authorizedAt: 0 }),
 }));
 
+vi.mock("uniwind", () => ({ withUniwind: (component: unknown) => component }));
 vi.mock("react-native", () => {
   const Slot = (props: { readonly children?: ReactNode }) => <div>{props.children}</div>;
   return {

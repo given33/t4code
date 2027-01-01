@@ -177,7 +177,10 @@ describe("mobile theme token readability", () => {
       const relativePath = NodePath.relative(MOBILE_ROOT, filePath);
       const lines = NodeFS.readFileSync(filePath, "utf8").split("\n");
       lines.forEach((line, index) => {
-        for (const match of line.matchAll(
+        // Skip source comments and translation metadata, neither of which is a utility class.
+        if (line.trimStart().startsWith("//")) return;
+        const source = line.replace(/\bcontext:\s*"[^"]*"/g, "");
+        for (const match of source.matchAll(
           /(?:^|[\s"`'(:])((?:text|bg|border|accent)-[a-z0-9-]+)(?:\/[0-9]+)?(?![a-zA-Z0-9_-])/g,
         )) {
           const full = match[1];

@@ -158,7 +158,7 @@ export function T4MobileRememberSecretToggle(props: {
             <SymbolView
               name="checkmark"
               size={10}
-              tintColorClassName="accent-background"
+              tintColorClassName="accent-screen"
               type="monochrome"
             />
           ) : null}

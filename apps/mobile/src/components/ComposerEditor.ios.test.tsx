@@ -99,6 +99,9 @@ function emit(value: string, resetGeneration = native.resetGeneration) {
   });
 }
 
+vi.mock("../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: vi.fn() }));
+vi.mock("../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn() }));
+vi.mock("../state/plugins", () => ({ useMobileComposerPluginLinkTokens: () => [] }));
 vi.mock("expo", () => ({ requireNativeView: () => NativeView }));
 // Vite resolves the platform-neutral module; the race lives in the iOS editor.
 vi.mock("../native/T3ComposerEditor", () => import("../native/T3ComposerEditor.ios"));

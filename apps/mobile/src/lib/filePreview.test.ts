@@ -88,6 +88,7 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => ({ name: "Thread", params: {} }),
   useFocusEffect: (callback: () => (() => void) | undefined) => useEffect(callback, [callback]),
 }));
+vi.mock("react-native-gesture-handler", () => ({}));
 vi.mock("react-native", () => ({
   Platform: { OS: "android", select: (values: { android?: unknown }) => values.android },
   StyleSheet: { create: (styles: unknown) => styles },
@@ -128,6 +129,7 @@ vi.mock("../components/ui/Button", () => ({
     createElement("button", { onClick: props.onPress, disabled: props.disabled }, props.label),
 }));
 vi.mock("expo", () => ({
+  requireOptionalNativeModule: () => null,
   requireNativeModule: () => ({ is24HourFormat: () => true }),
   useEvent: (_player: unknown, _event: unknown, initial: unknown) => initial,
   useReleasingSharedObjectWithLifecycle: (
@@ -151,7 +153,8 @@ vi.mock("../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: 
 vi.mock("../components/MediaActionsMenu", () => ({
   MediaActionsMenu: ({ children }: { children?: ReactNode }) => children,
 }));
-vi.mock("../state/mediaActions", () => ({
+vi.mock("../state/mediaActions", async () => ({
+  AssistantImageCitationSourceContext: (await import("react")).createContext(null),
   useMediaActions: () => ({ sharing: false, actions: [] }),
 }));
 vi.mock("./videoAudioSession", () => ({
@@ -201,11 +204,11 @@ vi.mock("../state/session", () => ({
 }));
 vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
-vi.mock("../features/threads/useThreadChipIcons", () => ({ useThreadChipIcons: () => new Map() }));
 vi.mock("../features/threads/useLiveThreadLinkLabels", () => ({
   useLiveThreadLinkLabels: (text: string) => text,
 }));
 vi.mock("../state/entities", () => ({
+  useThreadChipIcons: () => new Map(),
   useEnvironmentPreviewTunnelOff: () => false,
 }));
 vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() }));
@@ -266,6 +269,7 @@ vi.mock("react-native-reanimated", () => {
   const transition = { delay: () => transition, duration: () => transition };
   return {
     default: { View: ({ children }: { children?: ReactNode }) => children },
+    Easing: { bezier: () => (t: number) => t },
     FadeIn: transition,
     FadeInDown: transition,
     FadeInUp: transition,
@@ -278,7 +282,7 @@ vi.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
 vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo/fetch", () => ({}));
 vi.mock("react-native-svg", () => ({}));
-vi.mock("uniwind", () => ({}));
+vi.mock("uniwind", () => ({ withUniwind: (component: unknown) => component }));
 vi.mock("../components/ui/Dialog", () => ({}));
 vi.mock("../components/ui/Sheet", () => ({
   Sheet: ({ children }: { children?: ReactNode }) => children,

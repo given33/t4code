@@ -59,11 +59,17 @@ describe("withAndroidWindowDisplayMetrics", () => {
   it("rebinds the generated activity after root installation and configuration changes, preserving orientation", async () => {
     const result = await prebuildMainActivity(template);
 
-    expect(methodBody(result, "setContentView")).toMatch(
-      /^super\.setContentView\(view\)\s+DisplayMetricsHolder\.initDisplayMetrics\(this\)$/,
+    const install = methodBody(result, "setContentView");
+    expect(install).toMatch(/^super\.setContentView\(view\)\s+bindWindowDisplayMetrics\(\)/);
+    expect(install).toMatch(
+      /densityDpi != resources\.displayMetrics\.densityDpi\) \{\s+bindWindowDisplayMetrics\(\)/,
     );
+    expect(install).toContain("addOnPreDrawListener");
+    const bind = methodBody(result, "bindWindowDisplayMetrics");
+    expect(bind).toContain("DisplayMetricsHolder.initDisplayMetrics(this)");
+    expect(bind).toContain("DisplayMetricsHolder.setScreenDisplayMetrics(");
     expect(methodBody(result, "onConfigurationChanged")).toMatch(
-      /^super\.onConfigurationChanged\(newConfig\)\s+DisplayMetricsHolder\.initDisplayMetrics\(this\)\s+applyTabletOrientation\(\)$/,
+      /^super\.onConfigurationChanged\(newConfig\)\s+bindWindowDisplayMetrics\(\)[\s\S]+if \(requestedOrientation != ActivityInfo\.SCREEN_ORIENTATION_UNSPECIFIED\) \{\s+applyTabletOrientation\(\)\s+\}$/,
     );
     const onCreate = methodBody(result, "onCreate");
     expect(onCreate).toContain("applyTabletOrientation()");
@@ -81,7 +87,7 @@ describe("withAndroidWindowDisplayMetrics", () => {
     const once = await prebuildMainActivity(template);
     const twice = await prebuildMainActivity(once);
 
-    expect(methodBody(once, "setContentView")).toContain(
+    expect(methodBody(once, "bindWindowDisplayMetrics")).toContain(
       "DisplayMetricsHolder.initDisplayMetrics(this)",
     );
     expect(twice).toBe(once);

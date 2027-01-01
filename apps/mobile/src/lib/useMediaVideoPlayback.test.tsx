@@ -43,6 +43,7 @@ vi.mock("react-native", () => ({
     },
   },
 }));
+vi.mock("expo-crypto", () => ({ randomUUID: vi.fn() }));
 vi.mock("expo", async () => {
   const { useSyncExternalStore } = await import("react");
   return {

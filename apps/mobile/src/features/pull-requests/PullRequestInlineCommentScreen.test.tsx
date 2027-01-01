@@ -4,7 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 type ButtonProps = { label: string; loading?: boolean; onPress: () => void };
 const mocks = vi.hoisted(() => ({
-  flush: vi.fn<() => Promise<void>>(),
+  flush: vi.fn<() => Promise<boolean>>(),
   goBack: vi.fn(),
   isFocused: vi.fn(() => true),
   button: null as ButtonProps | null,
@@ -87,18 +87,25 @@ function renderScreen() {
   return { container, [Symbol.dispose]: () => act(() => root.unmount()) };
 }
 
-it.each([false, true])("checks focus after the draft flush (focused: %s)", async (focused) => {
-  mocks.goBack.mockClear();
-  mocks.isFocused.mockReturnValue(true);
-  using _screen = renderScreen();
-  act(() => mocks.changeText("Rename this"));
-  const write = Promise.withResolvers<void>();
-  mocks.flush.mockReturnValueOnce(write.promise);
-  act(() => mocks.button?.onPress());
-  expect(mocks.button?.loading).toBe(true);
-  expect(mocks.goBack).not.toHaveBeenCalled();
-  mocks.isFocused.mockReturnValue(focused);
-  await act(async () => write.resolve());
-  expect(mocks.button?.loading).toBe(false);
-  expect(mocks.goBack).toHaveBeenCalledTimes(focused ? 1 : 0);
-});
+it.each([
+  { focused: true, saved: true },
+  { focused: false, saved: true },
+  { focused: true, saved: false },
+])(
+  "leaves only after saving on the active screen ($focused, $saved)",
+  async ({ focused, saved }) => {
+    mocks.goBack.mockClear();
+    mocks.isFocused.mockReturnValue(true);
+    using _screen = renderScreen();
+    act(() => mocks.changeText("Rename this"));
+    const write = Promise.withResolvers<boolean>();
+    mocks.flush.mockReturnValueOnce(write.promise);
+    act(() => mocks.button?.onPress());
+    expect(mocks.button?.loading).toBe(true);
+    expect(mocks.goBack).not.toHaveBeenCalled();
+    mocks.isFocused.mockReturnValue(focused);
+    await act(async () => write.resolve(saved));
+    expect(mocks.button?.loading).toBe(false);
+    expect(mocks.goBack).toHaveBeenCalledTimes(focused && saved ? 1 : 0);
+  },
+);

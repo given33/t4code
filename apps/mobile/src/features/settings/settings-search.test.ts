@@ -55,8 +55,10 @@ describe("filterSettingsSections", () => {
     },
     { query: "appear", expected: [["Interface", ["Appearance"]]] },
     { query: "dark mode", expected: [["Interface", ["Appearance"]]] },
-    { query: "vibration", expected: [["Interface", ["Chat"]]] },
-    { query: "haptics", expected: [["Interface", ["Chat"]]] },
+    // T4 has no streaming vibration toggle. Don't link searches to an unrelated Chat page.
+    { query: "vibration", expected: [] },
+    { query: "haptics", expected: [] },
+    { query: "show voice input button", expected: [["Interface", ["Chat"]]] },
     { query: "opening threads", expected: [["Interface", ["Chat"]]] },
     { query: "read aloud", expected: [["Interface", ["Voice"]]] },
     { query: "unarchive project", expected: [["Code", ["Projects"]]] },
