@@ -88,27 +88,19 @@ vi.mock(import("~/state/issues"), async (original) => {
   const Cause = await import("effect/Cause");
   const actual = await original();
   const detailAtom = Atom.make(AsyncResult.success(detail));
-  const serviceDeskDetail = {
-    ...detail,
-    tracker: "jira",
-    host: "example.atlassian.net",
-    scope: "SUP",
-    key: "SUP-12",
-    displayKey: "SUP-12",
-    url: "https://example.atlassian.net/browse/SUP-12",
-    capabilities: { ...detail.capabilities, comment: true },
-    viewerPermissions: { ...detail.viewerPermissions, comment: true },
-    commentAudiences: true,
-  };
-  const serviceDeskAtom = Atom.make(AsyncResult.success(serviceDeskDetail));
-  const otherIssueAtom = Atom.make(
-    AsyncResult.success({
-      ...serviceDeskDetail,
-      key: "SUP-13",
-      displayKey: "SUP-13",
-      url: "https://example.atlassian.net/browse/SUP-13",
-    }),
-  );
+  const commentIssue = (key: string) =>
+    Atom.make(
+      AsyncResult.success({
+        ...detail,
+        key,
+        displayKey: "#" + key,
+        url: "https://github.com/owner/repo/issues/" + key,
+        capabilities: { ...detail.capabilities, comment: true },
+        viewerPermissions: { ...detail.viewerPermissions, comment: true },
+      }),
+    );
+  const firstIssueAtom = commentIssue("12");
+  const otherIssueAtom = commentIssue("13");
   const candidatesAtom = Atom.make(
     AsyncResult.success({
       labels: [
@@ -131,9 +123,9 @@ vi.mock(import("~/state/issues"), async (original) => {
     issueEnvironment: {
       ...actual.issueEnvironment,
       detail: (({ input }: { input: { key: string } }) =>
-        input.key === "SUP-12"
-          ? serviceDeskAtom
-          : input.key === "SUP-13"
+        input.key === "12"
+          ? firstIssueAtom
+          : input.key === "13"
             ? otherIssueAtom
             : input.key === "404"
               ? failedAtom
@@ -269,36 +261,31 @@ describe("IssueDetailPanel", () => {
     ]);
   });
 
-  it("keeps an unsent draft and its audience across issues until it posts", async () => {
+  it("keeps an unsent draft scoped to the GitHub issue until it posts", async () => {
     state.comment.mockClear();
     state.comment.mockResolvedValueOnce(AsyncResult.failure(Cause.fail("Try again")));
     const panel = (key: string) => (
       <IssueDetailPanel
         key={key}
         environmentId={EnvironmentId.make("draft-env")}
-        reference={{ ...reference, tracker: "jira" as never, scope: "SUP", key }}
+        reference={{ ...reference, key }}
       />
     );
     const body = "The billing portal is available again.";
-    await using screen = await render(panel("SUP-12"));
+    await using screen = await render(panel("12"));
     const field = screen.getByRole("textbox", { name: "Add a comment" });
     const send = screen.getByRole("button", { name: "Comment", exact: true });
-    const internal = screen.getByRole("button", { name: "Internal note" });
-    const reply = screen.getByRole("button", { name: "Reply to customer" });
 
     await userEvent.fill(field, body);
     await userEvent.keyboard("{Control>}{Alt>}{Enter}{/Alt}{/Control}");
     expect(state.comment).not.toHaveBeenCalled();
-    await internal.click();
-    await page.getByRole("menuitemradio", { name: "Reply to customer" }).click();
 
-    await screen.rerender(panel("SUP-13"));
+    await screen.rerender(panel("13"));
     await expect.element(field).toHaveValue("");
-    await expect.element(internal).toBeInTheDocument();
 
-    await screen.rerender(panel("SUP-12"));
+    await screen.rerender(panel("12"));
     await expect.element(field).toHaveValue(body);
-    await expect.element(reply).toBeInTheDocument();
+    expect(state.comment).not.toHaveBeenCalled();
     await send.click();
     await expect.element(send).toBeEnabled();
     await expect.element(field).toHaveValue(body);
@@ -306,9 +293,11 @@ describe("IssueDetailPanel", () => {
     await send.click();
     await expect.element(field).toHaveValue("");
     await expect.element(field).toHaveFocus();
-    await expect.element(internal).toBeInTheDocument();
     expect(state.comment).toHaveBeenLastCalledWith(
-      expect.objectContaining({ input: expect.objectContaining({ body, audience: "public" }) }),
+      expect.objectContaining({
+        environmentId: "draft-env",
+        input: { ...reference, key: "12", body },
+      }),
     );
   });
 

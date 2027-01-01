@@ -227,6 +227,14 @@ it.effect("sends the chosen language in the spelling the loaded model advertises
     }).pipe(Effect.scoped);
     native.supportsStreaming = false;
     // An older model file can claim translation that the catalog knows it cannot do.
+    const definition = modelDefinitions.find((model) => model.id === "test-model")!;
+    const previous = definition.supportsTranslation;
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        definition.supportsTranslation = previous;
+      }),
+    );
+    definition.supportsTranslation = false;
     yield* speech
       .startStream({
         ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
@@ -272,7 +280,7 @@ it.effect("sends the chosen language in the spelling the loaded model advertises
       ["test.gguf", "auto"],
       ["test.gguf", "cpu"],
     ]);
-  }).pipe(Effect.provide(layer)),
+  }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
 it.effect.each(["timeout", "abandoned request timeout", "manual unload"])(

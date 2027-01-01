@@ -708,11 +708,13 @@ it("caps progress while downloading, recovers from a failed poll, and reports a 
         </SettingsScopeProvider>
       );
       await using screen = await render(panel("first"));
+      await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
       const progress = screen.getByRole("progressbar", { name: "Tiny download progress" });
       await expect.element(progress).toHaveAttribute("aria-valuenow", "99");
       expect(progress.element().querySelector("div")?.style.width).toBe("99%");
       installed.resolve(Response.json({ models: [{ ...model, state: "installed" }] }));
-      await expect.element(screen.getByRole("button", { name: "Use model" })).toBeVisible();
+      const catalog = screen.getByRole("region", { name: "Transcription models" });
+      await expect.element(catalog.getByRole("button", { name: "Use model" })).toBeVisible();
       expect(readModels.mock.calls.map(([withBenchmarks]) => withBenchmarks)).toEqual([
         true,
         false,
@@ -1014,6 +1016,10 @@ it("clears the transcription model search on Esc without closing Settings", asyn
         { router: "/settings/voice" },
       );
       const settings = screen.getByRole("dialog", { name: "Settings" });
+      const advanced = settings.getByRole("button", { name: "Advanced", exact: true });
+      await expect.element(advanced).toBeVisible();
+      (advanced.element() as HTMLElement).focus();
+      await userEvent.keyboard("{Enter}");
       const search = screen.getByRole("searchbox", { name: "Search transcription models" });
       await expect.element(search).toBeVisible();
 
@@ -1161,6 +1167,7 @@ it("finds French in the voice language filter with decomposed accents", async ()
     </SettingsScopeProvider>,
     { locale: "fr" },
   );
+  await userEvent.click(screen.getByRole("button", { name: "Avancé", exact: true }));
   const languages = screen.getByRole("button", { name: /^Filtrer par langue/ });
   await userEvent.click(languages);
   const languageSearch = screen.getByPlaceholder("Rechercher une langue");

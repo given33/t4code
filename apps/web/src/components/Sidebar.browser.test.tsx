@@ -2483,6 +2483,8 @@ describe("sidebar thread group collapse", () => {
     window.localStorage.setItem("t3code:sidebar:snoozed-expanded", "true");
 
     const proj = project("t3code");
+    const show = vi.fn().mockResolvedValue(null);
+    vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as LocalApi);
     const group = { id: "shared-group", name: "Shared Group" };
     const thread = (id: string, snoozed: boolean) =>
       makeThreadFixture({
@@ -2543,8 +2545,10 @@ describe("sidebar thread group collapse", () => {
     await userEvent.click(heading("snoozed"));
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(screen.getByText("active-1", { exact: true }), { button: "right" });
-    await expect.element(page.getByText("Delete (1)", { exact: true })).toBeVisible();
-    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
+    expect(show.mock.lastCall?.[0]).toContainEqual(
+      expect.objectContaining({ id: "delete", label: "Delete (1)" }),
+    );
   });
 });
 
