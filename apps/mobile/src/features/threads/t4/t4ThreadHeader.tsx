@@ -12,10 +12,6 @@ import {
 } from "../../connection/MobileHeaderHostLoad.logic";
 import { useMobileHostResources } from "../../connection/useMobileHostResources";
 
-function menuIconName(icon: AppBarMenu["icon"]): string {
-  return typeof icon === "string" ? icon : icon.ios;
-}
-
 const SUBTITLE_MEASURE_CONTAINER_STYLE = {
   position: "absolute",
   opacity: 0,
@@ -113,94 +109,78 @@ export function T4ThreadHeaderTitle(props: {
   );
 }
 
+// Keep commands available without exposing script bodies or disabled status rows.
+function availableTools(items: readonly AppBarMenuItem[], gitTitle: string): AppBarMenuItem[] {
+  return items.flatMap((item): AppBarMenuItem[] => {
+    if ("items" in item) {
+      const children = availableTools(item.items, gitTitle);
+      return children.length ? [{ ...item, items: children }] : [];
+    }
+    if (item.disabled || item.id === "git-status") return [];
+    const { subtitle: _subtitle, ...tool } = item;
+    return item.id === "git-more"
+      ? [{ ...tool, title: gitTitle, icon: "arrow.triangle.branch" }]
+      : [tool];
+  });
+}
+
 export function buildT4ThreadHeaderControls(input: {
-  readonly compactToolsMenu: boolean;
-  readonly workspaceMenuTitle: string;
+  readonly title: string;
+  readonly toolsTitle: string;
+  readonly gitTitle: string;
+  readonly terminalTitle: string;
   readonly renameAction: AppBarAction | null;
   readonly filesAction: AppBarAction | null;
-  readonly terminalMenu: AppBarMenu | null | undefined;
-  readonly threadMenu: AppBarMenu | null | undefined;
-}): {
-  readonly actions: AppBarAction[];
-  readonly menus: AppBarMenu[];
-} {
-  const {
-    compactToolsMenu,
-    workspaceMenuTitle,
-    renameAction,
-    filesAction,
-    terminalMenu,
-    threadMenu,
-  } = input;
-  if (compactToolsMenu) {
-    const unifiedItems: AppBarMenuItem[] = [
-      ...(renameAction
-        ? [
-            {
-              id: "workspace-rename",
-              title: renameAction.accessibilityLabel,
-              icon: "pencil",
-              disabled: renameAction.disabled,
-              onPress: renameAction.onPress,
-            },
-          ]
-        : []),
-      ...(filesAction
-        ? [
-            {
-              id: "workspace-files",
-              title: filesAction.accessibilityLabel,
-              icon: "folder",
-              selected: filesAction.selected,
-              disabled: filesAction.disabled,
-              onPress: filesAction.onPress,
-            },
-          ]
-        : []),
-      ...(terminalMenu
-        ? [
-            {
-              id: "workspace-terminal",
-              title: terminalMenu.items.length > 1 ? terminalMenu.title : "",
-              icon: menuIconName(terminalMenu.icon),
-              inline: terminalMenu.items.length <= 3,
-              items: terminalMenu.items,
-            },
-          ]
-        : []),
-      ...(threadMenu
-        ? [
-            {
-              id: "workspace-git",
-              title: "",
-              icon: menuIconName(threadMenu.icon),
-              inline: true,
-              items: threadMenu.items,
-            },
-          ]
-        : []),
-    ];
-    return {
-      actions: [],
-      menus:
-        unifiedItems.length > 0
-          ? [
-              {
-                title: workspaceMenuTitle,
-                icon: "square.grid.2x2",
-                separateBackground: true,
-                items: unifiedItems,
-              },
-            ]
-          : [],
-    };
+  readonly manageItems: readonly AppBarMenuItem[];
+  readonly activityMenu?: AppBarMenu | null | undefined;
+  readonly terminalMenu: AppBarMenu | null;
+  readonly gitMenu: AppBarMenu | null;
+}): AppBarMenu[] {
+  const { renameAction, filesAction } = input;
+  const manage = [...input.manageItems];
+  if (renameAction && !renameAction.disabled) {
+    manage.unshift({
+      id: "workspace-rename",
+      title: renameAction.accessibilityLabel,
+      icon: "pencil",
+      onPress: renameAction.onPress,
+    });
   }
-  return {
-    actions: [renameAction, filesAction].filter(
-      (action): action is AppBarAction => action !== null,
-    ),
-    menus: [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null),
-  };
+  const git = availableTools(input.gitMenu?.items ?? [], input.gitTitle);
+  const tools = git.filter((item) => item.id === "git-review");
+  if (filesAction && !filesAction.disabled) {
+    tools.push({
+      id: "workspace-files",
+      title: filesAction.accessibilityLabel,
+      icon: "folder",
+      onPress: filesAction.onPress,
+    });
+  }
+  tools.push(...git.filter((item) => item.id !== "git-continue-on" && item.id !== "git-review"));
+  const terminals = availableTools(input.terminalMenu?.items ?? [], input.gitTitle);
+  if (terminals.length) {
+    tools.push({
+      id: "workspace-terminal",
+      title: input.terminalTitle,
+      icon: "terminal",
+      items: terminals,
+    });
+  }
+  const other = git.filter((item) => item.id === "git-continue-on");
+  if (tools.length) {
+    other.push({
+      id: "workspace-tools",
+      title: input.toolsTitle,
+      icon: "wrench.and.screwdriver",
+      items: tools,
+    });
+  }
+  const items = [
+    { id: "thread-manage", inline: true, items: manage },
+    { id: "thread-activity", inline: true, items: input.activityMenu?.items ?? [] },
+    { id: "thread-other", inline: true, items: other },
+  ].filter((group) => group.items.length > 0);
+  return items.length ? [{ title: input.title, icon: "ellipsis", items }] : [];
 }
 
 export function resolveT4ThreadHeaderTitle(input: {

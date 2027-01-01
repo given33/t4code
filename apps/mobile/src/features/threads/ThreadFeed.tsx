@@ -1,3 +1,4 @@
+import type { SideChatQuote } from "./t4/sideChatQuoteContext";
 import { mobileHostedAppUrl, mobileHostedOrigins } from "../../lib/appLinking";
 import { AssistantForkButton } from "./AssistantForkButton";
 import type { AppLinkContext } from "@t3tools/client-runtime/app-links";
@@ -1506,13 +1507,15 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   const [quoteSelection, setQuoteSelection] = useState<{
     markdown: string;
     selectors: ReturnType<typeof collectMobileAssistantTextSelectors>;
+    destination?: SideChatQuote | undefined;
+    chosen?: number;
   } | null>(null);
   if (quoteSelection !== null && quoteSelection.markdown !== liveMarkdown) setQuoteSelection(null);
   const quoteChoices = quoteSelection?.selectors ?? [];
-  const cite = ({ selector }: (typeof quoteChoices)[number]) => {
+  const cite = ({ selector }: (typeof quoteChoices)[number], destination?: SideChatQuote) => {
     if (!props.citationSource || !props.onCiteAssistantText) return;
     setQuoteSelection(null);
-    props.onCiteAssistantText({
+    (destination ?? props.onCiteAssistantText)({
       version: 1,
       environmentId: props.environmentId,
       ...props.citationSource,
@@ -1551,7 +1554,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
         onCopyThought={props.onCopyThought}
         onCiteText={
           props.onCiteAssistantText && props.citationSource
-            ? (text, path) => {
+            ? (text, path, destination) => {
                 if (!text.trim()) return;
                 if (text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
                   Dialog.alert(
@@ -1568,8 +1571,8 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
                   );
                   return;
                 }
-                if (selectors.length === 1) cite(selectors[0]!);
-                else setQuoteSelection({ markdown: liveMarkdown, selectors });
+                if (selectors.length === 1) cite(selectors[0]!, destination);
+                else setQuoteSelection({ markdown: liveMarkdown, selectors, destination });
               }
             : undefined
         }
@@ -1581,7 +1584,18 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
         models={models}
       />
       {quoteChoices.length > 0 && props.onCiteAssistantText ? (
-        <Sheet title={gt`Choose quote source`} onClose={() => setQuoteSelection(null)}>
+        <Sheet
+          title={gt`Choose quote source`}
+          open={quoteSelection?.chosen === undefined}
+          onClose={() => {
+            // iOS can present the destination picker only after this sheet has closed.
+            const choice = quoteChoices.find(
+              ({ selector }) => selector.start === quoteSelection?.chosen,
+            );
+            if (choice) cite(choice, quoteSelection?.destination);
+            else setQuoteSelection(null);
+          }}
+        >
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={{ padding: 20 }}
@@ -1594,7 +1608,11 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
                   key={choice.selector.start}
                   label={gt`Occurrence ${{ index: choice.index + 1 }} of ${{ count: choice.count }}`}
                   description={`${choice.selector.prefix}${choice.selector.text}${choice.selector.suffix}`}
-                  onPress={() => cite(choice)}
+                  onPress={() =>
+                    setQuoteSelection(
+                      (current) => current && { ...current, chosen: choice.selector.start },
+                    )
+                  }
                 />
               ))}
             </ListSection>
@@ -1611,7 +1629,7 @@ function AssistantMarkdownBlocks(props: {
   readonly markdown: string;
   readonly streaming?: boolean;
   readonly citationPath?: string;
-  readonly onCiteText?: (text: string, path: string) => void;
+  readonly onCiteText?: (text: string, path: string, destination?: SideChatQuote) => void;
   readonly onCopyThought?: () => void;
   /** The reply's reference definitions, passed down by the enclosing fold. */
   readonly definitions?: ReadonlyArray<string> | undefined;
@@ -1683,10 +1701,11 @@ function AssistantMarkdownBlocks(props: {
           textStyle={props.markdownStyles.nativeTextStyle}
           onCiteText={
             props.onCiteText
-              ? (text) =>
+              ? (text, destination) =>
                   props.onCiteText?.(
                     text,
                     `${props.citationPath ?? ""}${blockIndex}:${segmentIndex}`,
+                    destination,
                   )
               : undefined
           }
@@ -2349,8 +2368,10 @@ function renderFeedEntry(
         citeItemId={props.canCiteInThread ? entry.itemId : undefined}
         onCite={
           props.onCiteAssistantText &&
-          ((text) =>
-            props.onCiteAssistantText?.(htmlRenderCitation(props, entry.itemId, text)) ?? false)
+          ((text, destination) =>
+            (destination ?? props.onCiteAssistantText)?.(
+              htmlRenderCitation(props, entry.itemId, text),
+            ) ?? false)
         }
         environmentId={props.environmentId}
         threadId={props.threadId}

@@ -18,6 +18,7 @@ import {
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT } from "gt-react-native";
+import { useSideChatQuote, type SideChatQuote } from "./t4/sideChatQuoteContext";
 import { useEffect, useRef, useState } from "react";
 import {
   Dimensions,
@@ -156,7 +157,7 @@ const withoutFragment = (url: string) => url.split("#", 1)[0];
 export function HtmlRenderWebView(props: {
   readonly uri: string;
   readonly title: string;
-  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly onCite?: ((text: string, destination?: SideChatQuote) => boolean) | undefined;
   readonly nested: boolean;
   readonly onContentHeight?: (height: number) => void;
   readonly onLoad?: () => void;
@@ -165,6 +166,17 @@ export function HtmlRenderWebView(props: {
   const gt = useGT();
   const locale = useFormattingLocale();
   const [selected, setSelected] = useState("");
+  const sideChat = useSideChatQuote();
+  const cite = (destination?: SideChatQuote) => {
+    if (selected.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
+      Dialog.alert(
+        gt`Quote is too long`,
+        gt`Select up to ${{ max: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString(locale) }} characters to cite.`,
+      );
+      return;
+    }
+    if (props.onCite?.(selected, destination)) setSelected("");
+  };
   const barOverlap = useBarOverlap();
   const bottomInset = useUnadjustedBottomInset();
   const [citeTop, setCiteTop] = useState(8);
@@ -294,28 +306,32 @@ export function HtmlRenderWebView(props: {
       />
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
       {props.onCite && selected ? (
-        <Pressable
-          accessibilityRole="button"
-          className="absolute right-3 justify-center rounded-lg bg-card px-4 py-2"
+        <View
+          className="absolute right-3 flex-row rounded-lg bg-card"
           style={{
             top: props.nested ? citeTop : barOverlap + 8,
             minHeight: HTML_RENDER_CITE_HEIGHT,
           }}
-          onPress={() => {
-            if (selected.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
-              Dialog.alert(
-                gt`Quote is too long`,
-                gt`Select up to ${{ max: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString(locale) }} characters to cite.`,
-              );
-              return;
-            }
-            if (props.onCite?.(selected)) setSelected("");
-          }}
         >
-          <Text className="text-foreground">{gt({
-            context: "verb, quote selected text",
-          })`Cite`}</Text>
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            className="justify-center px-3 py-2"
+            onPress={() => cite()}
+          >
+            <Text className="text-foreground">{gt({
+              context: "verb, quote selected text",
+            })`Cite`}</Text>
+          </Pressable>
+          {sideChat ? (
+            <Pressable
+              accessibilityRole="button"
+              className="justify-center px-3 py-2"
+              onPress={() => cite(sideChat.onCite)}
+            >
+              <Text className="text-foreground">{sideChat.title}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
       {loaded ? null : (
         <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
@@ -336,7 +352,7 @@ function NewSessionListener(props: {
 }
 
 export function ThreadHtmlRender(props: {
-  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly onCite?: ((text: string, destination?: SideChatQuote) => boolean) | undefined;
   readonly citeItemId: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;

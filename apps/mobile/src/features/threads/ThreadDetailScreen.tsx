@@ -1,4 +1,5 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { SideChatQuoteContext } from "./t4/sideChatQuoteContext";
 import { QuoteMediaContext, type QuoteMediaHandler } from "../../state/mediaActions";
 import type { ComposerMediaSource } from "../../lib/composerImages";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
@@ -300,6 +301,7 @@ export interface ThreadDetailScreenProps {
   /** Use this for detail reads; it stays null until queued creation reaches the server. */
   readonly selectedThreadDetailRef: ScopedThreadRef | null;
   readonly sideChats?: ReadonlyArray<EnvironmentThreadShell>;
+  readonly sideChatQuote?: React.ContextType<typeof SideChatQuoteContext>;
   readonly onCloseSideChats?: (() => void) | undefined;
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
@@ -2575,7 +2577,7 @@ function ThreadDetailBody(
           : null
       }
     >
-      {threadBody}
+      <SideChatQuoteContext value={props.sideChatQuote ?? null}>{threadBody}</SideChatQuoteContext>
     </QuoteMediaContext>
   );
 }

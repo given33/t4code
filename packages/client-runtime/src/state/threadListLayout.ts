@@ -155,6 +155,16 @@ export function threadTitleActions(thread: EnvironmentThreadShell, now: string) 
   } as const;
 }
 
+export function threadTitleSnoozes(now: Date, presets: readonly SnoozePresetSetting[], resolve: M) {
+  const shown = resolveSnoozePresets(now, { presets }, resolve);
+  return shown.map(({ id, label, whenLabel }) => ({
+    id,
+    title: label,
+    subtitle: whenLabel,
+    pick: () => pickSnoozePreset({ id, shown, now: new Date(), presets, resolve })?.snoozedUntil,
+  }));
+}
+
 /**
  * Presets for a row's snooze menu, read at the list's minute instead of the
  * clock: the compiler keys a row's memo on its inputs, so a clock read inside

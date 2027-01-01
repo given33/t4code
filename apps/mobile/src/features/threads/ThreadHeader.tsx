@@ -1,10 +1,11 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { useWindowDimensions } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
-import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -17,9 +18,11 @@ import {
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
 import { buildT4ThreadHeaderControls, resolveT4ThreadHeaderTitle } from "./t4/t4ThreadHeader";
+import { useT4ThreadManageItems } from "./t4/useT4ThreadManageItems";
 import { useThreadServersMenu } from "./useThreadServersMenu";
 
 export function ThreadHeader(props: {
+  readonly thread?: EnvironmentThreadShell;
   readonly title: string;
   readonly subtitle: string;
   readonly hostResourcesTarget?: {
@@ -39,7 +42,6 @@ export function ThreadHeader(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const deviceType = useDeviceType();
   const columnMetrics = useNativeColumnLayoutMetrics();
   const { width: windowWidth } = useWindowDimensions();
   const columnWidth = columnMetrics?.width ?? windowWidth;
@@ -57,7 +59,6 @@ export function ThreadHeader(props: {
     terminalMenu !== null,
   );
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  const compactToolsMenu = deviceType !== "pad";
   const renameAction: AppBarAction | null = props.onRenameThread
     ? {
         accessibilityLabel: gt`Rename thread`,
@@ -77,22 +78,23 @@ export function ThreadHeader(props: {
         onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
       }
     : null;
-  const threadMenu =
-    gitMenu && props.activityMenu
-      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
-      : (gitMenu ?? props.activityMenu);
   const terminalMenuWithServers =
     terminalMenu && serversMenu
       ? { ...terminalMenu, items: [...terminalMenu.items, serversMenu] }
       : terminalMenu;
 
-  const { actions, menus } = buildT4ThreadHeaderControls({
-    compactToolsMenu,
-    workspaceMenuTitle: gt`Workspace`,
+  const { items, customSnoozeOverlay } = useT4ThreadManageItems(props.thread, environmentId);
+  const menus = buildT4ThreadHeaderControls({
+    title: gt`More actions`,
+    toolsTitle: gt`Developer tools`,
+    terminalTitle: gt`Terminal and scripts`,
+    gitTitle: gt`Git`,
+    manageItems: items,
+    activityMenu: props.activityMenu,
     renameAction,
     filesAction,
     terminalMenu: terminalMenuWithServers,
-    threadMenu,
+    gitMenu,
   });
 
   const hostResourcesTarget = props.hostResourcesTarget;
@@ -103,7 +105,7 @@ export function ThreadHeader(props: {
     ...(hostResourcesTarget === undefined ? {} : { hostResourcesTarget }),
   });
 
-  return (
+  const bar = (
     <AppBar
       title={props.title}
       subtitle={props.subtitle}
@@ -131,9 +133,14 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
       menus={menus}
       hideBottomBorder
     />
+  );
+  return (
+    <>
+      {bar}
+      {customSnoozeOverlay}
+    </>
   );
 }

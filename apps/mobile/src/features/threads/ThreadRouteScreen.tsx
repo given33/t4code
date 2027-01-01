@@ -33,7 +33,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -175,6 +175,8 @@ import {
 } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
+import { useCleanupUnusedBlankSideChat } from "./t4/useCleanupUnusedBlankSideChat";
+import { useSideChatMenu } from "./t4/useSideChatMenu";
 import { useStartSideChat } from "./useStartSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
@@ -1600,6 +1602,7 @@ function ThreadRouteContent(
     delayedSyncLabel !== null &&
     contentPresentation.kind === "ready" &&
     !syncError;
+  useCleanupUnusedBlankSideChat(selectedThreadDetailRef);
   const sideChats = useSideChats(selectedThreadDetailRef);
   const pendingSideChats = sideChats.filter(resolveThreadRequest);
   const tasks = selectedThread?.pendingBackgroundTasks ?? [];
@@ -1639,22 +1642,34 @@ function ThreadRouteContent(
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
-  const activityItems: AppBarMenuItem[] = [];
+  const sideChat = useSideChatMenu({
+    thread: selectedThreadWithDraftSettings,
+    sideChats: canShowActivity ? sideChats : [],
+    canStart:
+      canShowActivity &&
+      canOperateThread &&
+      selectedThreadDetailRef !== null &&
+      missingWorkspace === null &&
+      routeConnectionState === "connected" &&
+      composer.sideChatUnavailableReason === null,
+    start: startSideChat,
+    manage: canShowSideChats
+      ? {
+          id: "thread-side-chats",
+          title: gt`Manage side chats`,
+          icon: "list.bullet",
+          selected: activity?.kind === "side-chats",
+          onPress: () => toggleActivity("side-chats"),
+        }
+      : null,
+  });
+  const activityItems: AppBarMenuItem[] = sideChat.item ? [sideChat.item] : [];
   if (hasSubagents && !props.inspectorPresentation) {
     activityItems.push({
       id: "thread-agents",
       title: gt`Agents`,
       icon: "person.2",
       onPress: handleOpenAgentsInspector,
-    });
-  }
-  if (canShowSideChats) {
-    activityItems.push({
-      id: "thread-side-chats",
-      title: m(msg("Side chats")),
-      icon: "bubble.left.and.bubble.right",
-      selected: activity?.kind === "side-chats",
-      onPress: () => toggleActivity("side-chats"),
     });
   }
   if (canShowBackground) {
@@ -1707,10 +1722,13 @@ function ThreadRouteContent(
         onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
         onOpenPullRequest={openPullRequest}
       />
+      {sideChat.picker}
       <ThreadScreenBinding
+        sideChatQuote={sideChat.quote}
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
+              thread={selectedThread}
               title={selectedThread.title}
               environmentId={selectedThread.environmentId}
               connected={routeConnectionState === "connected"}

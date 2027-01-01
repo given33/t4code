@@ -27,6 +27,8 @@ import {
   threadRuntimeIsActive,
 } from "./models.ts";
 import { createListedThreadGroupsCache } from "./threadGroups.ts";
+import { resolveThreadListStatus } from "./threadStatus.ts";
+import { resolveThreadActivityTimestamp } from "./threadSort.ts";
 import { hasUnseenPermissionDenial } from "./threadSettled.ts";
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
@@ -1125,8 +1127,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     }).pipe(Atom.withLabel(`environment-child-thread-inputs:${key}`));
   });
 
-  // A parent's side chats. Rows read only ids, titles and whether one needs the user, so
-  // streaming updates keep the old array.
+  // The side chat menu also shows status and orders peers by recent activity.
   const sideChatsAtomFamily = Atom.family((key: string) => {
     const ref = parseThreadKey(key);
     let previous = EMPTY_THREAD_SHELLS;
@@ -1152,7 +1153,13 @@ export function createEnvironmentThreadShellAtoms(input: {
             thread.hasPendingApprovals === next[index]?.hasPendingApprovals &&
             thread.hasPendingUserInput === next[index]?.hasPendingUserInput &&
             thread.pendingGuestMessageCount === next[index]?.pendingGuestMessageCount &&
-            thread.pendingSubagentRequest === next[index]?.pendingSubagentRequest,
+            thread.pendingSubagentRequest === next[index]?.pendingSubagentRequest &&
+            thread.archivedAt === next[index]?.archivedAt &&
+            thread.lastVisitedAt === next[index]?.lastVisitedAt &&
+            (thread === next[index] ||
+              (resolveThreadListStatus(thread) === resolveThreadListStatus(next[index]!) &&
+                resolveThreadActivityTimestamp(thread) ===
+                  resolveThreadActivityTimestamp(next[index]!))),
         )
       ) {
         return previous;
