@@ -193,7 +193,10 @@ it.live(
 
           // The history is there, before the first run, and marked as imported.
           assert.equal(projection.thread.historyOrigin, "v1_import");
-          assert.deepEqual(projection.thread.linkOrigin, request.linkOrigin);
+          assert.deepEqual(projection.thread.linkOrigin, {
+            ...request.linkOrigin,
+            environmentId: request.source.environmentId,
+          });
           const runless = projection.messages.filter((message) => message.runId === null);
           assert.deepEqual(
             runless.map((message) => [message.role, message.text]),
