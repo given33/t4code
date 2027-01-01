@@ -47,6 +47,8 @@ import {
   useHasThreadComposerDraft,
 } from "../../state/use-composer-drafts";
 import { useThreadActiveWaitsBadgeKey } from "../../state/activeWaits";
+import type { ThreadStatusIconName } from "@t3tools/client-runtime/t4/thread-status-icons";
+import { ThreadStatusIcon } from "./t4/ThreadStatusIcon";
 import { ActiveWaitsRowPill } from "./ActiveWaitsRowPill";
 import { WorkingWaterIcon } from "./t4/WorkingWaterIcon";
 import { toServerClock } from "@t3tools/client-runtime/clock";
@@ -93,7 +95,7 @@ import {
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -196,102 +198,80 @@ interface StatusLabel {
   // Null when the icon and timer carry the status on their own.
   readonly label: string | Msg | null;
   readonly accessibleLabel?: string | Msg | undefined;
-  readonly animatedWorking?: boolean | undefined;
-  readonly icon: AppSymbolName;
+  readonly icon: ThreadStatusIconName | "working";
   readonly className: string;
-  readonly iconTintClassName: string;
 }
 const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
   connecting: {
     label: msg({ context: "connection status" })`Connecting`,
-    icon: "wifi.slash",
+    icon: "connecting",
     className: "text-foreground-muted",
-    iconTintClassName: "accent-foreground-muted",
   },
   reconnecting: {
     label: msg({ context: "connection status" })`Reconnecting`,
-    icon: "wifi.slash",
+    icon: "reconnecting",
     className: "text-foreground-muted",
-    iconTintClassName: "accent-foreground-muted",
   },
   offline: {
     label: msg({ context: "connection status" })`Offline`,
-    icon: "wifi.slash",
+    icon: "offline",
     className: "text-foreground-muted",
-    iconTintClassName: "accent-foreground-muted",
   },
   approval: {
     label: msg({ context: "thread status, waiting for approval" })`Approval`,
-    icon: "exclamationmark.shield.fill",
+    icon: "approval",
     className: "text-warning-foreground",
-    iconTintClassName: "accent-warning-foreground",
   },
   input: {
     label: msg({ context: "thread status, waiting for user input" })`Input`,
-    icon: "questionmark.circle.fill",
+    icon: "input",
     className: "text-adaptive-indigo-600-300",
-    iconTintClassName: "accent-adaptive-indigo-600-300",
   },
   action: {
     label: msg({
       context: "thread status, the agent waits until the user does something outside the thread",
     })`Needs you`,
-    icon: "person.crop.circle.badge.exclamationmark.fill",
+    icon: "action",
     className: "text-adaptive-indigo-600-300",
-    iconTintClassName: "accent-adaptive-indigo-600-300",
   },
   request: {
     label: msg({ context: "thread status, a guest request is waiting" })`Request`,
-    icon: "person.fill",
+    icon: "request",
     className: "text-adaptive-fuchsia-600-300",
-    iconTintClassName: "accent-adaptive-fuchsia-600-300",
   },
   preparing: {
     label: msg({ context: "thread status, its workspace is being set up" })`Setting up`,
-    animatedWorking: true,
-    icon: "circle.dashed",
+    icon: "working",
     className: "text-adaptive-sky-600-400",
-    iconTintClassName: "accent-adaptive-sky-600-400",
   },
   working: {
     label: null,
     accessibleLabel: msg({ context: "thread status" })`Working`,
-    animatedWorking: true,
-    icon: "circle.dashed",
+    icon: "working",
     className: "text-adaptive-sky-600-400",
-    iconTintClassName: "accent-adaptive-sky-600-400",
   },
   waiting: {
     label: msg({ context: "thread status" })`Waiting`,
-    icon: "circle.dashed.inset.filled",
+    icon: "waiting",
     className: "text-foreground-muted",
-    iconTintClassName: "accent-foreground-muted",
   },
   failed: {
     label: msg({ context: "thread status" })`Failed`,
-    icon: "exclamationmark.circle.fill",
+    icon: "failed",
     className: "text-danger-foreground",
-    iconTintClassName: "accent-danger-foreground",
   },
   limited: {
     label: msg({ context: "thread status, usage limit reached" })`Limited`,
-    icon: "exclamationmark.circle.fill",
+    icon: "limited",
     className: "text-warning-foreground",
-    iconTintClassName: "accent-warning-foreground",
   },
 };
-// Android's Tabler glyphs fill 20 of their 24 units (the filled alarm only 18); SF Symbols and
-// Nitro's Pierre icons fill the whole box, so Android draws a size up to match them.
-const STATUS_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 20 : 13;
-const WOKE_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 18 : 13;
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
-const FADED_CARD_STYLE = { opacity: 0.55 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
-  icon: "checkmark.circle.fill",
+  icon: "done",
   className: "text-adaptive-emerald-700-300",
-  iconTintClassName: "accent-adaptive-emerald-700-300",
 };
 
 // DM Sans has no tabular figures, so a ticking timer in it reflows the row every second.
@@ -344,16 +324,26 @@ export type ThreadRowStatusValue =
       readonly timerStartedAt: string | null;
     };
 
+function ThreadDraftStatus({ minHeight }: { readonly minHeight?: number }) {
+  return (
+    <View className="shrink-0 flex-row items-center gap-1" style={{ minHeight }}>
+      <ThreadStatusIcon name="draft" colorClassName="text-adaptive-amber-700-300" />
+      <Text className="text-xs font-t3-bold text-adaptive-amber-700-300">
+        <T>Draft</T>
+      </Text>
+    </View>
+  );
+}
+
 /** A thread row's run status, shared by the thread list and the Thread rows preview. */
 export function ThreadRowStatus(props: {
   readonly environmentId: EnvironmentId;
-  readonly selected: boolean;
   readonly value: ThreadRowStatusValue;
   readonly phaseKey?: string | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { selected, value } = props;
+  const { value } = props;
   if (value.kind === "woke") {
     return (
       <Pressable
@@ -364,21 +354,8 @@ export function ThreadRowStatus(props: {
         onLongPress={() => undefined}
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
       >
-        <SymbolView
-          name="alarm.fill"
-          size={WOKE_ICON_SIZE}
-          tintColorClassName={
-            selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-sky-600-400"
-          }
-          type="monochrome"
-          weight="semibold"
-        />
-        <Text
-          className={cn(
-            "text-xs font-t3-bold",
-            selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-sky-600-400",
-          )}
-        >
+        <ThreadStatusIcon name="woke" colorClassName="text-adaptive-sky-600-400" />
+        <Text className="text-xs font-t3-bold text-adaptive-sky-600-400">
           {gt({ context: "thread came back from snooze" })`Woke`}
         </Text>
       </Pressable>
@@ -388,29 +365,13 @@ export function ThreadRowStatus(props: {
   const hasVisibleText = label.label !== null || value.timerStartedAt !== null;
   return (
     <View className="flex-row items-center gap-1">
-      {label.animatedWorking ? (
-        <WorkingWaterIcon
-          colorClassName={selected ? selectedThreadRowColors.foregroundClassName : label.className}
-          phaseKey={props.phaseKey}
-        />
+      {label.icon === "working" ? (
+        <WorkingWaterIcon colorClassName={label.className} size={16} phaseKey={props.phaseKey} />
       ) : (
-        <SymbolView
-          name={label.icon}
-          size={STATUS_ICON_SIZE}
-          tintColorClassName={
-            selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName
-          }
-          type="monochrome"
-          weight="semibold"
-        />
+        <ThreadStatusIcon name={label.icon} colorClassName={label.className} />
       )}
       {hasVisibleText ? (
-        <Text
-          className={cn(
-            "text-xs font-t3-bold",
-            selected ? selectedThreadRowColors.foregroundClassName : label.className,
-          )}
-        >
+        <Text className={cn("text-xs font-t3-bold", label.className)}>
           {label.label === null ? null : m(label.label)}
           {value.timerStartedAt === null ? null : (
             <ThreadListDuration
@@ -1402,25 +1363,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     },
   };
   const draftStatus = isDraft ? (
-    <View className="flex-row items-center gap-1" style={{ minHeight: metrics.titleLineHeight }}>
-      <SymbolView
-        name="square.and.pencil"
-        size={13}
-        tintColorClassName={
-          selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-amber-700-300"
-        }
-        type="monochrome"
-        weight="semibold"
-      />
-      <Text
-        className={cn(
-          "text-xs font-t3-bold",
-          selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-amber-700-300",
-        )}
-      >
-        <T>Draft</T>
-      </Text>
-    </View>
+    <ThreadDraftStatus minHeight={metrics.titleLineHeight} />
   ) : undefined;
   const rowContent = (
     <ThreadRowLines
@@ -1706,13 +1649,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     isActive: false,
     isSelected: selected,
   });
-  const fadeCard = shouldFadeThreadRow({ status, selected });
+  const fadeTitle = shouldFadeThreadRow({ status, selected });
   const livePendingSync = useAtomValue(
     threadEnvironment.pendingSyncAtom(thread.environmentId),
     (threads) => threads.has(thread.id),
   );
   const pendingSync = !props.preview && livePendingSync;
-  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
+  // Dim only stale idle rows. A running timer should keep its status color on selection.
   const syncDimmed = syncing && status === "ready" && !pendingSync;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
@@ -2452,7 +2395,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     environmentId: thread.environmentId,
     title: thread.title,
     // One weight in every state: a heavier selected or unread title can wrap and resize the row.
-    titleClassName: cn("text-base", titleColor, isRegeneratingTitle && "opacity-55"),
+    titleClassName: cn(
+      "text-base",
+      titleColor,
+      fadeTitle && "opacity-75",
+      isRegeneratingTitle && "opacity-55",
+    ),
     selected,
     project: props.project,
     projectDisplayName: props.projectDisplayName,
@@ -2501,50 +2449,27 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const t4Badges =
     props.preview || (!hasUnsentDraft && waitsBadgeKey === null) ? null : (
       <>
-        {hasUnsentDraft ? (
-          <View className="shrink-0 flex-row items-center gap-1">
-            <SymbolView
-              name="square.and.pencil"
-              size={12}
-              tintColorClassName={
-                selected
-                  ? selectedThreadRowColors.iconTintClassName
-                  : "accent-adaptive-amber-700-300"
-              }
-              type="monochrome"
-              weight="semibold"
-            />
-            <Text
-              className={cn(
-                "text-xs font-t3-bold",
-                selected
-                  ? selectedThreadRowColors.foregroundClassName
-                  : "text-adaptive-amber-700-300",
-              )}
-            >
-              <T>Draft</T>
-            </Text>
-          </View>
-        ) : null}
-        {waitsBadgeKey !== null ? (
-          <ActiveWaitsRowPill badgeKey={waitsBadgeKey} selected={selected} />
-        ) : null}
+        {hasUnsentDraft ? <ThreadDraftStatus /> : null}
+        {waitsBadgeKey !== null ? <ActiveWaitsRowPill badgeKey={waitsBadgeKey} /> : null}
       </>
     );
   const hasTopTrailing =
     t4Badges !== null || Boolean(props.hasQueuedMessages || pinnedRow || hostPressure);
+  const settledIcon =
+    variant === "slim" && !snoozedRow ? <ThreadStatusIcon name="settled" /> : null;
   const statusNode = pendingSync ? (
-    <Text className={cn("text-xs", rowItemContent.tone.time)}>{pendingLabel}</Text>
+    <View className="flex-row items-center gap-1">
+      <ThreadStatusIcon name="pending" />
+      <Text className="text-xs text-foreground-muted">{pendingLabel}</Text>
+    </View>
   ) : showsWoke ? (
     <ThreadRowStatus
       environmentId={thread.environmentId}
-      selected={selected}
       value={{ kind: "woke", onDismiss: handleAcknowledgeWoke }}
     />
   ) : statusEntry ? (
     <ThreadRowStatus
       environmentId={thread.environmentId}
-      selected={selected}
       phaseKey={thread.id}
       value={{
         kind: "run",
@@ -2625,31 +2550,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         hasTopTrailing ? (
           <>
             {t4Badges}
-            {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-            {pinnedRow ? (
-              <SymbolView
-                name="pin"
-                size={11}
-                tintColorClassName={
-                  selected
-                    ? selectedThreadRowColors.mutedIconTintClassName
-                    : rowAppearance.mutedIconTintClassName
-                }
-                type="monochrome"
-              />
-            ) : null}
-            {hostPressure ? (
-              <ThreadHostPressureIcon
-                note={hostPressure}
-                tintColorClassName={
-                  selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
-                }
-              />
-            ) : null}
+            {props.hasQueuedMessages ? <QueuedMessageIcon /> : null}
+            {pinnedRow ? <ThreadStatusIcon name="pin" /> : null}
+            {hostPressure ? <ThreadHostPressureIcon note={hostPressure} /> : null}
           </>
         ) : undefined
       }
-      status={statusNode}
+      status={statusNode ?? settledIcon}
       belowTitle={
         props.searchMatch ? (
           <ThreadSearchMatchExcerpt
@@ -2665,14 +2572,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const cardContent = cardLines;
 
-  // Keep one View around ThreadRowLines so sync/busy opacity changes do not remount its subtree mid-tap.
+  // Keep one View around ThreadRowLines so sync opacity changes do not remount its subtree mid-tap.
   // Not collapsable: without an opacity Android drops the native view, and a quick change back can
   // leave the row's old status text on screen under the new one.
   const dimmedCardContent = (
-    <View
-      collapsable={false}
-      style={fadeCard ? FADED_CARD_STYLE : syncDimmed ? SYNC_DIMMED_STYLE : undefined}
-    >
+    <View collapsable={false} style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}>
       {cardContent}
     </View>
   );
@@ -2681,8 +2585,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     <View>
       <View className="pl-2" style={{ marginLeft: metrics.projectIconSize }}>
         {dimmedCardContent}
-        {snoozedRow && snoozeWakeLabelText ? (
-          <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
+        {snoozedRow && snoozeWakeLabelText && !pendingSync ? (
+          <View className="flex-row items-center gap-1">
+            <ThreadStatusIcon name="snoozed" />
+            <Text className="text-xs text-foreground-muted">{snoozeWakeLabelText}</Text>
+          </View>
         ) : null}
       </View>
     </View>
@@ -2870,7 +2777,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               className={cn(
                 "text-base",
                 inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
-                (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
+                inFolder && fadeTitle && "opacity-75",
+                isRegeneratingTitle && "opacity-55",
               )}
               numberOfLines={1}
             >
@@ -2899,71 +2807,36 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               />
             ) : null}
           </View>
-          {pinnedRow ? (
-            <SymbolView
-              name="pin"
-              size={11}
-              tintColorClassName={
-                selected
-                  ? selectedThreadRowColors.mutedIconTintClassName
-                  : rowAppearance.mutedIconTintClassName
-              }
-              type="monochrome"
-            />
-          ) : null}
-          {hostPressure ? (
-            <ThreadHostPressureIcon
-              note={hostPressure}
-              tintColorClassName={
-                selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
-              }
-            />
-          ) : null}
+          {pinnedRow ? <ThreadStatusIcon name="pin" /> : null}
+          {hostPressure ? <ThreadHostPressureIcon note={hostPressure} /> : null}
           {showsSlimIssues
             ? threadRowItemNode({ id: "issues", form: null, key: "issues" }, rowItemContent, m)
             : null}
           {t4Badges}
-          {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-          {inFolder && statusNode ? (
-            fadeCard ? (
-              <View className="opacity-55">{statusNode}</View>
-            ) : (
-              statusNode
-            )
-          ) : !pendingSync && snoozedRow && snoozeWakeLabelText !== undefined ? (
+          {props.hasQueuedMessages ? <QueuedMessageIcon /> : null}
+          {(inFolder || pendingSync) && statusNode ? (
+            statusNode
+          ) : snoozedRow && snoozeWakeLabelText !== undefined ? (
             <View className="flex-row items-center gap-1">
-              <SymbolView
-                name="alarm"
-                size={12}
-                tintColorClassName={
-                  selected
-                    ? selectedThreadRowColors.mutedIconTintClassName
-                    : "accent-adaptive-sky-600-400"
-                }
-                type="monochrome"
-              />
-              <Text
-                className={cn(
-                  "font-mono text-sm tabular-nums",
-                  selected
-                    ? selectedThreadRowColors.mutedForegroundClassName
-                    : "text-adaptive-sky-600-400",
-                )}
-              >
+              <ThreadStatusIcon name="snoozed" />
+              <Text className="font-mono text-sm text-foreground-muted tabular-nums">
                 {snoozeWakeLabelText}
               </Text>
             </View>
           ) : (
-            <Text
-              className={cn(
-                inFolder ? "text-xs tabular-nums" : "font-mono text-sm tabular-nums",
-                selected
-                  ? selectedThreadRowColors.mutedForegroundClassName
-                  : rowAppearance.tertiaryForegroundClassName,
-              )}
-            >
-              {timeLabel}
-            </Text>
+            <View className="flex-row items-center gap-1">
+              {settledIcon}
+              <Text
+                className={cn(
+                  inFolder ? "text-xs tabular-nums" : "font-mono text-sm tabular-nums",
+                  selected
+                    ? selectedThreadRowColors.mutedForegroundClassName
+                    : rowAppearance.tertiaryForegroundClassName,
+                )}
+              >
+                {timeLabel}
+              </Text>
+            </View>
           )}
         </View>
       </RowPressable>

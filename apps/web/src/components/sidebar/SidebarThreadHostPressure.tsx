@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { hostPressureCulprit, hostPressureRanking } from "@t3tools/contracts/resourceTelemetry";
 import { useGT } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { ThreadStatusIcon } from "./t4/ThreadStatusIcon";
 
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { hostPressureAgentUsage } from "./SidebarHostPressureWarning";
@@ -36,11 +36,12 @@ export function SidebarThreadHostPressureIcon(props: {
   const note = useThreadHostPressureNote(props.environmentId, props.threadId);
   if (note === null) return null;
   return (
-    <TriangleAlertIcon
+    <ThreadStatusIcon
+      name="pressure"
       role="img"
       aria-label={note}
       data-testid={`sidebar-host-pressure-${props.threadId}`}
-      className="size-3 shrink-0 text-warning-foreground"
+      className="size-4 shrink-0 text-warning-foreground"
     />
   );
 }
@@ -53,7 +54,7 @@ export function SidebarThreadHostPressureLine(props: {
   if (note === null) return null;
   return (
     <div className="flex min-w-0 items-start gap-2 text-warning">
-      <TriangleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-current" />
+      <ThreadStatusIcon name="pressure" className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1 wrap-break-word">{note}</div>
     </div>
   );

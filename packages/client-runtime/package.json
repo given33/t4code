@@ -25,6 +25,7 @@
     "./t4/thread-lifecycle": "./src/t4/threadLifecycle.ts",
     "./t4/project-todos": "./src/t4/projectTodos.ts",
     "./t4/synced-drafts": "./src/t4/syncedDrafts.ts",
+    "./t4/thread-status-icons": "./src/t4/threadStatusIcons.ts",
     "./t4/top-shelves": "./src/t4/topShelves.ts",
     "./t4/plugins": "./src/t4/plugins.ts",
     "./t4/remembered-secrets": "./src/t4/rememberedSecrets.ts",

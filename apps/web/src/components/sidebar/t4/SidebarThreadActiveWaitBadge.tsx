@@ -6,7 +6,7 @@ import {
 import { useMessages } from "gt-react";
 
 import { threadActiveWaitsAtom } from "../../../state/activeWaits";
-import { Badge } from "../../ui/badge";
+import { ThreadStatusIcon } from "./ThreadStatusIcon";
 
 export function SidebarThreadActiveWaitBadge({ threadKey }: { readonly threadKey: string }) {
   const messages = useMessages();
@@ -14,8 +14,11 @@ export function SidebarThreadActiveWaitBadge({ threadKey }: { readonly threadKey
   if (activeWaits.length === 0) return null;
   const summary = summarizeThreadActiveWaits(activeWaits);
   return (
-    <Badge size="sm" variant={summary.needsAttention ? "warning" : "info"}>
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium ${summary.needsAttention ? "text-warning-foreground" : "text-info-foreground"}`}
+    >
+      <ThreadStatusIcon name={summary.needsAttention ? "pressure" : "waits"} />
       {formatActiveWaitBadge(summary, messages)}
-    </Badge>
+    </span>
   );
 }

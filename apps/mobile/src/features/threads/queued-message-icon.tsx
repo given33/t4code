@@ -1,14 +1,5 @@
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { ThreadStatusIcon } from "./t4/ThreadStatusIcon";
 
-export function QueuedMessageIcon({ selected = false }: { readonly selected?: boolean }) {
-  return (
-    <SymbolView
-      name="tray.and.arrow.up"
-      size={12}
-      tintColorClassName={
-        selected ? "accent-user-bubble-foreground-muted" : "accent-foreground-muted"
-      }
-      type="monochrome"
-    />
-  );
+export function QueuedMessageIcon() {
+  return <ThreadStatusIcon name="queue" />;
 }

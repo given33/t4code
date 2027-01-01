@@ -4,7 +4,7 @@ import { hostPressureCulprit, hostPressureRanking } from "@t3tools/contracts/res
 import { useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { ThreadStatusIcon } from "./t4/ThreadStatusIcon";
 import * as Dialog from "../../components/ui/Dialog";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
@@ -51,10 +51,7 @@ export function showThreadHostPressureNote(note: ThreadHostPressureNote) {
 }
 
 /** Marks a thread whose agent is among the heaviest on a machine short on memory or CPU. */
-export function ThreadHostPressureIcon(props: {
-  readonly note: ThreadHostPressureNote;
-  readonly tintColorClassName: string;
-}) {
+export function ThreadHostPressureIcon(props: { readonly note: ThreadHostPressureNote }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -64,12 +61,7 @@ export function ThreadHostPressureIcon(props: {
       onLongPress={() => undefined}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
-      <SymbolView
-        name="exclamationmark.triangle"
-        size={11}
-        tintColorClassName={props.tintColorClassName}
-        type="monochrome"
-      />
+      <ThreadStatusIcon name="pressure" colorClassName="text-warning-foreground" />
     </Pressable>
   );
 }
