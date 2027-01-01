@@ -295,7 +295,7 @@ export function WorkingWaterIcon(props: {
 }) {
   const rawId = useId();
   const clipId = `t4w_${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
-  const phaseSeed = hashPhaseSeed(props.phaseKey);
+  const phaseSeed = hashPhaseSeed(props.phaseKey ?? rawId);
   const initialFrame = buildWorkingWaterFrame(INITIAL_TIME_SEC + phaseSeed);
 
   const svgRef = useRef<SVGSVGElement | null>(null);

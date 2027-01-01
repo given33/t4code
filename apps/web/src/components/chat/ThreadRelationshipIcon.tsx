@@ -10,6 +10,7 @@ import {
   type ProviderInstanceEntry,
 } from "../../providerInstances";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { WorkingWaterIcon } from "../sidebar/t4/WorkingWaterIcon";
 
 export function threadRelationshipStatusLabel(
   status: string | null,
@@ -91,23 +92,29 @@ export function ThreadRelationshipIcon({
       ) : (
         <FallbackIcon className={iconClassName} />
       )}
-      <span
-        className={cn(
-          "absolute left-3 size-2 rounded-full border-2 border-card",
-          anyInstanceBadge ? "-top-1" : "-bottom-1",
-          status === "running" ||
-            status === "in_progress" ||
-            status === "pending" ||
-            status === "waiting"
-            ? "bg-info"
-            : status === "failed" || status === "error"
-              ? "bg-destructive"
-              : status === "completed"
-                ? "bg-success"
-                : "bg-muted-foreground/45",
-        )}
-        aria-hidden="true"
-      />
+      {status === "running" || status === "in_progress" ? (
+        <WorkingWaterIcon
+          className={cn(
+            "absolute left-2.5 size-3 rounded-full bg-card text-info-foreground",
+            anyInstanceBadge ? "-top-1.5" : "-bottom-1.5",
+          )}
+        />
+      ) : (
+        <span
+          className={cn(
+            "absolute left-3 size-2 rounded-full border-2 border-card",
+            anyInstanceBadge ? "-top-1" : "-bottom-1",
+            status === "pending" || status === "waiting"
+              ? "bg-info"
+              : status === "failed" || status === "error"
+                ? "bg-destructive"
+                : status === "completed"
+                  ? "bg-success"
+                  : "bg-muted-foreground/45",
+          )}
+          aria-hidden="true"
+        />
+      )}
     </span>
   );
 }

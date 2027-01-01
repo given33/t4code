@@ -38,6 +38,7 @@ import {
 } from "./MessagesTimeline.logic";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
+import { WorkingWaterIcon } from "../sidebar/t4/WorkingWaterIcon";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { cn } from "~/lib/utils";
 import { textDirection, type TextDirection } from "~/textDirection";
@@ -396,7 +397,7 @@ export function WorkDisclosure({
         {!expanded && count > 0 ? (
           <>
             {" "}
-            ·{" "}
+            <WorkingWaterIcon className="inline-block size-4 align-text-bottom text-info-foreground" />{" "}
             {gt`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`}
           </>
         ) : null}
@@ -412,18 +413,30 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     use(TimelineRowActivityCtx);
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
+  const agents = row.agents;
   const label = isPreparingWorktree ? (
     <T>Setting up worktree…</T>
   ) : compacting ? (
     <CompactingLabel createdAt={row.createdAt} />
-  ) : row.createdAt ? (
-    <T>
-      Working for <WorkingTimer createdAt={row.createdAt} />
-    </T>
   ) : (
-    <T>Working...</T>
+    <>
+      <span className="sr-only">
+        <T>Working...</T>{" "}
+      </span>
+      {row.createdAt || !agents?.running || agents.expanded ? (
+        <WorkingWaterIcon
+          className="inline-block size-4 align-text-bottom text-info-foreground"
+          phaseKey={row.createdAt ?? row.id}
+        />
+      ) : null}
+      {row.createdAt ? (
+        <>
+          {" "}
+          <WorkingTimer createdAt={row.createdAt} />
+        </>
+      ) : null}
+    </>
   );
-  const agents = row.agents;
   return (
     <div className="border-b border-border/60 pb-2 pt-1 select-none">
       <div

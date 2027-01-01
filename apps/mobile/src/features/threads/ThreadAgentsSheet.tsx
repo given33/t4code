@@ -634,7 +634,7 @@ function AgentRowBody(props: {
       branch={props.branch}
       stem={props.stem}
       trunkLines={props.trunkLines}
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+      leading={<SubagentStatusDot status={displaySubagent.status} phaseKey={row.key} halo />}
       title={presentation.title}
       meta={
         <>

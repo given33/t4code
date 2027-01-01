@@ -1,7 +1,9 @@
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
 import { View } from "react-native";
 
 import { cn } from "../../lib/cn";
-import type { SubagentRowTone } from "./threadAgentsPresentation";
+import { WorkingWaterIcon } from "./t4/WorkingWaterIcon";
+import { subagentRowTone, type SubagentRowTone } from "./threadAgentsPresentation";
 
 const TONE_CLASS = {
   working: "bg-adaptive-sky-600-400",
@@ -18,29 +20,25 @@ export const SUBAGENT_TONE_TEXT_CLASS = {
 } as const satisfies Record<SubagentRowTone, string>;
 
 export function SubagentStatusDot({
-  tone,
-  placement = "inline",
+  status,
+  phaseKey,
   halo = false,
 }: {
-  readonly tone: SubagentRowTone;
-  readonly placement?: "inline" | "sheet";
-  /** A still, translucent ring that marks a running agent in a list. */
+  readonly status: OrchestrationV2Subagent["status"];
+  readonly phaseKey: string;
   readonly halo?: boolean;
 }) {
-  const dot = (
+  // Queued and waiting agents share the blue tone but are not executing.
+  if (status === "running") return <WorkingWaterIcon phaseKey={phaseKey} />;
+  const tone = subagentRowTone(status);
+  return (
     <View
       className={cn(
-        "shrink-0 rounded-full",
-        placement === "sheet" ? "h-2 w-2" : "h-1.5 w-1.5",
-        TONE_CLASS[tone],
+        "size-4 shrink-0 items-center justify-center rounded-full",
+        halo && tone === "working" && "bg-adaptive-sky-500-a25-400-a25",
       )}
-    />
-  );
-  return halo && tone === "working" ? (
-    <View className="size-3.5 items-center justify-center rounded-full bg-adaptive-sky-500-a25-400-a25">
-      {dot}
+    >
+      <View className={cn("size-2 rounded-full", TONE_CLASS[tone])} />
     </View>
-  ) : (
-    dot
   );
 }

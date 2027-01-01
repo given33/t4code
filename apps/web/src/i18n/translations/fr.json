@@ -6450,7 +6450,6 @@
   "f4863adc6ba72b82": "Script de configuration",
   "573cc24c455d486e": ["La configuration en arrière-plan est toujours en cours : ", ["scriptName"], ". Afficher la progression."],
   "ff6edf13509031be": "Configuration du worktree…",
-  "eb06160a98c4dd18": ["Travaille depuis ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Travail en cours...",
   "6f4b0e797341e214": "Configuration en arrière-plan",
   "e81927b01b8b505c": ["Compactage depuis ", { "t": "WorkingTimer", "i": 1 }],

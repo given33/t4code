@@ -340,7 +340,7 @@ import {
   type ViewedImageRenderer,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
-import { SubagentStatusDot } from "./SubagentStatusDot";
+import { WorkingWaterIcon } from "./t4/WorkingWaterIcon";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import {
   appendGuestPendingMessages,
@@ -2074,16 +2074,19 @@ function RunFoldWorking(props: {
   const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
   const gt = useGT();
   const messages = useMessages();
+  const duration = formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages);
   return (
-    <Text
-      key={props.rowSizing.textSizeKey}
-      numberOfLines={1}
-      className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
-    >
-      {gt`Working for ${{
-        duration: formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages),
-      }}`}
-    </Text>
+    <View className="min-w-0 shrink flex-row items-center gap-1">
+      <WorkingWaterIcon phaseKey={props.startedAt} />
+      <Text
+        key={props.rowSizing.textSizeKey}
+        accessibilityLabel={gt`Working for ${{ duration }}`}
+        numberOfLines={1}
+        className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+      >
+        {duration}
+      </Text>
+    </View>
   );
 }
 
@@ -2323,7 +2326,7 @@ function renderFeedEntry(
             onPress={props.onOpenAgents}
             className="min-h-[44px] max-w-[52%] flex-row items-center gap-1 pl-2 active:opacity-70"
           >
-            {agentsLink.active ? <SubagentStatusDot tone="working" halo /> : null}
+            {agentsLink.active ? <WorkingWaterIcon phaseKey={entry.id} /> : null}
             <Text
               numberOfLines={1}
               className={cn(

@@ -6603,7 +6603,6 @@
   "f4863adc6ba72b82": "Setup-Skript",
   "573cc24c455d486e": ["Die Einrichtung im Hintergrund läuft noch: ", ["scriptName"], ". Fortschritt anzeigen."],
   "ff6edf13509031be": "Worktree wird eingerichtet…",
-  "eb06160a98c4dd18": ["Arbeitet seit ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Arbeitet...",
   "6f4b0e797341e214": "Einrichtung im Hintergrund",
   "e81927b01b8b505c": ["Komprimiert seit ", { "t": "WorkingTimer", "i": 1 }],

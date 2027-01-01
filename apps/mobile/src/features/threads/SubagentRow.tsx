@@ -60,7 +60,10 @@ export function SubagentRow(props: {
   return (
     <View className="flex-row gap-3">
       <View className="h-5 justify-center">
-        <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+        <SubagentStatusDot
+          status={props.subagent.status}
+          phaseKey={props.subagent.childThreadId ?? props.subagent.threadId}
+        />
       </View>
       <View className="min-w-0 flex-1 gap-1">
         <View className="min-h-5 flex-row items-center gap-2">

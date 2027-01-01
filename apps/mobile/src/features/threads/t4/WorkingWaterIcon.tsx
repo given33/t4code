@@ -187,12 +187,16 @@ export function buildWorkingWaterFrame(t: number): WorkingWaterFrame {
 }
 
 export interface WorkingWaterIconProps {
-  readonly colorClassName: string;
+  readonly colorClassName?: string;
   readonly size?: number;
   readonly phaseKey?: string | undefined;
 }
 
-export function WorkingWaterIcon({ colorClassName, size = 14, phaseKey }: WorkingWaterIconProps) {
+export function WorkingWaterIcon({
+  colorClassName = "text-adaptive-sky-600-400",
+  size = 16,
+  phaseKey,
+}: WorkingWaterIconProps) {
   const reducedMotion = useReducedMotion();
   const resolved = useResolveClassNames(colorClassName);
   const resolvedHighlight = useResolveClassNames("text-white");

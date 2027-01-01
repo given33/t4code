@@ -64,6 +64,7 @@ import {
 } from "lucide-react";
 
 import { Spinner } from "../ui/spinner";
+import { WorkingWaterIcon } from "../sidebar/t4/WorkingWaterIcon";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -312,7 +313,14 @@ function SubagentAvatar({
       ) : (
         <BotIcon className={plain ? "size-4 text-icon-muted" : "size-3.5 text-muted-foreground"} />
       )}
-      {status ? (
+      {status === "running" ? (
+        <WorkingWaterIcon
+          className={cn(
+            "absolute -right-1 size-3 rounded-full bg-background text-info-foreground",
+            anyInstanceBadge ? "-top-1" : "-bottom-1",
+          )}
+        />
+      ) : status ? (
         <span
           className={cn(
             "absolute -right-px size-2 rounded-full ring-2 ring-background",
@@ -734,6 +742,13 @@ function SubagentTimelineLink(props: {
               <CheckIcon aria-hidden className="size-3.5 text-success" />
             ) : settled || liveStatus === "idle" ? (
               <CircleStopIcon aria-hidden className="size-3.5" />
+            ) : liveStatus === "running" && !attention ? (
+              <span role="status" aria-label={statusLabel}>
+                <WorkingWaterIcon
+                  phaseKey={props.subagentId}
+                  className="size-4 text-info-foreground"
+                />
+              </span>
             ) : (
               <Spinner size="sm" tone="muted" aria-label={statusLabel} />
             )}

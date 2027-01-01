@@ -6183,7 +6183,6 @@
   "f4863adc6ba72b82": "Konfigurationsskript",
   "573cc24c455d486e": ["Konfigurationen i bakgrunden körs fortfarande: ", ["scriptName"], ". Visa förloppet."],
   "ff6edf13509031be": "Konfigurerar worktree…",
-  "eb06160a98c4dd18": ["Har arbetat i ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Arbetar...",
   "6f4b0e797341e214": "Konfiguration i bakgrunden",
   "e81927b01b8b505c": ["Har komprimerat i ", { "t": "WorkingTimer", "i": 1 }],

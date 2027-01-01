@@ -5939,7 +5939,6 @@
   "f4863adc6ba72b82": "Setup script",
   "573cc24c455d486e": ["Background setup is still running: ", ["scriptName"], ". Show setup progress."],
   "ff6edf13509031be": "Setting up worktree…",
-  "eb06160a98c4dd18": ["Working for ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Working...",
   "6f4b0e797341e214": "Background setup",
   "e81927b01b8b505c": ["Compacting for ", { "t": "WorkingTimer", "i": 1 }],

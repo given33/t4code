@@ -6421,7 +6421,6 @@
   "f4863adc6ba72b82": "Script de configuración",
   "573cc24c455d486e": ["La configuración en segundo plano aún se está ejecutando: ", ["scriptName"], ". Mostrar el progreso."],
   "ff6edf13509031be": "Configurando el worktree…",
-  "eb06160a98c4dd18": ["Trabajando durante ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Trabajando...",
   "6f4b0e797341e214": "Configuración en segundo plano",
   "e81927b01b8b505c": ["Compactando durante ", { "t": "WorkingTimer", "i": 1 }],

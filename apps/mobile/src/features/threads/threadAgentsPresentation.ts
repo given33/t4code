@@ -13,7 +13,10 @@ import {
   type SubagentWorkflowGroup,
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import { REASONING_EFFORT_OPTION_IDS } from "@t3tools/client-runtime/state/thread-execution";
-import { orchestrationV2SubagentDisplayStatus, OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import {
+  orchestrationV2SubagentDisplayStatus,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveSelectableModel } from "@t3tools/shared/model";
@@ -81,7 +84,7 @@ function rowTitle(
   return promptTitle(prompt);
 }
 
-function rowTone(status: OrchestrationV2Subagent["status"]): SubagentRowTone {
+export function subagentRowTone(status: OrchestrationV2Subagent["status"]): SubagentRowTone {
   if (isActiveSubagentStatus(status)) return "working";
   if (status === "completed") return "completed";
   if (status === "failed") return "failed";
@@ -131,7 +134,7 @@ export function resolveSubagentRowPresentation(
     title: rowTitle(subagent, resolve),
     detail: subagentCardPreview(subagent),
     statusLabel: rowStatusLabel(orchestrationV2SubagentDisplayStatus(subagent), resolve),
-    tone: rowTone(subagent.status),
+    tone: subagentRowTone(subagent.status),
     live,
     canOpenThread:
       subagent.childThreadId !== null || (subagent.remoteChild !== undefined && canOpenRemote),
