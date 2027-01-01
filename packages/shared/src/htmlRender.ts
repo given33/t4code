@@ -321,8 +321,10 @@ export interface HtmlRenderHeightFollower {
 const GROWTH_PAUSE_MS = 300;
 
 /**
- * Holds the frame of a page that chases its height: through a burst of reversals or a slower
- * repeating pair of animated layouts, or until it shrinks or changes width once it keeps growing.
+ * Holds the frame of a page that chases its height until its width changes: through a burst of
+ * reversals or a slower repeating pair of animated layouts, or until it shrinks once it keeps
+ * growing. A chasing page is quiet while the frame pauses and grows right after; the second pause
+ * is longer, so steady growth cannot match both.
  */
 export function htmlRenderHeightFollower(): HtmlRenderHeightFollower {
   let previous: number | undefined;
@@ -353,16 +355,26 @@ export function htmlRenderHeightFollower(): HtmlRenderHeightFollower {
       const paused = pause !== undefined;
       clearTimeout(pause);
       pause = undefined;
+      // Changes count as the frame shows them, so a page past the fit cap is never held.
+      const height = clampHtmlRenderFitHeight(reported);
+      if (width !== previousWidth) {
+        previousWidth = width;
+        direction = 0;
+        flips = [];
+        flipHeld = false;
+        grows = [];
+        chases = 0;
+        resumedAt = -Infinity;
+        previous = height;
+        apply(height);
+        return;
+      }
       if (flipHeld) {
         apply(previous!);
         return;
       }
-      // Changes count as the frame shows them, so a page past the fit cap is never held.
-      const height = clampHtmlRenderFitHeight(reported);
       const shown = previous ?? height;
       const next = Math.sign(height - shown);
-      const resized = width !== previousWidth;
-      previousWidth = width;
       if (next !== 0 && next === -direction) {
         flips = [...flips.filter((at) => now - at < 1000), now];
         flipHeld = flips.length >= 4;
@@ -373,7 +385,7 @@ export function htmlRenderHeightFollower(): HtmlRenderHeightFollower {
         apply(previous);
         return;
       }
-      if (resized || next < 0 || paused) {
+      if (next < 0 || paused) {
         grows = [];
         chases = 0;
       } else if (next > 0) {

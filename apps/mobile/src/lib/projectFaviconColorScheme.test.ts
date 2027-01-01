@@ -105,7 +105,7 @@ describe("resolveProjectFaviconColorScheme", () => {
   });
 
   it("leaves other media queries for the renderer", () => {
-    const icon = `<svg xmlns="http://www.w3.org/2000/svg"><style>@media screen and (prefers-color-scheme: dark){.a{fill:#fff}}@media not (prefers-color-scheme: dark){.a{fill:#000}}</style></svg>`;
+    const icon = `<svg xmlns="http://www.w3.org/2000/svg"><style>@media print and (prefers-color-scheme: dark){.a{fill:#fff}}@media not (prefers-color-scheme: dark){.a{fill:#000}}</style></svg>`;
 
     expect(resolveProjectFaviconColorScheme(svgDataUrl(icon), "dark")).toBe(svgDataUrl(icon));
   });
@@ -135,6 +135,17 @@ describe("resolveProjectFaviconColorScheme", () => {
     const important = icon.replace("color:red", "color:red!important");
     expect(decode(resolveProjectFaviconColorScheme(svgDataUrl(important), "dark"))).toBe(
       important.replace("<svg ", '<svg color="red" '),
+    );
+  });
+
+  it("resolves color-scheme queries behind a screen or all media type", () => {
+    const icon = `<svg xmlns="http://www.w3.org/2000/svg"><style>:root{color:#111827}@media only screen and (prefers-color-scheme: dark){:root{color:#F8FAFC}}</style><style media="all and (prefers-color-scheme: dark)">.a{fill:#fff}</style>${PATH}</svg>`;
+
+    expect(decode(resolveProjectFaviconColorScheme(svgDataUrl(icon), "dark"))).toBe(
+      `<svg color="#F8FAFC" xmlns="http://www.w3.org/2000/svg"><style>:root{color:#111827}:root{color:#F8FAFC}</style><style>.a{fill:#fff}</style>${PATH}</svg>`,
+    );
+    expect(decode(resolveProjectFaviconColorScheme(svgDataUrl(icon), "light"))).toBe(
+      `<svg color="#111827" xmlns="http://www.w3.org/2000/svg"><style>:root{color:#111827}</style>${PATH}</svg>`,
     );
   });
 

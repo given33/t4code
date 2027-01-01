@@ -2125,6 +2125,13 @@ export type OrchestrationV2ModelSwitch = typeof OrchestrationV2ModelSwitch.Type;
 
 const AssistantMessagePhase = Schema.Literals(["commentary", "partial_answer", "final_answer"]);
 
+/**
+ * `toolNonExecutionKind` of a tool that Stop caught while it still waited for approval, so it
+ * never ran. Claude's own kinds do not say that: it also reports "user-rejected" for a tool
+ * stopped while running.
+ */
+export const TOOL_STOPPED_AWAITING_APPROVAL = "awaiting-approval";
+
 const OrchestrationV2TurnItemBaseFields = {
   /** Wire-only cursor for collapsed work; persisted items keep their complete history. */
   deferredWork: Schema.optionalKey(
@@ -4342,6 +4349,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     expectedProjectId: ProjectId,
     expectedWorktreePath: Schema.NullOr(TrimmedNonEmptyString),
+    /** Set by ThreadWorkspaceService after verifying the side chat's folder is missing. */
+    recoverToScratch: Schema.optional(Schema.Literal(true)),
   }),
   /** Moves a thread to a project rooted at the folder it already works in, so its cwd never changes. */
   Schema.Struct({

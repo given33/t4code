@@ -197,6 +197,30 @@ describe("parseAntigravityCliUsageOutput", () => {
     ]);
   });
 
+  it("ignores full unmetered model buckets without hiding real quota windows", () => {
+    const parse = (buckets: ReadonlyArray<object>) =>
+      parseAntigravityCliUsageOutput(
+        JSON.stringify({ status: "SUCCESS", command: { name: "usage", data: { buckets } } }),
+        0,
+      );
+    const full = { id: "gemini-a", remaining_fraction: 1 };
+    expect(parse([full, { id: "gemini-b", remainingFraction: 1 }])).toEqual({
+      _tag: "unsupported",
+    });
+    expect(parse([])).toEqual({ _tag: "empty" });
+    const mixed = parse([
+      full,
+      { id: "3p-daily", window: "daily", remaining_fraction: 1 },
+      { id: "gemini-reset", remainingFraction: 1, resetTime: "2026-12-02T20:37:12Z" },
+      { id: "gemini-used", remaining_fraction: 0.7 },
+    ]);
+    expect(mixed._tag === "ok" && mixed.windows.map((window) => window.id)).toEqual([
+      "3p-daily",
+      "gemini-reset",
+      "gemini-used",
+    ]);
+  });
+
   it("suppresses untouched rolling full-window reset timestamps", () => {
     const requestedAtMs = Date.parse("2026-11-27T00:00:00.000Z");
     const untouched = JSON.stringify({

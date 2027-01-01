@@ -6,9 +6,9 @@ import {
 } from "@t3tools/client-runtime/connection";
 import {
   awaitManagedRelaySessionLoad,
-  managedRelayAccountChanges,
   managedRelayAccountStateAtom,
   managedRelayAuthLoadStateAtom,
+  managedRelayCredentialWakeups,
   managedRelaySessionAtom,
 } from "@t3tools/client-runtime/relay";
 import * as Clock from "effect/Clock";
@@ -69,9 +69,7 @@ const layerWakeups = Wakeups.layer({
           (subscription) => Effect.sync(() => subscription.remove()),
         ).pipe(Effect.asVoid),
       ),
-      managedRelayAccountChanges(appAtomRegistry).pipe(
-        Stream.map(() => "credentials-changed" as const),
-      ),
+      managedRelayCredentialWakeups(appAtomRegistry),
       networkPathChanges,
     ],
     { concurrency: "unbounded" },

@@ -24,9 +24,9 @@ import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorizat
 import { fetchRemoteEnvironmentDescriptor } from "@t3tools/client-runtime/environment";
 import {
   awaitManagedRelaySessionLoad,
-  managedRelayAccountChanges,
   managedRelayAccountStateAtom,
   managedRelayAuthLoadStateAtom,
+  managedRelayCredentialWakeups,
   managedRelaySessionAtom,
 } from "@t3tools/client-runtime/relay";
 import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
@@ -177,9 +177,7 @@ const layerWakeups = Layer.effect(
             }),
         ).pipe(Effect.asVoid),
       ),
-      managedRelayAccountChanges(appAtomRegistry).pipe(
-        Stream.map(() => "credentials-changed" as const),
-      ),
+      managedRelayCredentialWakeups(appAtomRegistry),
       networkPathChanges,
     ],
     { concurrency: "unbounded" },

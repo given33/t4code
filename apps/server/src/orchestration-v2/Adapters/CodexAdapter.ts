@@ -15,7 +15,9 @@ import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudge
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
 import * as T4CodexThreadInspector from "./t4/CodexThreadInspector.ts";
 import {
+  canSuggestPrompt,
   offerablePromptSuggestion,
+  promptSuggestionSource,
   PROMPT_SUGGESTION_INSTRUCTION,
 } from "@t3tools/provider-core/server/promptSuggestion";
 import {
@@ -59,6 +61,7 @@ import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
+  TOOL_STOPPED_AWAITING_APPROVAL,
   OrchestrationV2ProviderGoal,
   parseGoalCommand,
   isDelegatedAppThread,
@@ -1636,6 +1639,8 @@ interface ActiveCodexTurnContext extends CodexSteerState {
   >;
   // Modern approval requests omit paths; keep the kinds without retaining patch bodies.
   readonly fileChangeKindsByItem: Map<string, CodexFileChangeKinds>;
+  /** Items whose approval Stop found unanswered, so they never ran. */
+  stoppedAwaitingApprovalItemIds?: Set<string>;
   readonly messagePhases: Map<string, "commentary" | "partial_answer" | "final_answer">;
   readonly asyncMessageIds: Set<string>;
   readonly finalAnswerItemIds: Set<string>;
@@ -1817,6 +1822,8 @@ type PendingCodexRuntimeRequest =
       readonly type: "approval";
       readonly requestKind: ProviderRequestKind;
       readonly decision: Deferred.Deferred<ProviderApprovalDecision, never>;
+      /** The command or file change that cannot start before this is answered. */
+      readonly gatedItem?: { readonly context: ActiveCodexTurnContext; readonly itemId: string };
     }
   | {
       readonly type: "user_input";
@@ -2152,11 +2159,24 @@ function codexUserMcpServers(
   );
 }
 
-function codexMcpOverrideKey(config: Readonly<Record<string, Schema.Json>>): string {
+function codexMcpOverrideKey(
+  config: Readonly<Record<string, Schema.Json>>,
+  mcpSession: McpProviderSession.McpProviderSessionConfig | undefined,
+): string {
   const threadEnvSuffix = `.env.${PortScanner.AGENT_THREAD_ENV}`;
+  // The user's servers are relayed when a thread loads and raw on a later turn, so their entries
+  // cannot be compared here; the tools fingerprint covers their command and secret changes.
+  const userEntries = new Set(
+    (mcpSession?.tools?.servers ?? [])
+      .filter(({ name }) => !CODEX_T3_MCP_SERVERS.has(name))
+      .map(({ name }) => `mcp_servers.${name}`),
+  );
   return JSON.stringify(
     Object.entries(config)
-      .filter(([key]) => key.startsWith("mcp_servers.") && !key.endsWith(threadEnvSuffix))
+      .filter(
+        ([key]) =>
+          key.startsWith("mcp_servers.") && !key.endsWith(threadEnvSuffix) && !userEntries.has(key),
+      )
       .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
 }
@@ -3170,7 +3190,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           // Without config/read we cannot compare disabled-server keys, but a load without any T3 MCP must reload.
           return mcpServerNames === undefined
             ? pinned.mcpOverrideKey === "[]"
-            : pinned.mcpOverrideKey !== codexMcpOverrideKey(config);
+            : pinned.mcpOverrideKey !== codexMcpOverrideKey(config, mcpSession);
         };
         /** Codex acceptForSession covers only the exact command or patch, not future commands. */
         const sessionApprovals = new Map<
@@ -3454,10 +3474,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             nativeThreadId: string,
             nativeTurnId: string,
           ) {
-            if (
-              isDelegatedAppThread(context.input.appThread) ||
-              !(yield* promptSuggestionsEnabled)
-            ) {
+            const source = promptSuggestionSource(context.input, context.lastRecordedSteer);
+            if (!canSuggestPrompt(source) || !(yield* promptSuggestionsEnabled)) {
               return;
             }
             const response = yield* client.raw.request("thread/sample", {
@@ -3487,7 +3505,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }),
               );
             const suggestion = offerablePromptSuggestion(
-              context.input,
+              source,
               (yield* decodeCodexThreadSampleResponse(response)).text ?? "",
             );
             if (suggestion === null) return;
@@ -4048,6 +4066,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               completedAt,
               updatedAt: completedAt,
               type: "command_execution",
+              ...(status === "interrupted" &&
+              context.stoppedAwaitingApprovalItemIds?.has(tracked.id) === true
+                ? { toolNonExecutionKind: TOOL_STOPPED_AWAITING_APPROVAL }
+                : {}),
               input: tracked.command,
               ...(tracked.aggregatedOutput === undefined
                 ? {}
@@ -5702,6 +5724,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               startedAt,
               completedAt,
               updatedAt,
+              ...(item.status === "declined"
+                ? { toolNonExecutionKind: "declined" }
+                : override?.status === "interrupted" &&
+                    context.stoppedAwaitingApprovalItemIds?.has(item.id) === true
+                  ? { toolNonExecutionKind: TOOL_STOPPED_AWAITING_APPROVAL }
+                  : {}),
               type: "file_change",
               fileName: firstChange.path,
               // A lone added or deleted file's contents can themselves look like a patch.
@@ -7659,6 +7687,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 type: "approval",
                 requestKind: "command",
                 decision,
+                // Network and follow-up approvals come from a command that is already running.
+                ...(payload.approvalId == null && payload.networkApprovalContext == null
+                  ? { gatedItem: { context, itemId: payload.itemId } }
+                  : {}),
               });
               return updated;
             });
@@ -7688,6 +7720,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }),
               ),
             );
+            // An answer that lands after an unconfirmed Stop lets the command run after all.
+            context.stoppedAwaitingApprovalItemIds?.delete(payload.itemId);
             if (resolved === "acceptForSession" || resolved === "acceptAlways") {
               allowance.add("command");
             }
@@ -7732,6 +7766,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 type: "approval",
                 requestKind: "file-change",
                 decision,
+                gatedItem: { context, itemId: payload.itemId },
               });
               return updated;
             });
@@ -7761,6 +7796,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }),
               ),
             );
+            context.stoppedAwaitingApprovalItemIds?.delete(payload.itemId);
             if (resolved === "acceptForSession" || resolved === "acceptAlways") {
               allowance.add("file-change");
             }
@@ -9577,7 +9613,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   threadId,
                   mcpServerNames,
                   Object.hasOwn(params.config, "features.async_compaction"),
-                  codexMcpOverrideKey(params.config),
+                  codexMcpOverrideKey(params.config, mcpSession),
                   mcpSession,
                   loadId,
                 );
@@ -10437,7 +10473,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                           response.thread.id,
                           mcpServerNames,
                           backgroundCompaction,
-                          codexMcpOverrideKey(runtimeParams.config),
+                          codexMcpOverrideKey(runtimeParams.config, mcpSession),
                           mcpSession,
                           loadId,
                         );
@@ -11097,6 +11133,16 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               });
               for (const context of interruptTargetContexts) {
                 yield* trackInterruptTarget(context);
+              }
+              const runningCommands = yield* Ref.get(runningCommandItemsByTurn);
+              for (const pending of (yield* Ref.get(pendingRuntimeRequests)).values()) {
+                if (pending.type !== "approval" || pending.gatedItem === undefined) continue;
+                const { context, itemId } = pending.gatedItem;
+                if (!trackedInterruptNativeTurnIds.has(context.nativeTurnId)) continue;
+                // Codex asks again for a command that already ran in the sandbox and failed.
+                const command = runningCommands.get(context.nativeTurnId)?.get(itemId);
+                if (command?.processId !== undefined || command?.aggregatedOutput) continue;
+                (context.stoppedAwaitingApprovalItemIds ??= new Set()).add(itemId);
               }
               const registeredActiveTurns = yield* Ref.get(activeTurns);
               for (const target of interruptTargets) {
@@ -12066,7 +12112,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 response.thread.id,
                 mcpServerNames,
                 forkBackgroundCompaction,
-                codexMcpOverrideKey(forkRuntimeParams.config),
+                codexMcpOverrideKey(forkRuntimeParams.config, mcpSession),
                 mcpSession,
                 loadId,
               );

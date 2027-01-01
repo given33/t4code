@@ -8,7 +8,6 @@ import {
   applyUsageLimitSourceCheckStamps,
   expandSnapshotUnchangedConfig,
   resolveEnvironmentLabel,
-  serverConfigSnapshotDigest,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerProvider,
@@ -67,6 +66,7 @@ import {
 import { environmentMismatchError } from "../connection/errors.ts";
 import { recordServerClock } from "../clock.ts";
 import * as Persistence from "../platform/persistence.ts";
+import { serverConfigDigest } from "../platform/serverConfigDigest.ts";
 
 const SOCKET_OPEN_TIMEOUT = "15 seconds";
 const DEFAULT_PING_INTERVAL = Duration.seconds(5);
@@ -906,7 +906,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
             ? serverConfigInput
             : {
                 ...serverConfigInput,
-                knownConfigDigest: serverConfigSnapshotDigest(baselineConfig),
+                knownConfigDigest: serverConfigDigest(baselineConfig),
               };
         return openResolvedServerConfigStream(initialInput, baselineConfig);
       }),

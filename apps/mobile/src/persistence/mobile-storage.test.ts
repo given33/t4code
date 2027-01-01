@@ -102,7 +102,10 @@ describe("mobile device identity", () => {
       expect(yield* storage.loadPendingExplicitSignOut).toBe(false);
 
       yield* storage.saveLastCloudAccountId("account-1");
+      values.set("t3code.cloud.relay-account", "account-1");
       yield* storage.savePendingExplicitSignOut(true);
+      // A relaunch during sign-out still needs the owner for cleanup, never for an early dial.
+      expect(values.get("t3code.cloud.relay-account")).toBeFalsy();
       expect(yield* storage.loadLastCloudAccountId).toBe("account-1");
       expect(yield* storage.loadPendingExplicitSignOut).toBe(true);
 

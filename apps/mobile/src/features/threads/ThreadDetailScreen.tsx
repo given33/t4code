@@ -103,7 +103,6 @@ import {
   presentProviderGoal,
   providerGoalControls,
 } from "@t3tools/client-runtime/state/thread-execution";
-import { resolveSubagentPillSegment } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   formatModelSelectionEffort,
   type ProviderSubagentStatus,
@@ -202,6 +201,7 @@ import {
 import {
   environmentThreadDetails,
   environmentThreadShells,
+  threadActiveAgentCountAtom,
   threadEnvironment,
 } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -268,7 +268,7 @@ import {
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
-import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
+import { useThreadHasSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
@@ -477,6 +477,7 @@ const threadVisitTracker = createThreadVisitTracker({
 const COMPOSER_HEIGHT_SETTLE_MS = 220;
 // Android's default long-press timeout, when a TextView starts its selection.
 const ANDROID_LONG_PRESS_MS = 400;
+const NO_WORKFLOW_AGENTS_ATOM = Atom.make(undefined);
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
   Atom.withLabel("mobile-thread-run-stop:empty"),
 );
@@ -702,8 +703,12 @@ function ThreadDetailBody(
     : false;
   const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
-  const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
-  const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
+  const activeAgentCount = useAtomValue(threadActiveAgentCountAtom(props.selectedThreadDetailRef));
+  const workflowAgents = useAtomValue(
+    props.selectedThreadDetailRef === null
+      ? NO_WORKFLOW_AGENTS_ATOM
+      : environmentThreadDetails.workflowAgentCountsAtom(props.selectedThreadDetailRef),
+  );
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -1143,11 +1148,7 @@ function ThreadDetailBody(
   })();
   const showWorkingControl = floatingStatus !== null;
   const showFloatingStatus =
-    showWorkingControl ||
-    queuedCount > 0 ||
-    agentsSegment !== null ||
-    devicePreviewCount > 0 ||
-    browserTabs.tabs.length > 0;
+    showWorkingControl || queuedCount > 0 || devicePreviewCount > 0 || browserTabs.tabs.length > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   const rowsRef = selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null;
   // A palette message result opens the thread at that message: earlier
@@ -1874,6 +1875,86 @@ function ThreadDetailBody(
     return true;
   };
 
+  const feedProps = {
+    toolCallVisibility,
+    foldBackgroundUpdates,
+    windowsHost: props.serverConfig?.environment.platform.os === "windows",
+    environmentId: props.environmentId,
+    threadId: props.selectedThread.id,
+    detailRef: props.selectedThreadDetailRef,
+    workspaceRoot: props.threadCwd,
+    childThreadInputs,
+    activeAgentCount,
+    workflowAgents,
+    onOpenAgents: hasSubagents
+      ? () => {
+          Keyboard.dismiss();
+          if (props.onOpenAgentsInspector) {
+            props.onOpenAgentsInspector();
+            return;
+          }
+          navigation.navigate("ThreadAgents", {
+            environmentId: props.environmentId,
+            threadId: props.selectedThread.id,
+          });
+        }
+      : undefined,
+    statusLines,
+    footer: props.missingWorkspace ? (
+      <MissingWorkspaceCard thread={props.selectedThread} workspace={props.missingWorkspace} />
+    ) : null,
+    worktreeSetup: props.worktreeSetup,
+    preparingWorktree:
+      props.creationState?.kind === "preparing" &&
+      props.creationState.preparingWorktree &&
+      !props.worktreeSetup,
+    queuedMessages: props.queuedMessages,
+    dispatchingMessageId: props.dispatchingMessageId,
+    // A native subagent has no composer to edit a pending message in;
+    // Cancel on the edit banner would discard it.
+    onEditPendingMessage:
+      isProviderSubagent || pendingMessageEditBlocked ? null : handleEditPendingMessage,
+    contentPresentation: props.contentPresentation,
+    syncing: props.syncing,
+    threadTitle: props.selectedThread.title,
+    latestRun: props.activityRun,
+    activeWorkStartedAt: props.activeWorkStartedAt,
+    runlessWorkActive: props.runlessWorkActive ?? false,
+    listRef,
+    freeze,
+    anchorMessageId,
+    openAtLastUserMessage,
+    jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
+    onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
+    contentInsetEndAdjustment: combinedContentInsetEndAdjustment,
+    keyboardOffset: composerKeyboardOffset,
+    sendingWithKeyboard,
+    fitShortFeedToViewport: questionInFlow && !isKeyboardVisible,
+    contentBottomInset: questionInFlow
+      ? 0
+      : estimatedOverlayHeight +
+        (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP),
+    contentMaxWidth,
+    historyControls: props.historyControls,
+    contentSideInsets: deriveContentSideInsets(nativeMetrics),
+    layoutVariant,
+    usesAutomaticContentInsets: props.usesAutomaticContentInsets,
+    onHeaderMaterialVisibilityChange: props.onHeaderMaterialVisibilityChange,
+    onIsAtEndChange: setIsAtEnd,
+    skills: selectedProviderSkills,
+    canCiteInThread,
+    onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
+    onAttachPreviewFile:
+      props.canOperateThread &&
+      !isProviderSubagent &&
+      !composerSlotHidden &&
+      !props.isSavingQueuedEdit &&
+      props.composerDraftKey !== null
+        ? props.onAttachPreviewFile
+        : undefined,
+    onUseArtifactTemplate: handleUseArtifactTemplate,
+  } satisfies Omit<ComponentProps<typeof ThreadFeed>, "feed">;
+
   const dismissComposerOnFeedTap = isKeyboardVisible || composerFocused;
 
   const threadBody = (
@@ -1917,189 +1998,10 @@ function ThreadDetailBody(
               <ColumnWidth width={columnWidth}>
                 <McpServerIconsProvider environmentId={props.environmentId}>
                   {props.selectedThreadFeed !== undefined ? (
-                    <ThreadFeed
-                      toolCallVisibility={toolCallVisibility}
-                      foldBackgroundUpdates={foldBackgroundUpdates}
-                      environmentId={props.environmentId}
-                      threadId={props.selectedThread.id}
-                      detailRef={props.selectedThreadDetailRef}
-                      workspaceRoot={props.threadCwd}
-                      feed={props.selectedThreadFeed}
-                      childThreadInputs={childThreadInputs}
-                      onOpenAgents={
-                        hasSubagents
-                          ? () => {
-                              Keyboard.dismiss();
-                              if (props.onOpenAgentsInspector) {
-                                props.onOpenAgentsInspector();
-                                return;
-                              }
-                              navigation.navigate("ThreadAgents", {
-                                environmentId: props.environmentId,
-                                threadId: props.selectedThread.id,
-                              });
-                            }
-                          : undefined
-                      }
-                      statusLines={statusLines}
-                      footer={
-                        props.missingWorkspace ? (
-                          <MissingWorkspaceCard
-                            thread={props.selectedThread}
-                            workspace={props.missingWorkspace}
-                          />
-                        ) : null
-                      }
-                      worktreeSetup={props.worktreeSetup}
-                      preparingWorktree={
-                        props.creationState?.kind === "preparing" &&
-                        props.creationState.preparingWorktree &&
-                        !props.worktreeSetup
-                      }
-                      queuedMessages={props.queuedMessages}
-                      dispatchingMessageId={props.dispatchingMessageId}
-                      // A native subagent has no composer to edit a pending message in;
-                      // Cancel on the edit banner would discard it.
-                      onEditPendingMessage={
-                        isProviderSubagent || pendingMessageEditBlocked
-                          ? null
-                          : handleEditPendingMessage
-                      }
-                      contentPresentation={props.contentPresentation}
-                      syncing={props.syncing}
-                      threadTitle={props.selectedThread.title}
-                      latestRun={props.activityRun}
-                      activeWorkStartedAt={props.activeWorkStartedAt}
-                      runlessWorkActive={props.runlessWorkActive ?? false}
-                      listRef={listRef}
-                      freeze={freeze}
-                      anchorMessageId={anchorMessageId}
-                      openAtLastUserMessage={openAtLastUserMessage}
-                      jumpToMessageId={jumpMessageLoaded ? jumpMessageId : null}
-                      onJumpedToMessage={() => finishThreadMessageJump(selectedThreadKey)}
-                      contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
-                      keyboardOffset={composerKeyboardOffset}
-                      sendingWithKeyboard={sendingWithKeyboard}
-                      fitShortFeedToViewport={questionInFlow && !isKeyboardVisible}
-                      contentBottomInset={
-                        questionInFlow
-                          ? 0
-                          : estimatedOverlayHeight +
-                            (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP)
-                      }
-                      contentMaxWidth={contentMaxWidth}
-                      historyControls={props.historyControls}
-                      contentSideInsets={deriveContentSideInsets(nativeMetrics)}
-                      layoutVariant={layoutVariant}
-                      usesAutomaticContentInsets={props.usesAutomaticContentInsets}
-                      onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
-                      onIsAtEndChange={setIsAtEnd}
-                      skills={selectedProviderSkills}
-                      canCiteInThread={canCiteInThread}
-                      onCiteAssistantText={
-                        canCiteAssistantText ? handleCiteAssistantText : undefined
-                      }
-                      onAttachPreviewFile={
-                        props.canOperateThread &&
-                        !isProviderSubagent &&
-                        !composerSlotHidden &&
-                        !props.isSavingQueuedEdit &&
-                        props.composerDraftKey !== null
-                          ? props.onAttachPreviewFile
-                          : undefined
-                      }
-                      onUseArtifactTemplate={handleUseArtifactTemplate}
-                    />
+                    <ThreadFeed {...feedProps} feed={props.selectedThreadFeed} />
                   ) : (
                     <ThreadTimelineFeed
-                      toolCallVisibility={toolCallVisibility}
-                      foldBackgroundUpdates={foldBackgroundUpdates}
-                      environmentId={props.environmentId}
-                      threadId={props.selectedThread.id}
-                      detailRef={props.selectedThreadDetailRef}
-                      workspaceRoot={props.threadCwd}
-                      childThreadInputs={childThreadInputs}
-                      onOpenAgents={
-                        hasSubagents
-                          ? () => {
-                              Keyboard.dismiss();
-                              if (props.onOpenAgentsInspector) {
-                                props.onOpenAgentsInspector();
-                                return;
-                              }
-                              navigation.navigate("ThreadAgents", {
-                                environmentId: props.environmentId,
-                                threadId: props.selectedThread.id,
-                              });
-                            }
-                          : undefined
-                      }
-                      statusLines={statusLines}
-                      footer={
-                        props.missingWorkspace ? (
-                          <MissingWorkspaceCard
-                            thread={props.selectedThread}
-                            workspace={props.missingWorkspace}
-                          />
-                        ) : null
-                      }
-                      worktreeSetup={props.worktreeSetup}
-                      preparingWorktree={
-                        props.creationState?.kind === "preparing" &&
-                        props.creationState.preparingWorktree &&
-                        !props.worktreeSetup
-                      }
-                      queuedMessages={props.queuedMessages}
-                      dispatchingMessageId={props.dispatchingMessageId}
-                      onEditPendingMessage={
-                        isProviderSubagent || pendingMessageEditBlocked
-                          ? null
-                          : handleEditPendingMessage
-                      }
-                      contentPresentation={props.contentPresentation}
-                      syncing={props.syncing}
-                      threadTitle={props.selectedThread.title}
-                      latestRun={props.activityRun}
-                      activeWorkStartedAt={props.activeWorkStartedAt}
-                      runlessWorkActive={props.runlessWorkActive ?? false}
-                      listRef={listRef}
-                      freeze={freeze}
-                      anchorMessageId={anchorMessageId}
-                      openAtLastUserMessage={openAtLastUserMessage}
-                      jumpToMessageId={jumpMessageLoaded ? jumpMessageId : null}
-                      onJumpedToMessage={() => finishThreadMessageJump(selectedThreadKey)}
-                      contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
-                      keyboardOffset={composerKeyboardOffset}
-                      sendingWithKeyboard={sendingWithKeyboard}
-                      fitShortFeedToViewport={questionInFlow && !isKeyboardVisible}
-                      contentBottomInset={
-                        questionInFlow
-                          ? 0
-                          : estimatedOverlayHeight +
-                            (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP)
-                      }
-                      contentMaxWidth={contentMaxWidth}
-                      historyControls={props.historyControls}
-                      contentSideInsets={deriveContentSideInsets(nativeMetrics)}
-                      layoutVariant={layoutVariant}
-                      usesAutomaticContentInsets={props.usesAutomaticContentInsets}
-                      onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
-                      onIsAtEndChange={setIsAtEnd}
-                      skills={selectedProviderSkills}
-                      canCiteInThread={canCiteInThread}
-                      onCiteAssistantText={
-                        canCiteAssistantText ? handleCiteAssistantText : undefined
-                      }
-                      onAttachPreviewFile={
-                        props.canOperateThread &&
-                        !isProviderSubagent &&
-                        !composerSlotHidden &&
-                        !props.isSavingQueuedEdit &&
-                        props.composerDraftKey !== null
-                          ? props.onAttachPreviewFile
-                          : undefined
-                      }
-                      onUseArtifactTemplate={handleUseArtifactTemplate}
+                      {...feedProps}
                       pendingCreationMessage={props.pendingCreationMessage ?? null}
                     />
                   )}
@@ -2205,18 +2107,6 @@ function ThreadDetailBody(
                     }
                     showScrollToEnd={showScrollToEndButton}
                     onScrollToEnd={handleScrollToEnd}
-                    agents={agentsSegment}
-                    onOpenAgents={() => {
-                      Keyboard.dismiss();
-                      if (props.onOpenAgentsInspector) {
-                        props.onOpenAgentsInspector();
-                        return;
-                      }
-                      navigation.navigate("ThreadAgents", {
-                        environmentId: props.environmentId,
-                        threadId: props.selectedThread.id,
-                      });
-                    }}
                     queuedCount={queuedCount}
                     onOpenQueue={() => {
                       Keyboard.dismiss();

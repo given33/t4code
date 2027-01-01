@@ -206,7 +206,15 @@ const make = Effect.gen(function* () {
         ...(workspace && input.subagentBranches?.length
           ? { movedSubagentBranches: input.subagentBranches.map(({ branch }) => branch) }
           : {}),
-        ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
+        ...(input.linkOrigin === undefined
+          ? {}
+          : {
+              linkOrigin: {
+                ...input.linkOrigin,
+                // A moved thread uses this id for display. Its permissions still follow the paired session.
+                environmentId: input.linkOrigin.environmentId ?? input.source.environmentId,
+              },
+            }),
         lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
         forkedFrom: null,
         createdAt: now,

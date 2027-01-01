@@ -1,8 +1,8 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "fef5e73d5402b74b3132d34131c6020e51ccf5ad",
-  "lastSyncedAt": "2026-12-30",
+  "lastSyncedUpstreamCommit": "ed121603dce585e039e5057c5ae09e4ca9f3b9a7",
+  "lastSyncedAt": "2027-01-01",
   "syncPolicy": {
     "hardRedlines": [
       "1. Zero outbound telemetry/analytics (PostHog, Sentry, OTel exporters, MCP tool analytics, agentFeedback) — NEVER skip local/remote machine health diagnostics (resourceTelemetry, HostResources).",
@@ -106,6 +106,12 @@
       ],
       "resolution": "ours-preserved",
       "note": "html-render asset regeneration preserved T4 bootstrap resize-jitter fix (resizedFrom/reset from 690dee5aaa) alongside upstream selection asset; future html-render:generate runs must keep this T4 hunk."
+    },
+    {
+      "lock": 30,
+      "pathPatterns": ["^apps/mobile/src/native/EnrichedMarkdownText\\.tsx$"],
+      "resolution": "ours+upstream",
+      "note": "#62834 keeps the T4 block quote and image alignment hooks on t4quote1. Port HTML alignment, headings and task offsets. The pinned native markdown library has no highlight-layout or rendered-text events."
     }
   ],
   "redlinePathPatterns": [
@@ -1063,6 +1069,36 @@
       "sha": "e90402d94a",
       "pr": 68205,
       "reason": "Follow-up to deferred #64336 usageAccess consent gating (superseded by T4 Lock #11/#24 usageProbeMode + Magpie usageLimitSource)."
+    },
+    {
+      "sha": "ed3d308cad",
+      "pr": 69806,
+      "reason": "The upstream marketing FAQ describes the maintainer's personal account setup."
+    },
+    {
+      "sha": "f0f5d018aa",
+      "pr": 69625,
+      "reason": "Tool-use analytics and its measurement helpers stay outside T4."
+    },
+    {
+      "sha": "25e684d64c",
+      "pr": 61307,
+      "reason": "Read Aloud stream cancellation requires the deferred synthesis stack. Keep dictation independent."
+    },
+    {
+      "sha": "c41db0a10a",
+      "pr": 69712,
+      "reason": "The xAI voice catalog belongs to the deferred Read Aloud stack. T4 only uses transcription."
+    },
+    {
+      "sha": "9bdbccaac5",
+      "pr": 69685,
+      "reason": "Updates a Nitro renderer patch. T4 ships the React Native client."
+    },
+    {
+      "sha": "e452f332a6",
+      "pr": 69779,
+      "reason": "The rotation fix targets the separate Nitro renderer. Its patch and lockfile entry do not apply to T4."
     }
   ],
   "history": [
@@ -1386,10 +1422,21 @@
       "ported": 210,
       "verification": "t4-typecheck-diff 0 new errors across all 37 touched workspaces; i18n:check OK (10 locales, 0 untranslated); check:t4-branding OK; check:t4-locks reviewed; check:t4-upstream-audit 0 behind; check-t4-sync-hygiene OK; desktop build 6/6 with locale manifest verified (no pl); isolated T3CODE_HOME server startup smoke HTTP 200 with migration 192 clean; targeted server/web/mobile/desktop/client-runtime/provider-acp/tailscale tests green.",
       "notes": "Full sync of 323 upstream commits (84 already absorbed via overnight clean presync, 123 clean auto-applied [110 unlocked + 13 clean lock-adjacent], 87 resolved across 4 balanced workers [weights 65.3 / 65.3 / 65.0 / 65.0; 106 conflict files], 18 auto-skipped redline/Read-Aloud/mobile-nitro, 8 i18n-only, 3 skipped/deferred [#68909 absent publish-release.cjs, #68568 enriched-markdown t3.21 tarball vs Lock #30, #68205 usageAccess follow-up vs Lock #24]). Landed SQLite migration 192_SubagentThreadIndex (#68465 + clean incompatible-DB CLI message), Antigravity shared ACP process pooling for chat turns (#68880 preserving Lock #34 isolated title/PR helper profiles) + steer-read tracking (#68799) + catalog thinking-level defaults (#68354), LAN & Tailscale 1-day Connect outage survival (#67352 with relay-google signInReader isolation across Web & Mobile), mobile Environments per-machine & route-detail redesign (#68584/#64357/#64369/#68620 preserving Lock #15 List | Connection map & Lock #16 managed provider updates), mobile diff color/whitespace/collapse settings (#64404), Labs cleanup & phrase-unlocked hidden settings (#69000 preserving T4 workingShelfPosition), Tailscale Serve retired-route release (#68252), Windows thread toast activation (#64944), BetterOffice 0.8.0 + pierre-words t3.9 + expo-document-picker Android patch (#59664), iOS composer chip width & placeholder baseline fixes (#58986/#59928) + iPad pointer-interaction tab-bar crash fix (#42562), and Copy video frame (#68778)."
+    },
+    {
+      "date": "2027-01-01",
+      "range": "fef5e73d54..ed121603dc",
+      "commits": 270,
+      "alreadyAbsorbed": 126,
+      "i18nOnly": 1,
+      "empty": 1,
+      "excludedOrDeferred": 15,
+      "ported": 127,
+      "notes": "Multi-machine startup (#70306) with cached shells, grouped updates and relay account handover. Keep the T4 Google OAuth relay, direct routes, Magpie quotas and mobile quote support. Also port background saves, Git ref pagination, atomic event batches with deletion checks and handoff fixes. Includes 76 automatic and 51 adapted commits. Of 15 exclusions, 11 target Nitro, two are Read Aloud, one analytics and one a personal FAQ. #69988 has the same tree as its parent."
     }
   ],
   "rangeNotes": {
-    "syncedRange": "85aaec9272..d5f7a2f8e6",
+    "syncedRange": "fef5e73d54..ed121603dc",
     "migrationRenumbering": "Upstream migrations 174-181 are renumbered +1 to T4 175-182 (179_ScheduledTaskCreatedFrom, 180_ContextHandoffWindowIndex, 181_ScopedMessageSearchThreadTriggers, 182_RefreshEscapeSearchText) to avoid colliding with T4 174_RemoteResultIndex / 178_ProviderAutoUpdateReleases.",
     "claudeLazyMcp": "ClaudeAdapter lazy-MCP/stdio gateway follow-ups (#59040 lazy start-on-first-use & 5s retryMcpInBackground, #62509 per-thread stdio gateway routing & McpGateway/ProviderSessionManager session lifecycle, #62514 compaction context-window accounting, #62607 safe-resume promptSuggestions gating, and #62698 Linux systemd/cgroup AgentScope & descendant cleanup) are fully aligned against upstream 51985ebdc1 in ClaudeAdapter.ts as of 2026-12-26 while preserving T4ClaudeThreadInspector, onModelAuthentication, workspaceTrust, nonInteractive agent-bin shimDir, CommandStallSessionWatch, and Lock #11 ACP deferred-proxy omission. Shared packages/client-runtime/src/work-log/threadFeed.ts and packages/client-runtime/src/threadMessageJump.ts (including threadMessageJumpStep) are also fully aligned to 51985ebdc1 (#59425 delegated-task wake folding, #64116 mobile imported-thread reply actions & time, and #64466 HTML preview reply-selection menu & step jump) while preserving T4 phase-aware isSubstantiveAssistantReply, omitted home-widget card fallthrough, Proactive Bots quiet patrol folding, specialist delegation tools, and Locks #4/#27/#30/#31/#33/#36. ProjectionStore deep SQL refactors (#62669/#62759/#62926/#57494/#63882/#63958/#64445/#64990/#63120) were aligned on 2026-12-26.",
     "jiraExclusionPolicy": "Permanent user-mandated redline policy for the upstream Jira standalone tracker: redline only Jira-exclusive paths (^packages/issue-tracker-jira/ and (?:^|/)tracker-jira\\.svg$). Shared issue-tracker files are NEVER redlined: IssueService.ts, IssueDetailPanel.tsx, IssueListFilterPickers*, IssueTrackerSection.tsx, packages/contracts/src/issue.ts, packages/source-control-core/src/server/IssueTracker.ts. In mixed PRs the non-Jira files must still be ported; auditSingleCommit evaluates lock hits, reverse-apply and absorption only on the effective non-excluded file subset so an already-ported mixed PR is classified ALREADY_ABSORBED instead of NEEDS_ADAPT_UNLOCKED. Pure-Jira PRs #60872 and #50581 plus foundational mixed PR #38003 are recorded in permanentlySkippedPrs.",
@@ -1401,6 +1448,7 @@
     "51985ebdc1": "Range 182530cb54..51985ebdc1 (271 commits, upstream v0.1.18): 171 clean-applied (159 unlocked + 12 lock-adjacent), 91 resolved via pre-expand + 4 balanced workers, 1 Polish i18n-only (#64817), 3 pure mobile-nitro (#65496/#65073/#65205), 5 excluded (6acd58e849 v0.1.18 bump, #65325 Read Aloud, #65181/#65168/#66010 upstream release CI). Server migrations 183..185 renumbered +1 to T4 184_DeletedThreadCleanupClaims, 185_LatestAuthoredMessageIndex, 186_FewerEventIndexWrites. Wrapped 2026 rebranded to T4 Code + T4 wordmark SVG and mobile bundle regenerated without deferred #64336 usageAccess.",
     "b663429d68": "Range 51985ebdc1..b663429d68 (505 commits): 318 clean-applied (293 unlocked + 25 clean lock-adjacent), 172 resolved via pre-expand + 4 balanced workers (total weight 224.1), 11 auto-skipped redline/deferred (7 pure mobile-nitro, #66005 whose 9 mobile catalogs synced via sync:t4-i18n, #66197/#67259 Read Aloud, #66755 release-desktop.yml), 1 i18n-only, 2 net-zero cancelled-out (#66778/#66815), 1 absent release script (#65872). Upstream migrations 186..189 auto-mapped to T4 187..190 plus 191_LaunchNotices.ts (#67080). Preserved Lock #19 native Electron context menus across desktop/contracts/preload/web.",
     "2b1e60ddb0": "Range 9a958f6d15..2b1e60ddb0 (213 commits): 48 already absorbed, 110 clean auto-applied (101 unlocked + 9 clean lock-adjacent), 40 resolved via pre-expand + 3 lightweight workers (weights 44.0 / 36.8 / 36.3), 8 auto-skipped redline, 6 i18n-only, 1 deferred (#67788 SidebarNavigationSettings). Landed vite-plus 1.12.0 + @effect/tsgo 0.80.0 (#65247), react-native-screens 5.0.0-t3.65 (#63329), react-native-svg Android patch (#64676), ChatGPT -> Codex CLI switch (#67562), unlisted Connect cleanup (#66790), SSH fallback (#67553), direct endpoint stream (#67407), terminal reveal (#68011), Antigravity long-inbox tracking (#67693/#67732), moved-thread handoff context (#67681/#67617), and mobile QuestionLayout (#67477).",
-    "b5bd152def": "Range 2b1e60ddb0..b5bd152def (323 commits): 84 already absorbed, 123 clean auto-applied (110 unlocked + 13 clean lock-adjacent), 87 resolved via pre-expand + 4 balanced workers (weights 65.3 / 65.3 / 65.0 / 65.0), 18 auto-skipped redline/Read-Aloud/mobile-nitro, 8 i18n-only, 3 skipped/deferred (#68909 publish-release.cjs, #68568 enriched-markdown t3.21 tarball vs Lock #30, #68205 usageAccess vs Lock #24). Upstream migration 191_SubagentThreadIndex mapped to T4 192_SubagentThreadIndex.ts. Landed Antigravity shared ACP process pooling (#68880) + steer-read tracking (#68799) + catalog thinking defaults (#68354), LAN/Tailscale Connect outage survival (#67352), mobile Environments per-machine redesign (#68584/#64357/#64369/#68620 preserving Locks #15/#16), Labs cleanup (#69000), mobile diff options (#64404), Tailscale Serve retired-route release (#68252), Windows thread toast activation (#64944), BetterOffice 0.8.0, and iOS composer/tab-bar native fixes (#58986/#59928/#42562)."
+    "b5bd152def": "Range 2b1e60ddb0..b5bd152def (323 commits): 84 already absorbed, 123 clean auto-applied (110 unlocked + 13 clean lock-adjacent), 87 resolved via pre-expand + 4 balanced workers (weights 65.3 / 65.3 / 65.0 / 65.0), 18 auto-skipped redline/Read-Aloud/mobile-nitro, 8 i18n-only, 3 skipped/deferred (#68909 publish-release.cjs, #68568 enriched-markdown t3.21 tarball vs Lock #30, #68205 usageAccess vs Lock #24). Upstream migration 191_SubagentThreadIndex mapped to T4 192_SubagentThreadIndex.ts. Landed Antigravity shared ACP process pooling (#68880) + steer-read tracking (#68799) + catalog thinking defaults (#68354), LAN/Tailscale Connect outage survival (#67352), mobile Environments per-machine redesign (#68584/#64357/#64369/#68620 preserving Locks #15/#16), Labs cleanup (#69000), mobile diff options (#64404), Tailscale Serve retired-route release (#68252), Windows thread toast activation (#64944), BetterOffice 0.8.0, and iOS composer/tab-bar native fixes (#58986/#59928/#42562).",
+    "ed121603dc": "fef5e73d54..ed121603dc covers 270 commits, including 126 already applied in the overnight pass (104 unlocked and 22 lock-adjacent), one catalog-only change and one empty commit. Multi-machine startup (#70306) with cached shells, grouped updates and relay account handover. Keep the T4 Google OAuth relay, direct routes, Magpie quotas and mobile quote support. Also port background saves, Git ref pagination, atomic event batches with deletion checks and handoff fixes. Includes 76 automatic and 51 adapted commits. Of 15 exclusions, 11 target Nitro, two are Read Aloud, one analytics and one a personal FAQ. #69988 has the same tree as its parent."
   }
 }

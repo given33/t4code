@@ -3,6 +3,7 @@ import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "
 import type { LocalThreadMessage } from "@t3tools/client-runtime/work-log/thread-feed";
 import { visibleThreadRefs } from "@t3tools/client-runtime/state/threads";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
 
 import { deriveThreadTitleFromPrompt } from "../lib/projectThreadStartTurn";
@@ -91,6 +92,9 @@ export function resolvePendingThreadCreation(input: {
 export const pendingThreadCreationOutcomesAtom = Atom.make<
   Readonly<Record<string, PendingThreadCreationOutcome>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:pending-thread-creation:outcomes"));
+
+/** New tasks whose launch is on its way to the server; before that, a hold still stops the send. */
+export const launchingCreationIds = new Set<MessageId>();
 
 export function recordPendingThreadCreationOutcome(outcome: PendingThreadCreationOutcome): void {
   const key = scopedThreadKey(outcome.message.environmentId, outcome.message.threadId);

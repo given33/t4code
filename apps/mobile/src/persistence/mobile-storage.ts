@@ -6,7 +6,6 @@ import * as Exit from "effect/Exit";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 
 import * as MobileSecureStorage from "./mobile-secure-storage";
 
@@ -14,6 +13,7 @@ const AGENT_AWARENESS_DEVICE_ID_KEY = "t3code.agent-awareness.device-id";
 const ANALYTICS_DEVICE_ID_KEY = "t3code.analytics.device-id";
 const AGENT_AWARENESS_REGISTRATION_KEY = "t3code.agent-awareness.registration";
 const RECENT_THREAD_SHORTCUTS_KEY = "t3code.recent-thread-shortcuts";
+export const RELAY_ACCOUNT_KEY = "t3code.cloud.relay-account";
 const LAST_CLOUD_ACCOUNT_ID_KEY = "t4code.cloud.last-account-id";
 const PENDING_EXPLICIT_SIGNOUT_KEY = "t4code.cloud.pending-explicit-signout";
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
@@ -122,7 +122,6 @@ export class MobileStorage extends Context.Service<
 
 export const make = Effect.fn("MobileStorage.make")(function* () {
   const secureStorage = yield* MobileSecureStorage.MobileSecureStorage;
-  const deviceIdLock = yield* Semaphore.make(1);
 
   const parseJson = <A>(key: string, raw: string): A | null => {
     if (!raw.trim()) return null;
@@ -161,14 +160,14 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     yield* secureStorage.setItem(key, created);
     return created;
   });
-  const loadOrCreateAgentAwarenessDeviceId = loadOrCreateRandomId(
-    AGENT_AWARENESS_DEVICE_ID_KEY,
-  ).pipe(deviceIdLock.withPermits(1));
-  // Every connect needs it and it never changes, so it is read once. A failed read is tried again.
-  const loadOrCreateAnalyticsDeviceId = yield* Effect.cachedWithTTL(
-    loadOrCreateRandomId(ANALYTICS_DEVICE_ID_KEY),
-    (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
-  );
+  // Every connect needs these and they never change, so each is read once. A failed read is tried
+  // again.
+  const loadDeviceIdOnce = (key: string) =>
+    Effect.cachedWithTTL(loadOrCreateRandomId(key), (exit) =>
+      Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
+    );
+  const loadOrCreateAgentAwarenessDeviceId = yield* loadDeviceIdOnce(AGENT_AWARENESS_DEVICE_ID_KEY);
+  const loadOrCreateAnalyticsDeviceId = yield* loadDeviceIdOnce(ANALYTICS_DEVICE_ID_KEY);
 
   const loadAgentAwarenessDeviceId = secureStorage
     .getItem(AGENT_AWARENESS_DEVICE_ID_KEY)
@@ -239,9 +238,16 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     loadPendingExplicitSignOut: secureStorage
       .getItem(PENDING_EXPLICIT_SIGNOUT_KEY)
       .pipe(Effect.map((existing) => existing?.trim() === "1")),
-    savePendingExplicitSignOut: Effect.fn("MobileStorage.savePendingExplicitSignOut")((pending) =>
-      secureStorage.setItem(PENDING_EXPLICIT_SIGNOUT_KEY, pending ? "1" : ""),
-    ),
+    savePendingExplicitSignOut: Effect.fn("MobileStorage.savePendingExplicitSignOut")((pending) => {
+      const mark = secureStorage.setItem(PENDING_EXPLICIT_SIGNOUT_KEY, pending ? "1" : "");
+      // A relaunch before the auth listener runs must not reconnect the departing account.
+      return pending
+        ? Effect.all([mark, secureStorage.setItem(RELAY_ACCOUNT_KEY, "")], {
+            concurrency: "unbounded",
+            discard: true,
+          })
+        : mark;
+    }),
   });
 });
 

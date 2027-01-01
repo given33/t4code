@@ -8,8 +8,19 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { CloudSpeechError, SPEECH_STREAM_PATH } from "@t3tools/contracts/speech";
-import { EnvironmentInternalError, EnvironmentRequestInvalidError } from "@t3tools/contracts/environmentHttp";
-import type { CloudSpeechProvider, EnvironmentSpeechModelDownload, SpeechAcceleration, SpeechModelId, SpeechModelUnloadTimeout, SpeechTranscriptionOptions, SpeechPostProcessingOptions } from "@t3tools/contracts/speech";
+import {
+  EnvironmentInternalError,
+  EnvironmentRequestInvalidError,
+} from "@t3tools/contracts/environmentHttp";
+import type {
+  CloudSpeechProvider,
+  EnvironmentSpeechModelDownload,
+  SpeechAcceleration,
+  SpeechModelId,
+  SpeechModelUnloadTimeout,
+  SpeechTranscriptionOptions,
+  SpeechPostProcessingOptions,
+} from "@t3tools/contracts/speech";
 import type { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -52,6 +63,7 @@ const request = Effect.fn("clientRuntime.voiceInput.environmentRequest")(functio
     readonly client: EnvironmentApiClient<G>;
     readonly headers: { readonly authorization?: string; readonly dpop?: string };
   }) => Effect.Effect<A, E>;
+  readonly isUnauthorizedResponse?: (response: NoInfer<A>) => boolean;
 }) {
   return yield* executeAuthenticatedEnvironmentHttpRequest({
     group: input.group,
@@ -67,6 +79,7 @@ const request = Effect.fn("clientRuntime.voiceInput.environmentRequest")(functio
     requestInit: { redirect: "error" },
     request: (args) =>
       Effect.suspend(() => (input.canSend?.() === false ? Effect.interrupt : input.run(args))),
+    isUnauthorizedResponse: (response) => input.isUnauthorizedResponse?.(response) ?? false,
   });
 });
 

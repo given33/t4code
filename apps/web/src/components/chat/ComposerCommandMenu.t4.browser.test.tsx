@@ -4,8 +4,10 @@ import { expect, it } from "vite-plus/test";
 import { render } from "../../../test/render";
 
 import { ComposerCommandMenu, type ComposerCommandItem } from "./ComposerCommandMenu";
+import { createComposerMenuHighlight } from "./composerMenuHighlight";
 
 it("renders categorized section headers for @ mentions on bare and searched queries", async () => {
+  const highlight = createComposerMenuHighlight();
   const mentionItems: ComposerCommandItem[] = [
     {
       id: "thread:env:t1",
@@ -50,8 +52,8 @@ it("renders categorized section headers for @ mentions on bare and searched quer
         isLoading={false}
         triggerKind="path"
         mentionQuery=""
-        activeItemId="thread:env:t1"
-        onHighlightedItemChange={() => {}}
+        highlight={highlight}
+        searchKey="@"
         onSelect={() => {}}
         composerFormRef={{ current: null }}
         onDismiss={() => {}}
@@ -63,6 +65,10 @@ it("renders categorized section headers for @ mentions on bare and searched quer
   expect(screen.container.textContent).toContain("Machines");
   expect(screen.container.textContent).toContain("Favorite models");
 
+  highlight.setState({
+    highlightedItemId: "model:codex:gpt-6.2-astra",
+    highlightedSearchKey: "@gpt",
+  });
   await screen.rerender(
     <div className="w-96">
       <ComposerCommandMenu
@@ -72,8 +78,8 @@ it("renders categorized section headers for @ mentions on bare and searched quer
         isLoading={false}
         triggerKind="path"
         mentionQuery="gpt"
-        activeItemId="model:codex:gpt-6.2-astra"
-        onHighlightedItemChange={() => {}}
+        highlight={highlight}
+        searchKey="@gpt"
         onSelect={() => {}}
         composerFormRef={{ current: null }}
         onDismiss={() => {}}

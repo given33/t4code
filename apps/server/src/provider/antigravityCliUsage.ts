@@ -140,7 +140,9 @@ export function isAntigravityAccountSuspendedText(text: string): boolean {
 
 function iso(value: string | null | undefined): string | undefined {
   const parsed = value ? DateTime.make(value) : Option.none();
-  return Option.isSome(parsed) ? DateTime.formatIso(parsed.value) : undefined;
+  return Option.isSome(parsed) && DateTime.toEpochMillis(parsed.value) > 0
+    ? DateTime.formatIso(parsed.value)
+    : undefined;
 }
 
 function formatGroupLabel(name: string | undefined): string | undefined {
@@ -223,7 +225,7 @@ export type AntigravityCliUsageParseResult =
   | { readonly _tag: "ok"; readonly windows: ReadonlyArray<ServerProviderUsageWindow> }
   | { readonly _tag: "modelTurn" }
   | { readonly _tag: "suspended"; readonly detail: string }
-  | { readonly _tag: "empty" }
+  | { readonly _tag: "empty" | "unsupported" }
   | { readonly _tag: "failed"; readonly detail: string };
 
 export function parseAntigravityCliUsageOutput(
@@ -265,15 +267,26 @@ export function parseAntigravityCliUsageOutput(
     ? data.groups
     : [{ buckets: data?.buckets }];
   const windows = new Map<string, ServerProviderUsageWindow>();
+  let skippedUnmetered = false;
   for (const group of groups) {
     const groupName = group.displayName ?? group.name;
     for (const bucket of group.buckets ?? []) {
       const window = bucketToWindow(bucket, groupName, requestedAtMs);
-      if (window) windows.set(window.id, window);
+      if (!window) continue;
+      // Pay-as-you-go returns a full placeholder for each model without a quota period.
+      if (
+        !bucket.window?.trim() &&
+        !window.resetsAt &&
+        (bucket.remaining_fraction ?? bucket.remainingFraction) === 1
+      ) {
+        skippedUnmetered = true;
+        continue;
+      }
+      windows.set(window.id, window);
     }
   }
   if (windows.size === 0) {
-    return { _tag: "empty" };
+    return { _tag: skippedUnmetered ? "unsupported" : "empty" };
   }
   return { _tag: "ok", windows: [...windows.values()] };
 }
@@ -542,6 +555,8 @@ export const makeAntigravityCliUsageProbe = Effect.fn("makeAntigravityCliUsagePr
                 reason: "unsupported",
                 message: QUARANTINE_SUSPENDED_MESSAGE,
               });
+            case "unsupported":
+              return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
             case "empty":
             case "failed":
               return makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" });

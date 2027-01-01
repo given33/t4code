@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
+  TOOL_STOPPED_AWAITING_APPROVAL,
   OrchestrationV2ProviderThread,
   OrchestrationV2TurnItem,
   OrchestrationV2UserInputQuestion,
@@ -4096,6 +4097,82 @@ describe("AcpAdapter", () => {
       yield* t1.respond({ requestId: req.id, decision: "accept" });
       assert.equal((yield* t1.awaitTerminal()).status, "completed");
       assert.equal(acp.spawnCount(), 1);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect.each([false, true])(
+    "marks a stopped edit as never run only while its permission is unanswered (approved: %s)",
+    (approved) =>
+      Effect.gen(function* () {
+        const acp = yield* openAcpHarness({
+          runtimeMode: "approval-required",
+          runtime: {
+            onPrompt: (_p, _o, ctrl) =>
+              ctrl
+                .emitSessionUpdate(
+                  u.tc("edit-1", "Edit a.ts", "edit", "pending", { locations: [{ path: "a.ts" }] }),
+                )
+                .pipe(Effect.andThen(Effect.never)),
+          },
+        });
+        const turn = yield* acp.thread.startTurn("edit");
+        yield* acp.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.nativeItemRef?.nativeId === "edit-1",
+        );
+        const permission = yield* acp
+          .controller()
+          .requestPermission({
+            sessionId: SESSION_ID,
+            toolCall: { toolCallId: "edit-1", title: "Edit a.ts", kind: "edit" },
+            options: [{ optionId: "allow-once", name: "Allow", kind: "allow_once" }],
+          })
+          .pipe(Effect.forkScoped);
+        const request = yield* turn.awaitRequest();
+        if (approved) {
+          yield* turn.respond({ requestId: request.id, decision: "accept" });
+          yield* Fiber.join(permission);
+        }
+        yield* turn.interrupt();
+        assert.equal((yield* turn.awaitTerminal()).status, "interrupted");
+        const edit = acp.harness.turnItems(turn).find((item) => item.type === "file_change");
+        assert.equal(edit?.status, "interrupted");
+        assert.equal(
+          edit?.toolNonExecutionKind,
+          approved ? undefined : TOOL_STOPPED_AWAITING_APPROVAL,
+        );
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("leaves a stopped command that printed output before asking again unmarked", () =>
+    Effect.gen(function* () {
+      const acp = yield* openAcpHarness({
+        runtimeMode: "approval-required",
+        runtime: {
+          onPrompt: (_p, _o, ctrl) =>
+            ctrl.emitSessionUpdate(u.tc("make-1", "make", "execute", "in_progress")).pipe(
+              // Output as content alone, with no rawOutput.
+              Effect.andThen(ctrl.emitSessionUpdate(u.tcc("make-1", "cc -c main.c\n"))),
+              Effect.andThen(Effect.never),
+            ),
+        },
+      });
+      const turn = yield* acp.thread.startTurn("build");
+      yield* acp.harness.awaitEventOf("command_output.delta", () => true);
+      yield* acp
+        .controller()
+        .requestPermission({
+          sessionId: SESSION_ID,
+          toolCall: { toolCallId: "make-1", title: "make", kind: "execute" },
+          options: [{ optionId: "allow-once", name: "Allow", kind: "allow_once" }],
+        })
+        .pipe(Effect.forkScoped);
+      yield* turn.awaitRequest();
+      yield* turn.interrupt();
+      assert.equal((yield* turn.awaitTerminal()).status, "interrupted");
+      const command = acp.harness.turnItems(turn).find((item) => item.type === "command_execution");
+      assert.equal(command?.status, "interrupted");
+      assert.isUndefined(command?.toolNonExecutionKind);
     }).pipe(Effect.provide(layerTest)),
   );
 

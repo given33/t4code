@@ -65,6 +65,12 @@ vi.mock("../../connection/catalog", () => ({
   },
 }));
 
+vi.mock("expo-secure-store", () => ({
+  getItem: vi.fn(() => null),
+  setItem: vi.fn(),
+  deleteItemAsync: vi.fn(async () => undefined),
+}));
+
 vi.mock("./cloud-drafts", () => ({ removeCloudEnvironments: { _tag: "removeCloudEnvironments" } }));
 vi.mock("./connectOnboarding", () => ({
   clearConnectOnboardingRequest: vi.fn(),

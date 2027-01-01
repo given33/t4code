@@ -1474,6 +1474,7 @@ export const make = Effect.gen(function* () {
       {
         desktopOrigin: getDesktopOrigin(environment.isDevelopment),
         mainWebContentsId: window.webContents.id,
+        appVersion: environment.appVersion,
         clerkFrontendApiHostname:
           DesktopClerk.resolveDesktopClerkFrontendApiHostname(
             currentDesktopSettings.customClerkPublishableKey ?? undefined,

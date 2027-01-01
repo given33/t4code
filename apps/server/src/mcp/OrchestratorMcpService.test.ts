@@ -4560,6 +4560,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       defaults: {
         readonly project: ScheduledTask["modelSelection"] | null;
         readonly environment?: ScheduledTask["modelSelection"];
+        readonly startFromOrigin?: boolean | undefined;
         readonly hiddenModels?: ReadonlyArray<string>;
         readonly providers?: ReadonlyArray<ServerProvider>;
       } = { project: existing.modelSelection },
@@ -4585,7 +4586,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             }),
             ServerSettings.layerTest(
               defaults.environment === undefined
-                ? {}
+                ? { newWorktreesStartFromOrigin: defaults.startFromOrigin ?? true }
                 : {
                     defaultModelSelection: defaults.environment,
                     providerModelPreferences: {
@@ -4862,7 +4863,23 @@ describe("OrchestratorMcpService provider resolution", () => {
         refs: ["refs/remotes/upstream/main"],
         baseRef: "upstream/main",
       },
-    ])("$name starts from $baseRef", ({ remote, remoteDefault, refs, baseRef }) =>
+      {
+        name: "start from remote off, local and remote main",
+        remote: "origin",
+        remoteDefault: "main",
+        refs: ["refs/heads/main", "refs/remotes/origin/main"],
+        startFromOrigin: false,
+        baseRef: "main",
+      },
+      {
+        name: "start from remote off, no local main",
+        remote: "origin",
+        remoteDefault: "main",
+        refs: ["refs/remotes/origin/main"],
+        startFromOrigin: false,
+        baseRef: "origin/main",
+      },
+    ])("$name starts from $baseRef", ({ remote, remoteDefault, refs, startFromOrigin, baseRef }) =>
       Effect.gen(function* () {
         const saved = yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]);
         const gitFailure = (cwd: string, detail: string) =>
@@ -4882,12 +4899,15 @@ describe("OrchestratorMcpService provider resolution", () => {
                     : Effect.fail(gitFailure(cwd, "Needed a single revision")),
               },
               saved,
+              undefined,
+              undefined,
+              { project: existing.modelSelection, startFromOrigin },
             ),
           ),
         );
         yield* mcp.scheduleTask(client, { projectId, prompt: "Check the build", schedule });
         assert.deepEqual(yield* Ref.get(saved), [
-          { type: "worktree", baseRef, startFromOrigin: true },
+          { type: "worktree", baseRef, startFromOrigin: startFromOrigin ?? true },
         ]);
       }),
     );
