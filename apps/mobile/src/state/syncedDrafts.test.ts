@@ -73,6 +73,7 @@ vi.mock("expo-file-system", () => {
     async text() {
       return "";
     }
+    create() {}
     write() {}
     moveSync() {}
     delete() {}
