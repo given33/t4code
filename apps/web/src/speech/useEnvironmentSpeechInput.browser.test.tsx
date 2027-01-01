@@ -89,37 +89,27 @@ vi.mock("../state/session", () => ({
 vi.mock("../state/clientHostEnvironment", () => ({ useIsClientHostEnvironment: () => false }));
 vi.mock("../state/environments", () => ({
   usePrimaryEnvironmentId: () => mocks.primaryEnvironmentId,
+  useEnvironment: (id: string | null) => {
+    if (id === null) return null;
+    if (!mocks.connected.has(id)) {
+      return mocks.offline.has(id)
+        ? { label: id, connection: { phase: "offline" }, serverConfig: null }
+        : null;
+    }
+    return {
+      label: id,
+      connection: { phase: "connected" },
+      serverConfig: {
+        environment: {
+          capabilities: {
+            voiceTranscription: mocks.voiceCapable.has(id),
+            cloudVoiceTranscription: mocks.cloudVoiceCapable.has(id),
+          },
+        },
+      },
+    };
+  },
 }));
-vi.mock("../state/presentation", async () => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    environmentPresentations: {
-      presentationAtom: (environmentId: string) =>
-        Atom.make(
-          mocks.connected.has(environmentId)
-            ? {
-                entry: { target: { label: environmentId } },
-                connection: { phase: "connected" },
-                serverConfig: {
-                  environment: {
-                    capabilities: {
-                      voiceTranscription: mocks.voiceCapable.has(environmentId),
-                      cloudVoiceTranscription: mocks.cloudVoiceCapable.has(environmentId),
-                    },
-                  },
-                },
-              }
-            : mocks.offline.has(environmentId)
-              ? {
-                  entry: { target: { label: environmentId } },
-                  connection: { phase: "offline" },
-                  serverConfig: null,
-                }
-              : null,
-        ),
-    },
-  };
-});
 vi.mock("../hooks/useSettings", () => ({
   updateClientSettings: vi.fn(),
   getClientSettings: () => ({ ...DEFAULT_CLIENT_SETTINGS, ...mocks.settings }),
