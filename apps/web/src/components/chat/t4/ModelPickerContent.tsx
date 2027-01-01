@@ -411,15 +411,16 @@ function ModelPickerList({
 
 // Capture gives picker shortcuts priority over the composer.
 function WindowKeyDownListener({ onKeyDown }: { onKeyDown: (event: KeyboardEvent) => void }) {
+  const view = useOwnerWindow();
   const handleKeyDown = useEffectEvent(onKeyDown);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for the picker's lifetime
   useEffect(() => {
     const listener = (event: KeyboardEvent) => handleKeyDown(event);
-    window.addEventListener("keydown", listener, true);
+    view.addEventListener("keydown", listener, true);
     return () => {
-      window.removeEventListener("keydown", listener, true);
+      view.removeEventListener("keydown", listener, true);
     };
-  }, []);
+  }, [view]);
   return null;
 }
 
@@ -446,7 +447,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(
   const pickerContentRef = useRef<HTMLDivElement>(null);
   const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
-  useLayoutEffect(() => registerModelPickerContent(view.document), [view]);
+  useLayoutEffect(
+    () => (props.preparing ? undefined : registerModelPickerContent(view.document)),
+    [view, props.preparing],
+  );
   const highlightedModelKeyRef = useRef<string | null>(null);
   const { favorites } = useEnvironmentModelPreferences(props.environmentId);
   const savedProviderOrder = useEnvironmentProviderInstanceOrder(props.environmentId);
@@ -972,7 +976,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(
 
   return (
     <TooltipProvider delay={0}>
-      <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
+      {!props.preparing && <WindowKeyDownListener onKeyDown={onWindowKeyDown} />}
       <div
         ref={pickerContentRef}
         className={cn(
@@ -1078,7 +1082,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(
                   }
                 }}
                 onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                  if (
+                    e.nativeEvent.isComposing ||
+                    e.keyCode === 229 ||
+                    ((e.key === "Enter" || e.key === "Escape") &&
+                      (e.repeat ||
+                        e.altKey ||
+                        e.ctrlKey ||
+                        e.metaKey ||
+                        (e.key === "Escape" && e.shiftKey)))
+                  ) {
                     (
                       e as typeof e & { preventBaseUIHandler?: () => void }
                     ).preventBaseUIHandler?.();

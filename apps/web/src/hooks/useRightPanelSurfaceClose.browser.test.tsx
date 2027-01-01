@@ -54,13 +54,6 @@ vi.mock("../state/entities", () => ({
 vi.mock("../state/terminalSessions", () => ({
   useKnownTerminalSessions: () => fixture.knownSessions,
 }));
-vi.mock("../composerDraftStore", async () => {
-  const Schema = await import("effect/Schema");
-  return {
-    useComposerDraftStore: () => null,
-    DraftId: Schema.String.pipe(Schema.brand("DraftId")),
-  };
-});
 vi.mock("../state/use-atom-command", () => ({
   useAtomCommand:
     (_command: unknown, label: string) =>
