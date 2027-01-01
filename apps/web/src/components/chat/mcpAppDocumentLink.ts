@@ -34,6 +34,11 @@ export function attachMcpAppDocumentLink(
   const receive = (event: MessageEvent) => {
     if (disposed || event.source === null || event.source !== frame.contentWindow) return;
     if (port === undefined) {
+      // A script a local proxy injects ahead of the bootstrap may post first; ignore non-bootstrap, non-JSON-RPC noise.
+      if (event.data?.t3 !== MCP_APP_DOCUMENT_MESSAGE && event.data?.jsonrpc !== "2.0") {
+        for (const transferred of event.ports) transferred.close();
+        return;
+      }
       const candidate = event.ports[0];
       if (
         event.data?.t3 !== MCP_APP_DOCUMENT_MESSAGE ||

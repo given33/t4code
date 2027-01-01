@@ -132,16 +132,14 @@ it("relays confirmed messages only while the document is live", () => {
 it("links the document's port when another script messaged first", () => {
   const relay = runRelay();
   const toPort: Array<unknown> = [];
-  const port = {
-    onmessage: undefined as Listener | undefined,
-    postMessage: (message: unknown) => {
-      toPort.push(message);
-    },
-  };
+  const port = makePort(toPort);
 
-  // A local filtering proxy (AdGuard) adds a script that does this ahead of the bootstrap.
-  relay.fromFrame("pb_handshake", [{ postMessage: () => {} }]);
-  relay.fromFrame({ t3: MCP_APP_DOCUMENT_MESSAGE }, [port]);
+  // Ignore the filtering proxy's message, then require the real document proof.
+  const proxyPort = makePort();
+  relay.fromFrame("pb_handshake", [proxyPort]);
+  expect(proxyPort.close).toHaveBeenCalledOnce();
+  expect(relay.relayed).toEqual([]);
+  relay.fromFrame({ t3: MCP_APP_DOCUMENT_MESSAGE, proof: PROOF }, [port]);
   relay.fromFrame(REQUEST);
   port.onmessage?.({ data: { alive: 0 } });
   expect(relay.relayed).toEqual([REQUEST]);

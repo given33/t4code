@@ -27,7 +27,11 @@ frame.addEventListener("load",function(){
 window.addEventListener("message",function(e){
   if(!live||e.source!==frame.contentWindow)return;
   if(!port){
-    if(!e.data||e.data.t3!==${scriptValue(MCP_APP_DOCUMENT_MESSAGE)}||e.data.proof!==proof||e.ports.length!==1){
+    if(!e.data||(e.data.t3!==${scriptValue(MCP_APP_DOCUMENT_MESSAGE)}&&e.data.jsonrpc!=="2.0")){
+      for(var ignored of e.ports)ignored.close();
+      return;
+    }
+    if(e.data.t3!==${scriptValue(MCP_APP_DOCUMENT_MESSAGE)}||e.data.proof!==proof||e.ports.length!==1){
       for(var candidate of e.ports)candidate.close();
       stop("unlinked");
       return;
