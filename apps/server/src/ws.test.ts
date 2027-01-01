@@ -1826,7 +1826,7 @@ it.live.each([
   { subject: "cloud-connect", extensions: "permessage-deflate", framed: false },
   { subject: "cloud-connect", extensions: "permessage-deflate", framed: true },
 ])(
-  "negotiates compression and batches frames for $subject sessions (framed=$framed)",
+  "negotiates compression for $subject sessions (framed=$framed)",
   ({ subject, extensions, framed }) =>
     Effect.gen(function* () {
       const url = yield* serveWebSocketRoute(subject);
@@ -1858,7 +1858,8 @@ it.live.each([
         });
         socket.send(JSON.stringify(Array.from({ length: 40 }, () => ({ _tag: "Ping" }))));
       });
-      assert.isBelow(frames, 10);
+      if (extensions === "") assert.equal(frames, 40);
+      else assert.isBelow(frames, 10);
     }).pipe(Effect.scoped),
 );
 

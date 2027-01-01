@@ -214,81 +214,65 @@ function fileLinkPathKey(path: string): string {
  * Every skill uses the same `SKILL.md` filename, so include the enclosing skill
  * folder (`<skill>/SKILL.md`) in the display name when a meaningful parent exists.
  */
-function fileLinkDisplayParts(filePath: string): {
-  readonly displayName: string;
-  readonly ancestorSegments: string[];
-} {
-  const pathKey = fileLinkPathKey(filePath);
-  const segments = pathKey.split("/").filter((segment) => segment.length > 0);
-  const basename = segments[segments.length - 1] ?? "";
-  const parents = segments.slice(0, -1);
-  if (basename.toLowerCase() === "skill.md") {
-    const skillFolder = parents[parents.length - 1];
-    if (
-      skillFolder !== undefined &&
-      skillFolder !== "." &&
-      skillFolder !== ".." &&
-      !/^[A-Za-z]:$/.test(skillFolder)
-    ) {
-      return {
-        displayName: `${skillFolder}/${basename}`,
-        ancestorSegments: parents.slice(0, -1),
-      };
+function fileLinkDisplayParts(pathKey: string) {
+  const path = pathKey.includes("//") ? pathKey.replace(/\/+/g, "/") : pathKey;
+  const display = path.slice(path.startsWith("/") ? 1 : 0, path.endsWith("/") ? -1 : undefined);
+  let separator = display.lastIndexOf("/");
+  if (separator > 0 && display.slice(separator + 1).toLowerCase() === "skill.md") {
+    const previous = display.lastIndexOf("/", separator - 1);
+    const skillFolder = display.slice(previous + 1, separator);
+    if (skillFolder !== "." && skillFolder !== ".." && !/^[A-Za-z]:$/.test(skillFolder)) {
+      separator = previous;
     }
   }
   return {
-    displayName: basename || fileBasename(filePath),
-    ancestorSegments: parents,
+    displayName: display.slice(separator + 1),
+    parent: separator < 0 ? "" : display.slice(0, separator),
   };
 }
 
 export function buildFileLinkParentSuffixByPath(
   filePaths: ReadonlyArray<string>,
 ): Map<string, string> {
-  const groups = new Map<string, Set<string>>();
+  const groups = new Map<string, Map<string, string>>();
   for (const filePath of filePaths) {
     const pathKey = fileLinkPathKey(filePath);
-    // Group by the composed name the label shows, so NFC and NFD spellings get suffixes.
-    const displayName = fileLinkDisplayParts(pathKey).displayName.normalize("NFC");
-    if (!displayName) continue;
-    const group = groups.get(displayName) ?? new Set<string>();
-    group.add(pathKey);
-    groups.set(displayName, group);
+    const { displayName, parent } = fileLinkDisplayParts(pathKey);
+    const basename = displayName.normalize("NFC");
+    if (!basename) continue;
+    let group = groups.get(basename);
+    if (!group) {
+      group = new Map();
+      groups.set(basename, group);
+    }
+    group.set(pathKey, parent);
   }
 
   const suffixByPath = new Map<string, string>();
   for (const group of groups.values()) {
-    const uniquePaths = [...group];
-    if (uniquePaths.length < 2) continue;
+    if (group.size < 2) continue;
 
-    // Compare folders as displayed so canonically equivalent names reach a deeper suffix.
-    const parentSegmentsByPath = new Map(
-      uniquePaths.map((filePath) => [
-        filePath,
-        fileLinkDisplayParts(filePath.normalize("NFC")).ancestorSegments,
-      ]),
-    );
-    const suffixCounts = new Map<string, number>();
-    for (const segments of parentSegmentsByPath.values()) {
-      for (let depth = 1; depth <= segments.length; depth += 1) {
-        const suffix = segments.slice(-depth).join("/");
-        suffixCounts.set(suffix, (suffixCounts.get(suffix) ?? 0) + 1);
-      }
+    // Labels show at least two folders when available. Only ties need another folder.
+    let pending: { path: string; parent: string; start: number; suffix: string }[] = [];
+    for (const [path, folders] of group) {
+      if (!folders) continue;
+      const parent = folders.normalize("NFC");
+      const start = parent.lastIndexOf("/", parent.lastIndexOf("/") - 1) + 1;
+      pending.push({ path, parent, start, suffix: parent.slice(start) });
     }
 
-    for (const filePath of uniquePaths) {
-      const segments = parentSegmentsByPath.get(filePath) ?? [];
-      let resolvedDepth = segments.length;
-      for (let depth = 1; depth <= segments.length; depth += 1) {
-        const candidate = segments.slice(-depth).join("/");
-        if (suffixCounts.get(candidate) === 1) {
-          resolvedDepth = depth;
-          break;
-        }
+    while (pending.length > 0) {
+      const counts = new Map<string, number>();
+      for (const { path, suffix } of pending) {
+        suffixByPath.set(path, suffix);
+        counts.set(suffix, (counts.get(suffix) ?? 0) + 1);
       }
-      if (segments.length === 0) continue;
-      const suffixDepth = Math.min(segments.length, Math.max(resolvedDepth, 2));
-      suffixByPath.set(filePath, segments.slice(-suffixDepth).join("/"));
+      pending = pending.filter((entry) => {
+        if (entry.start === 0 || counts.get(entry.suffix) === 1) return false;
+        entry.start = entry.parent.lastIndexOf("/", entry.start - 2) + 1;
+        entry.suffix = entry.parent.slice(entry.start);
+        return true;
+      });
     }
   }
 
@@ -299,11 +283,12 @@ export function fileLinkLabel(
   file: FilePathPosition,
   parentSuffixByPath: ReadonlyMap<string, string>,
 ): string {
-  const suffix = parentSuffixByPath.get(fileLinkPathKey(file.path));
-  const { displayName } = fileLinkDisplayParts(file.path);
+  const pathKey = fileLinkPathKey(file.path);
+  const suffix = parentSuffixByPath.get(pathKey);
+  const { displayName } = fileLinkDisplayParts(pathKey);
   return (
     [
-      displayName,
+      displayName || fileBasename(file.path),
       suffix,
       file.line
         ? `L${file.line}${file.endLine ? `–${file.endLine}` : file.column ? `:C${file.column}` : ""}`

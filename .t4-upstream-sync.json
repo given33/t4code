@@ -1,7 +1,7 @@
 {
   "upstreamRemote": "upstream",
   "upstreamBranch": "main",
-  "lastSyncedUpstreamCommit": "43a8cc64f9f715a2a56639d7c9cde90da9b5a491",
+  "lastSyncedUpstreamCommit": "d2b94a1a8d8b8f6647de4badde390891037a591c",
   "lastSyncedAt": "2027-01-01",
   "syncPolicy": {
     "hardRedlines": [
@@ -1448,6 +1448,16 @@
       "excludedOrDeferred": 1,
       "ported": 4,
       "notes": "Group queued RPC messages without batching preview or device traffic. Keep T4 desktop and relay negotiation tests. Apply issue reads and enforce write scopes for MCP clients, zoomed browser sizing and OpenCode interruption handling. Exclude #70308 (outbound usage analytics)."
+    },
+    {
+      "date": "2027-01-01",
+      "range": "43a8cc64f9..d2b94a1a8d",
+      "commits": 4,
+      "alreadyAbsorbed": 0,
+      "i18nOnly": 0,
+      "excludedOrDeferred": 0,
+      "ported": 4,
+      "notes": "Keep uncompressed desktop RPC traffic immediate and small compressed pings out of slow batches (#70370). Limit review guide diff work (#70091), disambiguate duplicate paths lazily while keeping T4 skill labels (#70093), and preserve per-thread errors (#70344). The separate Nitro excerpt is excluded."
     }
   ],
   "rangeNotes": {
@@ -1465,6 +1475,7 @@
     "2b1e60ddb0": "Range 9a958f6d15..2b1e60ddb0 (213 commits): 48 already absorbed, 110 clean auto-applied (101 unlocked + 9 clean lock-adjacent), 40 resolved via pre-expand + 3 lightweight workers (weights 44.0 / 36.8 / 36.3), 8 auto-skipped redline, 6 i18n-only, 1 deferred (#67788 SidebarNavigationSettings). Landed vite-plus 1.12.0 + @effect/tsgo 0.80.0 (#65247), react-native-screens 5.0.0-t3.65 (#63329), react-native-svg Android patch (#64676), ChatGPT -> Codex CLI switch (#67562), unlisted Connect cleanup (#66790), SSH fallback (#67553), direct endpoint stream (#67407), terminal reveal (#68011), Antigravity long-inbox tracking (#67693/#67732), moved-thread handoff context (#67681/#67617), and mobile QuestionLayout (#67477).",
     "b5bd152def": "Range 2b1e60ddb0..b5bd152def (323 commits): 84 already absorbed, 123 clean auto-applied (110 unlocked + 13 clean lock-adjacent), 87 resolved via pre-expand + 4 balanced workers (weights 65.3 / 65.3 / 65.0 / 65.0), 18 auto-skipped redline/Read-Aloud/mobile-nitro, 8 i18n-only, 3 skipped/deferred (#68909 publish-release.cjs, #68568 enriched-markdown t3.21 tarball vs Lock #30, #68205 usageAccess vs Lock #24). Upstream migration 191_SubagentThreadIndex mapped to T4 192_SubagentThreadIndex.ts. Landed Antigravity shared ACP process pooling (#68880) + steer-read tracking (#68799) + catalog thinking defaults (#68354), LAN/Tailscale Connect outage survival (#67352), mobile Environments per-machine redesign (#68584/#64357/#64369/#68620 preserving Locks #15/#16), Labs cleanup (#69000), mobile diff options (#64404), Tailscale Serve retired-route release (#68252), Windows thread toast activation (#64944), BetterOffice 0.8.0, and iOS composer/tab-bar native fixes (#58986/#59928/#42562).",
     "ed121603dc": "fef5e73d54..ed121603dc covers 270 commits, including 126 already applied in the overnight pass (104 unlocked and 22 lock-adjacent), one catalog-only change and one empty commit. Multi-machine startup (#70306) with cached shells, grouped updates and relay account handover. Keep the T4 Google OAuth relay, direct routes, Magpie quotas and mobile quote support. Also port background saves, Git ref pagination, atomic event batches with deletion checks and handoff fixes. Includes 76 automatic and 51 adapted commits. Of 15 exclusions, 11 target Nitro, two are Read Aloud, one analytics and one a personal FAQ. #69988 has the same tree as its parent.",
-    "43a8cc64f9": "ed121603dc..43a8cc64f9 adds 5 commits. Group queued RPC messages without batching preview or device traffic. Keep T4 desktop and relay negotiation tests. Apply issue reads and enforce write scopes for MCP clients, zoomed browser sizing and OpenCode interruption handling. Exclude #70308 (outbound usage analytics)."
+    "43a8cc64f9": "ed121603dc..43a8cc64f9 adds 5 commits. Group queued RPC messages without batching preview or device traffic. Keep T4 desktop and relay negotiation tests. Apply issue reads and enforce write scopes for MCP clients, zoomed browser sizing and OpenCode interruption handling. Exclude #70308 (outbound usage analytics).",
+    "d2b94a1a8d": "43a8cc64f9..d2b94a1a8d adds 4 commits. Keep uncompressed desktop RPC traffic immediate and small compressed pings out of slow batches (#70370). Limit review guide diff work (#70091), disambiguate duplicate paths lazily while keeping T4 skill labels (#70093), and preserve per-thread errors (#70344). The separate Nitro excerpt is excluded."
   }
 }
