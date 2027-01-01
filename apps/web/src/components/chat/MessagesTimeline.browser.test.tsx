@@ -486,8 +486,12 @@ describe("MessagesTimeline work rows", () => {
       ...Array.from({ length: 12 }, (_, index) =>
         message(`Earlier context ${index}`, {}, `context-${index}`),
       ),
-      message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
-      // Two tools keep the long progress message folded so the heading is visible at the bottom.
+      // T4 keeps long unclassified replies visible. Mark this as progress so the heading
+      // really is at the bottom before the user expands it.
+      {
+        ...message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
+        projectedItem: v2Item("assistant_message", { phase: "commentary", runId }),
+      },
       work("work-step", { runId, label: "Ran check", tone: "tool" }),
       work("work-test", { runId, label: "Ran tests", tone: "tool" }),
       message("Done", { role: "assistant", runId }, "final"),
@@ -1689,7 +1693,8 @@ describe("MessagesTimeline citations", () => {
       setTimelineAnchor,
     });
     return (
-      <div className="relative flex h-80 w-[640px] flex-col">
+      // The wheel target sits in the gutter beyond the 46rem content lane.
+      <div className="relative flex h-80 w-[900px] flex-col">
         <MessagesTimeline
           {...staticProps}
           listRef={listRef}
@@ -1714,6 +1719,10 @@ describe("MessagesTimeline citations", () => {
   }
 
   it("releases follow when a diagonal wheel over the minimap scrolls the timeline up", async () => {
+    const { innerWidth, innerHeight } = window;
+    await using viewportSize = new AsyncDisposableStack();
+    viewportSize.defer(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1280, 800);
     setup();
     const routeThreadKey = `environment-local:thread-wheel-${Math.random().toString(36).slice(2)}`;
     const entries = Array.from({ length: 16 }, (_, index) => [
@@ -1735,7 +1744,9 @@ describe("MessagesTimeline citations", () => {
     viewport.addEventListener("wheel", record);
     using _listener = { [Symbol.dispose]: () => viewport.removeEventListener("wheel", record) };
 
-    await userEvent.wheel(screen.button(/^Jump to message/), { delta: { x: 180, y: -100 } });
+    await userEvent.wheel(screen.getByRole("button", { name: /^Jump to message/ }), {
+      delta: { x: 180, y: -100 },
+    });
 
     await vi.waitFor(() => expect(viewport.scrollTop).toBeLessThan(start));
     expect(
@@ -1809,10 +1820,13 @@ describe("MessagesTimeline citations", () => {
     const lastAnswer = screen.container.querySelector<HTMLElement>(
       '[data-timeline-row-id="entry-select-assistant-15"]',
     )!;
-    const answerBox = lastAnswer.getBoundingClientRect();
+    // Start in selectable prose. The row footer contains non-selectable timestamp controls.
+    const answerBox = lastAnswer
+      .querySelector<HTMLElement>(".chat-markdown")!
+      .getBoundingClientRect();
     const box = viewport.getBoundingClientRect();
     const x = Math.round(answerBox.left + 60);
-    const startY = Math.round(Math.min(answerBox.bottom, box.bottom) - 30);
+    const startY = Math.round(Math.min(answerBox.bottom, box.bottom) - 10);
     const mouse = (
       type: "mousePressed" | "mouseMoved" | "mouseReleased",
       y: number,

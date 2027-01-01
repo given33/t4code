@@ -21,6 +21,7 @@ import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
+import { ApprovalText } from "./ApprovalText";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 
 type OpenChildThreadHandler = (threadId: ThreadId, environmentId?: EnvironmentId) => void;
@@ -76,9 +77,10 @@ function ChildApproval({
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
       ) : detail ? (
-        <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/60 bg-muted/45 px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground select-text">
-          {detail}
-        </pre>
+        <ApprovalText
+          text={approval.detail ?? detail}
+          className="mt-2 rounded-md border border-border/60 bg-muted/45 px-2.5 py-2"
+        />
       ) : (
         <p className="mt-1.5 text-muted-foreground">{kindLabel}</p>
       )}

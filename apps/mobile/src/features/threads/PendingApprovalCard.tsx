@@ -6,6 +6,8 @@ import type {
   ProviderApprovalOption,
 } from "@t3tools/contracts/providerPolicy";
 import {
+  type ApprovalTextPart,
+  approvalTextParts,
   approvalRequestKindLabel,
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
@@ -15,11 +17,12 @@ import {
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { T, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
+import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
 import { useEnvironmentScope } from "../../state/session";
 
@@ -48,7 +51,12 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
           label: gt({ context: "verb, rejects the approval request" })`Decline`,
         },
       ];
-  const detail = normalizeApprovalDetail(props.approval.detail);
+  const locale = useFormattingLocale();
+  const rawDetail = props.approval.detail;
+  const detail =
+    !props.approval.pushHooks && rawDetail && normalizeApprovalDetail(rawDetail)
+      ? approvalTextParts(rawDetail)
+      : null;
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
@@ -79,11 +87,23 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
           ))}
         </View>
       ) : detail ? (
-        <ScrollView className="max-h-40 grow-0" nestedScrollEnabled alwaysBounceVertical={false}>
-          <Text className="font-sans text-sm leading-normal text-foreground-secondary">
-            {detail}
-          </Text>
-        </ScrollView>
+        <>
+          <ApprovalTextScroll parts={detail.parts} />
+          {detail.hiddenLength > 0 ? (
+            <>
+              <Text className="font-sans text-xs leading-normal text-warning-foreground">
+                {gt`${plural(
+                  { count: detail.hiddenLength },
+                  {
+                    one: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString(locale) }} character in the middle is not shown.`,
+                    other: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString(locale) }} characters in the middle are not shown.`,
+                  },
+                )} The text ends with:`}
+              </Text>
+              <ApprovalTextScroll parts={detail.tail} fromEnd />
+            </>
+          ) : null}
+        </>
       ) : null}
       {props.approval.reason ? (
         <Text className="font-sans text-xs leading-normal text-warning-foreground">
@@ -143,5 +163,48 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Approval text in a height-capped box that scrolls on its own, so long prompts never push
+ * the approval buttons off-screen. When `fromEnd` is set, the box opens on its last line.
+ */
+function ApprovalTextScroll(props: {
+  readonly parts: ReadonlyArray<ApprovalTextPart>;
+  readonly fromEnd?: boolean;
+}) {
+  const box = useRef<ComponentRef<typeof ScrollView>>(null);
+  return (
+    <ScrollView
+      ref={box}
+      className="max-h-40 grow-0"
+      nestedScrollEnabled
+      alwaysBounceVertical={false}
+      onContentSizeChange={
+        props.fromEnd ? () => box.current?.scrollToEnd({ animated: false }) : undefined
+      }
+    >
+      <ApprovalTextParts parts={props.parts} />
+    </ScrollView>
+  );
+}
+
+function ApprovalTextParts(props: { readonly parts: ReadonlyArray<ApprovalTextPart> }) {
+  return (
+    <Text className="font-sans text-sm leading-normal text-foreground-secondary">
+      {props.parts.map((part, index) =>
+        part.named ? (
+          // Tinted only: a second font inside wrapped lines makes Android lay the text out shorter
+          // than it draws, which cuts off its last lines.
+          // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
+          <Text key={index} className="text-warning-foreground">
+            {part.text}
+          </Text>
+        ) : (
+          part.text
+        ),
+      )}
+    </Text>
   );
 }

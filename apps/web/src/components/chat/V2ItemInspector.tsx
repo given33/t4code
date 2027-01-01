@@ -46,7 +46,7 @@ import {
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
-import { useInitialOutputReady, type TurnItemSource } from "./timelineRowContext";
+import type { TurnItemSource } from "./timelineRowContext";
 import {
   fileReadNotFoundText,
   fileChangeInspectorPaths,
@@ -55,7 +55,6 @@ import {
 } from "./V2ItemInspector.logic";
 
 interface V2ItemInspectorProps {
-  readonly onInitialOutputReady?: (() => void) | undefined;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly environmentId: EnvironmentId;
   readonly cwd?: string | undefined;
@@ -238,7 +237,6 @@ function ToolOutput(props: ToolOutputState) {
 }
 
 export function FetchedToolOutput(props: {
-  readonly onInitialOutputReady?: (() => void) | undefined;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly environmentId: EnvironmentId;
   readonly fileRead: boolean;
@@ -254,7 +252,6 @@ export function FetchedToolOutput(props: {
     props.environmentId,
     props.source,
   );
-  useInitialOutputReady(output.pending, props.onInitialOutputReady);
   const excerpt =
     props.fileRead && !props.showsViewedImage && output.images.length === 0
       ? fileReadExcerpt(item)
@@ -383,7 +380,6 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
   const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
   const outputState = fetched.output;
-  useInitialOutputReady(streamsOutput || outputState.pending, props.onInitialOutputReady);
   const showsOutputStatus =
     outputState.pending || outputState.unavailable || outputState.error !== null;
   return (
@@ -425,7 +421,6 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         >
           {streamsOutput ? (
             <CommandOutputPanel
-              onInitialOutputReady={props.onInitialOutputReady}
               environmentId={props.environmentId}
               threadId={props.projectedItem.sourceThreadId}
               itemId={props.projectedItem.sourceItemId}

@@ -8,7 +8,7 @@ import {
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
-import { cn } from "~/lib/utils";
+import { ApprovalText } from "./ApprovalText";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -87,18 +87,15 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
             <PushHooksApprovalDetails pushHooks={pushHooks} />
           </>
         ) : (
-          <code
-            aria-label={m(presentation.detailLabel)}
-            className={cn(
-              "block max-h-40 min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-foreground select-text! wrap-anywhere focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-              approval.requestKind !== "command" && "font-sans text-muted-foreground",
-            )}
-            data-approval-detail="complete"
-            aria-keyshortcuts="Space Shift+Space"
-            tabIndex={0}
-          >
-            {normalizeApprovalDetail(approval.detail) ?? m(presentation.label)}
-          </code>
+          <ApprovalText
+            text={
+              normalizeApprovalDetail(approval.detail) ? approval.detail! : m(presentation.label)
+            }
+            label={m(presentation.detailLabel)}
+            {...(approval.requestKind === "command"
+              ? {}
+              : { className: "font-sans text-muted-foreground" })}
+          />
         )}
       </div>
       {approval.reason ? (

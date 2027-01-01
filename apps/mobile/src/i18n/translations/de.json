@@ -7195,6 +7195,7 @@
   "47e42d183b693f86": "Einmal erlauben",
   "92c2bd8b839ab9ac": "Ablehnen",
   "641b628eee739c41": "Genehmigung erforderlich",
+  "f1a84eb2e1519fa6": [["count", "plural", { "one": ["… ", ["hidden"], " Zeichen in der Mitte wird nicht angezeigt."], "other": ["… ", ["hidden"], " Zeichen in der Mitte werden nicht angezeigt."] }], " Der Text endet mit:"],
   "a5060e6a344b5097": "Der Anbieterprozess für diese Anfrage ist nicht mehr verfügbar. Unterbrich den Lauf oder starte ihn neu, um fortzufahren.",
   "72eea7fa7943b0d7": "Diese Verbindung kann nicht auf Genehmigungsanfragen antworten.",
   "87b0fa38f9b4a6f9": "Stoppen",

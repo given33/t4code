@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { splitThreadNames } from "@t3tools/client-runtime/thread-origin";
+import { useSyncLayout } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
 import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
 import {
@@ -59,13 +60,13 @@ import { Button, InlineButton } from "../ui/button";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
-import { useQuietThreadShell } from "../../state/entities";
+import { useThreadTitle } from "../../state/threadTitles";
+import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
+import { environmentPresentations } from "../../state/presentation";
+import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useTurnItemDetail } from "../../state/queries";
-import {
-  threadReadTargetTitle,
-  workEntryDisplayLabel,
-  workEntryReadOutput,
-} from "./MessagesTimeline.logic";
+import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import type { MessageResolver } from "~/i18n/messages";
@@ -96,11 +97,36 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
-export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
-  const target = threadReadTarget(entry.structuredPayload, environmentId);
-  const shell = useQuietThreadShell(target?.ref ?? null);
-  const title = threadReadTargetTitle(shell);
-  return target && title ? { ...target.ref, title } : null;
+const NO_TARGET = Atom.make(null);
+
+export function useThreadReadTarget(
+  entry: TimelineWorkEntry,
+  sourceEnvironmentId: EnvironmentId,
+  canNavigate: boolean,
+) {
+  const target = threadReadTarget(entry.structuredPayload, sourceEnvironmentId);
+  const ref = target?.ref ?? null;
+  const remote = ref !== null && ref.environmentId !== sourceEnvironmentId;
+  const connectionPhase = useAtomValue(
+    canNavigate && remote
+      ? environmentPresentations.presentationAtom(ref.environmentId)
+      : NO_TARGET,
+    (environment) => environment?.connection.phase ?? null,
+  );
+  const connected = connectionPhase === "connected";
+  const knownTitle = useThreadTitle(canNavigate ? ref : null, sourceEnvironmentId);
+  if (target === null) return null;
+  const { environmentId, threadId } = target.ref;
+  const title = knownTitle || target.title;
+  if (!title) return null;
+  return {
+    environmentId,
+    threadId,
+    sourceEnvironmentId,
+    title,
+    useLinkedRoute: remote && connectionPhase === null,
+    checkLinkedRoute: remote && !connected,
+  };
 }
 
 const THREAD_READ_STATUSES = ["inProgress", "completed", "failed", "declined", "stopped"] as const;
@@ -152,22 +178,39 @@ export function ThreadReadLabel({
   label: NonNullable<ReturnType<typeof threadReadLabel>>;
   linked: boolean;
 }) {
+  const links = useLinkedEnvironments(
+    linked && label.checkLinkedRoute ? label.sourceEnvironmentId : null,
+    linked && label.checkLinkedRoute ? label.environmentId : undefined,
+  );
   const dir = textDirection(label.title);
-  const title = linked ? (
-    <Link
-      to="/$environmentId/$threadId"
-      params={{ environmentId: label.environmentId, threadId: label.threadId }}
-      dir={dir}
-      className="min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-      onClick={stopRowToggle}
-      onKeyDown={stopRowToggle}
-    >
-      {label.title}
-    </Link>
-  ) : (
+  const linkProps = {
+    className:
+      "min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring",
+    onClick: stopRowToggle,
+    onKeyDown: stopRowToggle,
+    dir,
+    children: label.title,
+  };
+  const title = !linked ? (
     <span className="min-w-0 truncate" dir={dir}>
       {label.title}
     </span>
+  ) : label.useLinkedRoute || links.has(label.environmentId) ? (
+    <Link
+      {...linkProps}
+      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
+      params={{
+        viaEnvironmentId: label.sourceEnvironmentId,
+        linkedEnvironmentId: label.environmentId,
+        linkedThreadId: label.threadId,
+      }}
+    />
+  ) : (
+    <Link
+      {...linkProps}
+      to="/$environmentId/$threadId"
+      params={{ environmentId: label.environmentId, threadId: label.threadId }}
+    />
   );
   return (
     <span className="flex min-w-0">
@@ -360,7 +403,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const m = useMessages();
   const { threadRef, onImageExpand, timestampFormat } = ctx;
   const { retryableWorkspacePreparationRunIds, onRetryWorkspacePreparation } = ctx;
-  const threadTarget = useThreadReadTarget(workEntry, ctx.activeThreadEnvironmentId);
+  const threadTarget = useThreadReadTarget(
+    workEntry,
+    ctx.activeThreadEnvironmentId,
+    ctx.threadRef !== null,
+  );
   const createdThread =
     workEntry.projectedItem?.item.type === "thread_created"
       ? workEntry.projectedItem.item
@@ -407,21 +454,16 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     return observeResize(label, measure);
   }, [labelOnly, expanded, opensFileName, labelCutOff, previewText]);
   const labelUncut = expanded && (labelOnly || (opensFileName && labelCutOff));
-  const onInitialOutputReady = () => {
-    if (groupView) groupView.onContentReady?.(workEntry.id);
-    else if (groupAnchorKey !== undefined) {
-      ctx.onWorkEntryContentReady?.(groupAnchorKey, workEntry.id);
-    }
-  };
+  const syncLayout = useSyncLayout();
   const toggleExpanded = () => {
     const next = !expanded;
-    if (groupView) groupView.onToggleEntry(!next, workEntry.id);
-    else if (groupAnchorKey !== undefined)
-      ctx.onToggleWorkEntry(groupAnchorKey, !next, workEntry.id);
+    if (groupView) groupView.onToggleEntry();
+    else if (groupAnchorKey !== undefined) ctx.onToggleWorkEntry(groupAnchorKey);
     if (next) expandedEntries.add(workEntry.id);
     else expandedEntries.delete(workEntry.id);
     if (!next && workEntry.projectedItem?.item.type === "file_change") setLabelCutOff(false);
     setExpanded(next);
+    syncLayout();
   };
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
@@ -764,7 +806,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                   <span className="shrink-0">{commandNotice.suffix}</span>
                 </>
               ) : threadLabel ? (
-                <ThreadReadLabel label={threadLabel} linked />
+                <ThreadReadLabel label={threadLabel} linked={ctx.threadRef !== null} />
               ) : (
                 threadNames.parts.map((part) =>
                   typeof part === "string" ? part : threadLink(part),
@@ -904,7 +946,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         <WorkLogDetails kind="panel">
           {workEntry.projectedItem && plainOutput === undefined ? (
             <V2ItemInspector
-              onInitialOutputReady={onInitialOutputReady}
               projectedItem={workEntry.projectedItem}
               environmentId={ctx.activeThreadEnvironmentId}
               cwd={ctx.markdownCwd}
@@ -916,7 +957,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             />
           ) : showsPlainToolOutput && workEntry.projectedItem ? (
             <FetchedToolOutput
-              onInitialOutputReady={onInitialOutputReady}
               projectedItem={workEntry.projectedItem}
               environmentId={ctx.activeThreadEnvironmentId}
               fileRead={fileRead}

@@ -7067,6 +7067,7 @@
   "47e42d183b693f86": "Autoriser une fois",
   "92c2bd8b839ab9ac": "Refuser",
   "641b628eee739c41": "Approbation requise",
+  "f1a84eb2e1519fa6": [["count", "plural", { "one": ["… ", ["hidden"], " caractère au milieu n’est pas affiché."], "other": ["… ", ["hidden"], " caractères au milieu ne sont pas affichés."] }], " Le texte se termine par :"],
   "a5060e6a344b5097": "Le processus du fournisseur pour cette demande n’est plus disponible. Interrompez ou redémarrez l’exécution pour continuer.",
   "72eea7fa7943b0d7": "Cette connexion ne peut pas répondre aux approbations.",
   "87b0fa38f9b4a6f9": "Arrêter",
