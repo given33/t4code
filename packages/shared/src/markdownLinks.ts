@@ -1170,7 +1170,7 @@ function markdownLinkTailScanner(markdown: string) {
 // link's opening parenthesis while that parenthesis counts toward this depth.
 const MAX_BARE_DESTINATION_PAREN_DEPTH = 32;
 
-export function bareMarkdownLinkDestinationEnd(markdown: string, start: number): number | null {
+function bareMarkdownLinkDestinationEnd(markdown: string, start: number): number | null {
   // Destinations end at ASCII spaces and controls but not NUL, which micromark reads as U+FFFD.
   const delimiter = /[\x01-\x20\x7f()\\]/g;
   delimiter.lastIndex = start;
