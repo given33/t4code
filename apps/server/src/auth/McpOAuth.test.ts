@@ -907,7 +907,7 @@ it("matches loopback redirects on everything but the port, and https redirects e
 });
 
 it.effect.each([true, false])(
-  "gives outside clients T4 thread links (Connect allowed: %s)",
+  "gives outside clients issue access and T4 thread links (Connect allowed: %s)",
   (connect) => {
     const layerPolicy = ManagedPolicy.layerTest({
       schemaVersion: 1,
@@ -941,6 +941,7 @@ it.effect.each([true, false])(
         ),
       );
       expect(scope).toBeDefined();
+      expect(scope!.capabilities.has("issues")).toBe(true);
       const link = McpInvocationContext.threadLinkFor(scope!, ThreadId.make("thread-1"));
       expect(link).toBe((connect ? "t4code://" : ORIGIN + "/") + "threads/environment-1/thread-1");
     }).pipe(
