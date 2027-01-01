@@ -126,7 +126,11 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
     readLastAccountId: loadLastCloudAccountId,
     writeLastAccountId: saveLastCloudAccountId,
     readPendingExplicitSignOut: loadPendingExplicitSignOut,
-    writePendingExplicitSignOut: savePendingExplicitSignOut,
+    writePendingExplicitSignOut: (pending) => {
+      // Clear the saved launch account synchronously. A delayed erase could wipe the next account.
+      if (pending) relaySessionRestore.forget();
+      return savePendingExplicitSignOut(pending);
+    },
   },
   // A not-yet-presented onboarding request belongs to the account that left.
   onSignOutTransition: clearConnectOnboardingRequest,

@@ -22,6 +22,7 @@ const { runAtomCommandMock, runPromiseExitMock, persistedState } = vi.hoisted(()
   persistedState: {
     lastAccountId: null as string | null,
     pendingExplicitSignOut: false,
+    relayAccount: null as string | null,
   },
 }));
 
@@ -66,8 +67,10 @@ vi.mock("../../connection/catalog", () => ({
 }));
 
 vi.mock("expo-secure-store", () => ({
-  getItem: vi.fn(() => null),
-  setItem: vi.fn(),
+  getItem: vi.fn(() => persistedState.relayAccount),
+  setItem: vi.fn((_key: string, value: string) => {
+    persistedState.relayAccount = value;
+  }),
   deleteItemAsync: vi.fn(async () => undefined),
 }));
 
@@ -196,6 +199,22 @@ describe("cloudAccountService", () => {
     );
     expect(runAtomCommandMock).not.toHaveBeenCalled();
     expect(vi.mocked(requestConnectOnboarding)).not.toHaveBeenCalled();
+  });
+
+  it("forgets the launch account at sign-out even before the auth listener runs", async () => {
+    const { clerk, emit } = fakeClerk();
+    using _detach = { [Symbol.dispose]: cloudAccountService.attach(clerk) };
+
+    emit("account-1");
+    await vi.waitFor(() => expect(persistedState.relayAccount).toBe("account-1"));
+    cloudAccountService.confirmExplicitSignOut();
+    expect(persistedState.relayAccount).toBe("");
+    expect(persistedState.lastAccountId).toBe("account-1");
+
+    emit(null);
+    await vi.waitFor(() => expect(persistedState.lastAccountId).toBeNull());
+    emit("account-2");
+    await vi.waitFor(() => expect(persistedState.relayAccount).toBe("account-2"));
   });
 
   it("removes cloud environments when confirmExplicitSignOut is called from profile sign-out", async () => {

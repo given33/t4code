@@ -13,7 +13,6 @@ const AGENT_AWARENESS_DEVICE_ID_KEY = "t3code.agent-awareness.device-id";
 const ANALYTICS_DEVICE_ID_KEY = "t3code.analytics.device-id";
 const AGENT_AWARENESS_REGISTRATION_KEY = "t3code.agent-awareness.registration";
 const RECENT_THREAD_SHORTCUTS_KEY = "t3code.recent-thread-shortcuts";
-export const RELAY_ACCOUNT_KEY = "t3code.cloud.relay-account";
 const LAST_CLOUD_ACCOUNT_ID_KEY = "t4code.cloud.last-account-id";
 const PENDING_EXPLICIT_SIGNOUT_KEY = "t4code.cloud.pending-explicit-signout";
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
@@ -238,16 +237,9 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     loadPendingExplicitSignOut: secureStorage
       .getItem(PENDING_EXPLICIT_SIGNOUT_KEY)
       .pipe(Effect.map((existing) => existing?.trim() === "1")),
-    savePendingExplicitSignOut: Effect.fn("MobileStorage.savePendingExplicitSignOut")((pending) => {
-      const mark = secureStorage.setItem(PENDING_EXPLICIT_SIGNOUT_KEY, pending ? "1" : "");
-      // A relaunch before the auth listener runs must not reconnect the departing account.
-      return pending
-        ? Effect.all([mark, secureStorage.setItem(RELAY_ACCOUNT_KEY, "")], {
-            concurrency: "unbounded",
-            discard: true,
-          })
-        : mark;
-    }),
+    savePendingExplicitSignOut: Effect.fn("MobileStorage.savePendingExplicitSignOut")((pending) =>
+      secureStorage.setItem(PENDING_EXPLICIT_SIGNOUT_KEY, pending ? "1" : ""),
+    ),
   });
 });
 
