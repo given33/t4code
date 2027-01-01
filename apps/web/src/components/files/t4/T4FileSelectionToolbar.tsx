@@ -380,9 +380,24 @@ export function T4FileSelectionToolbar({
       event.stopPropagation();
       focusTarget.focus({ preventScroll: true });
     };
+    // Pierre updates its own selection on the keyboard without a DOM selectionchange.
+    const editorKeyUp = (event: KeyboardEvent) => {
+      if (
+        !editorRef?.current ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.key === "Escape"
+      )
+        return;
+      const editor = viewport.querySelector("diffs-container");
+      if (editor && event.composedPath().includes(editor)) actions.selectionChanged();
+    };
+    clear();
+    viewport.addEventListener("keyup", editorKeyUp);
     document.addEventListener("keydown", focusActions, true);
     document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
+      viewport.removeEventListener("keyup", editorKeyUp);
       document.removeEventListener("keydown", focusActions, true);
       document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();

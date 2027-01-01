@@ -1161,22 +1161,16 @@ function transformNativeMarkdown(
   const markdown = ownAutolinkParse ? markdownWithNativeAutolinks(input) : input;
   const linkUrls = autolinks && !ownAutolinkParse && /https?:\/\//i.test(markdown);
   const breakTables = tableBreaks && mayHaveTableUnderText(markdown);
-  let linkFiles = false;
-  for (const [, code] of markdown.matchAll(INLINE_CODE_SPAN)) {
-    const trimmed = code!.replace(INLINE_CODE_SOURCE_CONTINUATION, " ").trim();
-    if (!linkFiles && fileLink && isInlineCodeFileLink(trimmed, fileLink)) {
-      linkFiles = true;
-    }
-  }
-  // Text prepared in pieces receives the whole document's checks so a block whose own scan
-  // misses a path still links it; the per-node guards in `visit` keep the output exact.
-  if (fileLink !== undefined && documentChecks?.inlineCode === true) linkFiles = true;
-  // The host's drive path capability is in which inline code pattern the caller chose.
+  const checks = fileLink ? fileLinkChecks(markdown, fileLink) : undefined;
+  const linkFiles =
+    checks !== undefined && (checks.inlineCode || documentChecks?.inlineCode === true);
+  const linkProseFiles = checks !== undefined && (checks.prose || documentChecks?.prose === true);
   const drivePaths = fileLink !== inlineCodeFileLinkRegexFor(false);
-  const linkProseFiles =
-    fileLink !== undefined &&
-    (absoluteFilePathMatches(markdown, drivePaths).length > 0 || documentChecks?.prose === true);
   if (!linkFiles && !linkProseFiles && !breakTables && !linkUrls) return markdown;
+  // Without a tree an earlier pass already parsed, URL-only edits go through the shared rewriter,
+  // which reparses only what a streaming reply added.
+  if (!linkFiles && !linkProseFiles && !breakTables && lastParse?.markdown !== markdown)
+    return markdownWithNativeAutolinks(markdown);
   const [, source] = splitLeadingBom(markdown);
   const edits: MarkdownEdit[] = [];
   const fileEdits: MarkdownEdit[] = [];

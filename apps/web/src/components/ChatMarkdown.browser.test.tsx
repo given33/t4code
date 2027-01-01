@@ -1255,7 +1255,7 @@ describe("ChatMarkdown model mentions", () => {
 });
 
 describe("ChatMarkdown inline code selection", () => {
-  it("selects only a word on double-click in inline and fenced code", async () => {
+  it("selects the inline snippet on double-click but only a word in fenced code", async () => {
     setup();
     await using screen = await renderText(
       "Run `migration-gate --dry-run` first.\n\n```txt\nfenced-block word\n```",
@@ -1263,7 +1263,7 @@ describe("ChatMarkdown inline code selection", () => {
     await userEvent.dblClick(screen.getByText("migration-gate --dry-run"), {
       position: { x: 12, y: 8 },
     });
-    expect(window.getSelection()?.toString()).toBe("migration");
+    expect(window.getSelection()?.toString()).toBe("migration-gate --dry-run");
 
     window.getSelection()?.removeAllRanges();
     const fenced = screen.container.querySelector("pre code")!;
@@ -1346,7 +1346,7 @@ describe("ChatMarkdown inline code selection", () => {
 });
 
 describe("ChatMarkdown copy", () => {
-  it("copies a fully selected callout as alert Markdown and a partial one as text", async () => {
+  it("keeps the alert marker when copying a full or partial callout", async () => {
     setup();
     await using screen = await renderText("> [!WARNING]\n> Back up first.");
     const [label, body] = screen.container.querySelectorAll('[role="note"] > p');
@@ -1365,7 +1365,7 @@ describe("ChatMarkdown copy", () => {
     expect(select(labelText, bodyText, bodyText.textContent!.length)).toBe(
       "> [!WARNING]\n> Back up first.",
     );
-    expect(select(labelText, bodyText, "Back up".length)).toBe("Warning\n\nBack up");
+    expect(select(labelText, bodyText, "Back up".length)).toBe("> [!WARNING]\n> Back up");
   });
 
   it.each([
@@ -1892,14 +1892,14 @@ describe("ChatMarkdown copy", () => {
       from: "Configure",
       to: "Deploy",
       text: "2. [x] Configure\n3. [ ] Test\n4. [x] Deploy",
-      htmlText: "2. Configure\n3. Test\n4. Deploy",
+      htmlText: "2. \\[x] Configure\n3. \\[ ] Test\n4. \\[x] Deploy",
     },
     {
       source:
         "1. First\n2. [x] Outer\n   1. [ ] Setup\n   2. [ ] Configure\n   3. [x] Deploy\n\nAfter.",
       from: "Configure",
-      text: "2. [x] 2. [ ] Configure\n   3. [x] Deploy\n\nAfter.",
-      htmlText: "2. 2. Configure\n   3. Deploy\n\nAfter.",
+      text: "2. 2. [ ] Configure\n   3. [x] Deploy\n\nAfter.",
+      htmlText: "2. 2. \\[ ] Configure\n   3. \\[x] Deploy\n\nAfter.",
     },
   ])(
     "copies task items with the markers its list shows: $text",
@@ -1920,7 +1920,7 @@ describe("ChatMarkdown copy", () => {
       selection.addRange(range);
       const payload = chatMarkdownClipboardPayload(selection);
       expect(payload?.text).toBe(text);
-      // HTML sanitization strips form controls.
+      // HTML keeps the checked state as literal text, without live form controls.
       expect(
         serializeRenderedMarkdownFragment(
           new DOMParser().parseFromString(payload!.html, "text/html").body,
@@ -2145,7 +2145,7 @@ describe("ChatMarkdown copy", () => {
 describe("ChatMarkdown file chip tooltips", () => {
   it("stays open while the pointer selects the path, then closes when it leaves", async () => {
     setup();
-    await using screen = await renderText("[notes](/tmp/project/docs/notes.md)");
+    await using screen = await renderText("[notes.md](/tmp/project/docs/notes.md)");
     await userEvent.hover(screen.container.querySelector(".chat-markdown-file-link")!);
     const path = page.getByText("/tmp/project/docs/notes.md");
     await expect.element(path).toBeVisible();
@@ -2163,7 +2163,9 @@ describe("ChatMarkdown file chip tooltips", () => {
     setup();
     const path =
       "/tmp/project/packages/client-runtime/src/state/generated/environment-connection-handshake-retry-policy-fixtures.ts";
-    await using screen = await renderText(`See [the fixtures](${path}).`);
+    await using screen = await renderText(
+      `See [environment-connection-handshake-retry-policy-fixtures.ts](${path}).`,
+    );
 
     await userEvent.hover(screen.container.querySelector(".chat-markdown-file-link")!);
     const tooltip = page.getByText(path);

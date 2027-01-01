@@ -401,11 +401,18 @@ export function useProjectPathSearch(
     kind: target.kind,
     imageOnly: target.imageOnly,
   };
-  const debouncedTarget = useDebouncedValue(
+  const delayed = useDebouncedValue(
     normalizedTarget,
     PROJECT_PATH_SEARCH_DEBOUNCE_MS,
     allowEmptyQuery ? undefined : ({ query }) => !query,
   );
+  // A change of folder, machine or file filter must never show the previous scope's entries.
+  const debouncedTarget = areProjectPathSearchTargetsEqual(
+    { ...delayed, query: normalizedTarget.query },
+    normalizedTarget,
+  )
+    ? delayed
+    : normalizedTarget;
   const fileAccess = useFilesystemReadAccess(debouncedTarget.environmentId, resolve);
   const { canReadFiles } = fileAccess;
   const searchTarget =

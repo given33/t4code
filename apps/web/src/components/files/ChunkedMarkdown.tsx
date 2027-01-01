@@ -161,11 +161,12 @@ function copyEnclosedMarkdown(event: ClipboardEvent, container: HTMLElement, mar
   };
   const startsOutside = range.compareBoundaryPoints(Range.START_TO_START, listRange) <= 0;
   const endsOutside = range.compareBoundaryPoints(Range.END_TO_END, listRange) >= 0;
-  // A page-wide Select All in Chromium can end in the last row's text instead of past the list,
-  // so a side inside the list counts only if it leaves none of the list's text out. A selection
-  // wholly inside the list is left to the rendered pieces.
+  // With T4's non-selectable app chrome, Chromium can anchor both ends of native Select All
+  // inside the list. A selection within one text node can be a double-click on the only
+  // visible word, which must never copy hidden front matter.
   if (
-    !(startsOutside || endsOutside) ||
+    range.collapsed ||
+    range.commonAncestorContainer.nodeType === Node.TEXT_NODE ||
     !range.intersectsNode(list) ||
     (!startsOutside && span(listStart, selectionStart).toString().trim()) ||
     (!endsOutside && span(selectionEnd, listEnd).toString().trim())

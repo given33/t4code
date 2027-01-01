@@ -1365,7 +1365,7 @@ describe("rendered Markdown relative images", () => {
 });
 
 describe("source file highlight quoting", () => {
-  it("quotes a multi-line highlighted selection into the composer and opens comment form from the floating toolbar", async () => {
+  it("cites the exact keyboard selection and quotes a line from the gutter comment form", async () => {
     using _settings = setup();
     const style = document.createElement("style");
     style.textContent = appCss;
@@ -1402,10 +1402,8 @@ describe("source file highlight quoting", () => {
     });
     await selectSourceLines(root, 1, "{ArrowDown}{ArrowDown}{ArrowRight}");
     const quoteButton = await vi.waitFor(() => {
-      const toolbar = document.querySelector("[data-file-selection-toolbar]");
-      expect(toolbar).not.toBeNull();
-      const button = toolbar!.querySelector<HTMLButtonElement>(
-        'button[aria-label="Quote selection in composer"]',
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-file-selection-toolbar][aria-label="Cite selection in composer"]',
       );
       expect(button).not.toBeNull();
       return button!;
@@ -1423,24 +1421,15 @@ describe("source file highlight quoting", () => {
         rangeLabel: "L1 to L3",
         text: "",
         fenceLanguage: "ts",
-        diff: "const alpha = 1;\nconst beta = 2;\nconst gamma = 3;",
+        diff: "const alpha = 1;\nconst beta = 2;\nc",
       });
     });
     await vi.waitFor(() =>
       expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
     );
 
-    // Highlight again and click Comment -> inline form exposes zero-note Quote action.
-    // Start elsewhere so a fast second click cannot select a word as a double click.
-    await selectSourceLines(root, 2, "{ArrowDown}{ArrowRight}");
-    const commentButton = await vi.waitFor(() => {
-      const button = document.querySelector<HTMLButtonElement>(
-        '[data-file-selection-toolbar] button[aria-label="Comment on selection"]',
-      );
-      expect(button).not.toBeNull();
-      return button!;
-    });
-    await userEvent.click(commentButton);
+    // T4 keeps line comments in the gutter and uses the floating action for precise excerpts.
+    await userEvent.click(root.querySelector<HTMLElement>('[data-column-number="2"]')!);
     const inlineQuoteButton = await vi.waitFor(() => {
       const annotation = screen.container.querySelector("[data-diff-comment-annotation]");
       expect(annotation).not.toBeNull();
@@ -1456,7 +1445,8 @@ describe("source file highlight quoting", () => {
         useComposerDraftStore.getState().getComposerDraft(quoteThread)?.reviewComments ?? [];
       expect(comments).toHaveLength(2);
       expect(comments[1]).toMatchObject({
-        rangeLabel: "L1 to L2",
+        rangeLabel: "L2",
+        diff: "const beta = 2;",
         sectionTitle: "File excerpt",
         text: "",
       });

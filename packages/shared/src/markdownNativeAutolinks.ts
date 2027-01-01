@@ -86,9 +86,24 @@ export function nativeAutolinkEdit(
     start === undefined ||
     end === undefined ||
     !isBareLink(link, source) ||
+    // A compound scheme or an unfinished Markdown link may be split across streaming chunks.
+    source[start - 1] === "<" ||
+    source.slice(Math.max(0, start - 2), start) === "](" ||
+    (source[start - 1] === "+" && /[a-z0-9]/i.test(source[start - 2] ?? "")) ||
+    (/^https?:\/\/[a-z0-9-]+$/i.test(link.url) && !/\/\/localhost$/i.test(link.url)) ||
     inUnfinishedHtmlTag(source, start)
   )
     return null;
+  // Prose can run right up to an ASCII domain. Keep Unicode hosts, paths and balanced
+  // punctuation, but leave a trailing comma-delimited sentence outside the link.
+  const bareHost =
+    /^https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+$)/iu.exec(
+      link.url,
+    );
+  const sentence = /，[^，/?#]*[。！？]$/u.exec(link.url);
+  const cut = bareHost?.[0].length ?? sentence?.index;
+  if (cut !== undefined)
+    return { start, end: start + cut, content: "<" + link.url.slice(0, cut) + ">" };
   // Web keeps the `_` and `~` GFM drops from a URL's end (remarkKeepAutolinkSuffixes).
   const suffix = next?.type === "text" ? (/^[_~]+/.exec(next.value)?.[0] ?? "") : "";
   const to = source.startsWith(suffix, end) ? end + suffix.length : end;
