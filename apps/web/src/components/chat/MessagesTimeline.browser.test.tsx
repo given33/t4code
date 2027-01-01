@@ -1744,8 +1744,22 @@ describe("MessagesTimeline citations", () => {
     viewport.addEventListener("wheel", record);
     using _listener = { [Symbol.dispose]: () => viewport.removeEventListener("wheel", record) };
 
-    await userEvent.wheel(screen.getByRole("button", { name: /^Jump to message/ }), {
-      delta: { x: 180, y: -100 },
+    // The rail starts at zero width and its accessible name changes on hover.
+    // Hit-test the rendered rail before sending a real diagonal wheel event.
+    const point = await vi.waitFor(() => {
+      const rail = screen.button(/^Jump to message/);
+      const box = rail.getBoundingClientRect();
+      expect(box.width).toBeGreaterThan(0);
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      expect(document.elementFromPoint(x, y)).toBe(rail);
+      return { x, y };
+    });
+    await cdp().send("Input.dispatchMouseEvent", {
+      type: "mouseWheel",
+      ...point,
+      deltaX: 180,
+      deltaY: -100,
     });
 
     await vi.waitFor(() => expect(viewport.scrollTop).toBeLessThan(start));
