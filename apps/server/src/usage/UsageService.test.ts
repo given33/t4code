@@ -2385,7 +2385,13 @@ describe("UsageService", () => {
                 file.cs.malformedRecords = 1;
               }
             }
-            const text = encodeUnknownJsonString({ ...document, version });
+            // These cache versions predate the repeated-snapshot fix. A current marker
+            // would tell the reader it can trust the intentionally stale live rollout.
+            const text = encodeUnknownJsonString({
+              ...document,
+              version,
+              codexRepeatedSnapshot: undefined,
+            });
             await NodeFSP.rm(cachePath);
             await NodeFSP.writeFile(legacyPath, text);
             if (version === 6) {

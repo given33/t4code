@@ -1030,8 +1030,8 @@ describe("PiAdapter", () => {
           nativeContextEstimate: 307_543,
           modelContextWindow: getWindow(sel(model)),
         });
-      assert.equal(budget("default"), 16_000);
-      assert.equal(budget("anthropic/large"), 16_000);
+      assert.equal(budget("default"), 64_000);
+      assert.equal(budget("anthropic/large"), 64_000);
       assert.equal(getWindow(sel("anthropic/small")), 32_000);
       assert.equal(budget("anthropic/small"), 0);
       assert.isUndefined(getWindow(sel("anthropic/unknown")));

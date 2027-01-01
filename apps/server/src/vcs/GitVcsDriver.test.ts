@@ -2151,7 +2151,7 @@ it.effect.each(["committed", "prepared", "configured hook", "unborn"] as const)(
         "rev-parse",
         ...(head !== "unborn" ? ["log"] : []),
         "config",
-        ...(head === "committed" || head === "configured hook" ? ["read-tree"] : []),
+        ...(head === "committed" || head === "configured hook" ? ["diff-index", "read-tree"] : []),
         "add",
         "write-tree",
         "commit-tree",
