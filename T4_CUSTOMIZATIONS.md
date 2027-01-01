@@ -646,12 +646,18 @@ Removed per user decision in favor of upstream native `delegate_task` and `t3_th
 <!-- t4-lock: selection-side-chat -->
 
 - **Status**: `Locked`
-- **Surfaces**: Web, Desktop
+- **Surfaces**: Web, Desktop, Mobile
 - **Protected Paths**:
   - `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`
   - `apps/web/src/components/chat/t4/sideChatQuoteContext.ts`
   - `apps/web/src/components/chat/t4/sideChatGrouping.ts`
+  - `apps/mobile/src/features/threads/t4/t4ThreadHeader.tsx`
+  - `apps/mobile/src/features/threads/t4/useT4ThreadManageItems.tsx`
+  - `apps/mobile/src/features/threads/t4/useSideChatMenu.tsx`
+  - `apps/mobile/src/features/threads/t4/sideChatQuoteContext.ts`
+  - `apps/mobile/src/features/threads/t4/useCleanupUnusedBlankSideChat.ts`
 - **Non-Negotiable Invariants**:
+  - Mobile keeps thread actions first and developer tools nested. One side chat entry opens an unsent fork or lists existing siblings. Quoting appends to the chosen draft without sending. Only discard locally created empty forks with the server's unused check.
   - In `ThreadDetailsPanel`, side chats share the unified `Lineage` section, grouped by `t4/sideChatGrouping.ts`, and the single-item `...` (`Disconnect agent session`) overflow menu is hidden from the `Lineage` header so only `Open subagents in panel` renders when subagents exist.
   - Historical failed subagents in `Previous agents` (`isPreviousAgentFailureStale` in `t4/sideChatGrouping.ts`) stay red only while still actionable: they fade out of the red `N failed` header count and soften to calm muted row styling once the child thread is archived/deleted (or confirmed deleted on a connected remote environment), the parent thread is settled, the user sends a newer message in the parent thread after the failure, or 24 hours have elapsed.
   - Assistant text and HTML previews offer **Cite** in the current composer and **Ask in side chat** (新建侧聊) in a new tab. The main chat also offers **Add to side chat** (追加侧聊) for its active side chat. Keep the actions inline and preserve existing drafts.

@@ -50,8 +50,14 @@ export type SideChatMessage = Pick<
   readonly draftAttachments: ReadonlyArray<{ readonly id: string }>;
 };
 
+type SideChatStart =
+  | SideChatMessage
+  | {
+      readonly prepareDraft: (target: ScopedThreadRef, fresh: boolean) => boolean;
+    };
+
 /**
- * Forks `source` at its latest stable point into a side chat, sends `message` there, and opens
+ * Forks `source` at its latest stable point into a side chat, prepares a draft or sends a message, and opens
  * it like any linked thread. Resolves false when the side chat did not start. `settings` are
  * what the parent's composer would send, which its thread gets only on its next send.
  */
@@ -78,7 +84,7 @@ export function useStartSideChat() {
 
   const start = async (
     source: ScopedThreadRef,
-    message: SideChatMessage,
+    message: SideChatStart,
     settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
@@ -86,7 +92,7 @@ export function useStartSideChat() {
       appAtomRegistry.get(
         environmentThreadShells.threadShellAtom(scopeThreadRef(source.environmentId, threadId)),
       );
-    const turnKey = sideChatTurnKey(message);
+    const turnKey = "prepareDraft" in message ? undefined : sideChatTurnKey(message);
     const reused = reuseUnconfirmed
       ? unconfirmedForks.readReusable(source, readShell, turnKey)
       : null;
@@ -104,7 +110,7 @@ export function useStartSideChat() {
             .label ?? "T4 Code",
       });
 
-    if (reused?.messageId !== undefined) {
+    if (reused?.messageId !== undefined && !("prepareDraft" in message)) {
       const confirmed = await confirmSideChatTurn({
         environmentId: targetRef.environmentId,
         input: { threadId: targetThreadId, messageId: reused.messageId },
@@ -194,6 +200,14 @@ export function useStartSideChat() {
         return false;
       }
     }
+    if ("prepareDraft" in message) {
+      if (!message.prepareDraft(targetRef, reused === null)) {
+        discard();
+        return false;
+      }
+      openLinkedThread(targetRef);
+      return true;
+    }
     const { titleSeed, draftAttachments: _draftAttachments, ...content } = message;
     const turnId = CommandId.make(uuidv4());
     const messageId = MessageId.make(uuidv4());
@@ -228,7 +242,7 @@ export function useStartSideChat() {
   };
   return (
     source: ScopedThreadRef,
-    message: SideChatMessage,
+    message: SideChatStart,
     settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
   ) => start(source, message, settings);
 }

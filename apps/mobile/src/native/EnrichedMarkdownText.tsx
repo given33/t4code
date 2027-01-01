@@ -19,6 +19,7 @@ import {
   type StreamingConfig,
   type TextSelectionMenuConfig,
 } from "react-native-enriched-markdown";
+import { sideChatQuoteItems, useSideChatQuote } from "../features/threads/t4/sideChatQuoteContext";
 import { codeFenceRenderer } from "./codeBlockMarkdown";
 import { HighlightedCodeBlock } from "./HighlightedCodeBlock";
 import { MermaidCodeBlock } from "./MermaidCodeBlock";
@@ -201,7 +202,8 @@ function codeBlockElement(
   accessibilityLabels: AccessibilityLabels,
   selectionMenuConfig: TextSelectionMenuConfig,
   citeLabel: string,
-  onCiteText?: ((text: string) => void) | undefined,
+  sideChat: ReturnType<typeof useSideChatQuote>,
+  onCiteText?: SelectableMarkdownTextProps["onCiteText"],
 ): ReactElement | undefined {
   const renderer = codeFenceRenderer(block.language, mathRenderingEnabled);
   if (renderer.kind === "mermaid") {
@@ -231,6 +233,7 @@ function codeBlockElement(
                   icon: "quote.bubble",
                   onPress: () => onCiteText(citeCode),
                 },
+                ...sideChatQuoteItems(sideChat, onCiteText, citeCode),
               ]
             : undefined
         }
@@ -456,6 +459,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     () => ({ ...baseMarkdownStyle, linkVariants }),
     [baseMarkdownStyle, linkVariants],
   );
+  const sideChat = useSideChatQuote();
   const citeLabel = gt({ context: "verb, quote selected text" })`Cite`;
   const renderers = {
     image: renderImage
@@ -478,6 +482,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         accessibilityLabels,
         selectionMenuConfig,
         citeLabel,
+        sideChat,
         props.onCiteText,
       ),
   };
@@ -540,6 +545,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
                           onPress: ({ text }: { readonly text: string }) =>
                             props.onCiteText?.(text),
                         },
+                        ...sideChatQuoteItems(sideChat, props.onCiteText),
                       ]
                     : []),
                 ]

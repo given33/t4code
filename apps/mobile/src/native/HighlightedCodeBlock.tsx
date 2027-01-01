@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text } from "react-native";
 import type { MarkdownStyle } from "react-native-enriched-markdown";
 
 import { Menu } from "../components/ui/Menu";
+import { useSideChatQuote } from "../features/threads/t4/sideChatQuoteContext";
 import { CopyTextButton } from "../features/threads/CopyTextButton";
 import { useMarkdownCodeHighlight } from "../features/threads/markdownCodeHighlightState";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
@@ -11,7 +12,10 @@ import { type HighlightScheme, withTokenStarts } from "../lib/highlights";
 import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { CodeBlockFrame, CodeBlockHeaderButton } from "./CodeBlockFrame";
 import { fencedCodeMarkdown } from "./codeBlockMarkdown";
-import type { NativeMarkdownTextStyle } from "./SelectableMarkdownText.types";
+import type {
+  NativeMarkdownTextStyle,
+  SelectableMarkdownTextProps,
+} from "./SelectableMarkdownText.types";
 
 // Header names from enriched-markdown's CodeBlockLanguages.cpp that are not the fence capitalized.
 const FENCE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
@@ -57,7 +61,7 @@ export function HighlightedCodeBlock(props: {
   readonly scheme: HighlightScheme;
   readonly textStyle: NativeMarkdownTextStyle;
   readonly codeStyle: NonNullable<MarkdownStyle["codeBlock"]>;
-  readonly onCiteText?: ((text: string) => void) | undefined;
+  readonly onCiteText?: SelectableMarkdownTextProps["onCiteText"];
 }) {
   const { code, codeStyle, textStyle, onCiteText } = props;
   const gt = useGT();
@@ -71,9 +75,13 @@ export function HighlightedCodeBlock(props: {
   });
   const fence = props.fence.toLowerCase();
   const citeCode = code.replace(/^\n+|\n+$/g, "");
+  const sideChat = useSideChatQuote();
   const menuActions = (
     onCiteText && citeCode.length > 0 ? [CITE_MENU_ACTION, ...CODE_MENU_ACTIONS] : CODE_MENU_ACTIONS
   ).map((action) => ({ ...action, title: resolve(action.title) }));
+  if (sideChat && onCiteText && citeCode) {
+    menuActions.splice(1, 0, { id: "side-chat", title: sideChat.title, image: "plus.bubble" });
+  }
   const text = (
     // Not selectable: as in the native block, a long-press opens the copy menu instead.
     <Text
@@ -106,6 +114,10 @@ export function HighlightedCodeBlock(props: {
       actions={menuActions}
       style={{ flexGrow: 1 }}
       onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === "side-chat") {
+          if (sideChat) onCiteText?.(citeCode, sideChat.onCite);
+          return;
+        }
         if (nativeEvent.event === "cite") {
           if (citeCode.length > 0) {
             onCiteText?.(citeCode);
